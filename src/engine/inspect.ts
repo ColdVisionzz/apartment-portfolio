@@ -1,4 +1,4 @@
-import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type Object3D, type WebGLRenderer } from 'three'
+import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type Material, type Object3D, type WebGLRenderer } from 'three'
 import { HELD } from '../render/style'
 import type { Assets } from './assets'
 
@@ -45,7 +45,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       const copy = object.clone(), box = new Box3(), centre = new Vector3()
       copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0)
       const ready: Promise<void>[] = []
-      copy.traverse(o => { if (o instanceof Mesh) { const s = assets.sharp(o.material); o.material = s.material; ready.push(s.ready) } })
+      copy.traverse(o => { if (!(o instanceof Mesh)) return; const swap = (m: Material) => { const s = assets.sharp(m); ready.push(s.ready); return s.material }; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material) })
       box.setFromObject(copy); box.getCenter(centre); box.getSize(size)
       copy.position.sub(centre)
       pivot = new Group().add(copy); scene.add(pivot)

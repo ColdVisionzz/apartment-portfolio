@@ -1,4 +1,4 @@
-import { Box3, MathUtils, PerspectiveCamera, Vector3, WebGLRenderer, type Object3D } from 'three'
+import { Box3, Frustum, MathUtils, Matrix4, PerspectiveCamera, Vector3, WebGLRenderer, type Mesh, type Object3D } from 'three'
 import { lines } from '../content/content'
 import { createPipeline } from '../render/pipeline'
 import { GLIDE, HEIGHT, HELD, INTRO, LEAN, ROOM, type Framing, type Pose } from '../render/style'
@@ -6,7 +6,7 @@ import type { Hud, MountHud, Stage } from '../types'
 import type { Spot, StageView } from '../views'
 import { createAssets } from './assets'
 import { createInspect } from './inspect'
-import { meshes, pick, screenBox } from './pick'
+import { corners, flat, meshes, pick, screenBox } from './pick'
 
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
@@ -72,14 +72,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (calm && still()) { slid = wantSlid; pose = goal(); draw(); hud.moved() }
     return true
   }
-  const spots = () => (!view ? [] : close ? view.spots.filter(s => close!.keeps.includes(s.id)) : view.spots)
+  const spots = () => (!view ? [] : view.spots.filter(s => (close ? close.keeps.includes(s.id) : !s.near)))
   const spot = (id: string | null) => spots().find(s => s.id === id) ?? null
 
   function aim() {
     const p = pose!
     camera.aspect = W / H; camera.fov = p.fov
     camera.position.set(...p.pos)
-    camera.rotation.set(rad(p.pitch + pitch), rad(p.yaw + clamp(yaw, -p.lean, p.lean)), 0, 'YXZ')
+    camera.rotation.set(rad(p.pitch + clamp(pitch, -p.lean, p.lean)), rad(p.yaw + clamp(yaw, -p.lean, p.lean)), 0, 'YXZ')
     if (p.shift) camera.setViewOffset(W, H, 0, p.shift * H, W, H); else camera.clearViewOffset()
     camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   }
@@ -130,12 +130,15 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   function settle() {
     glide = 1; pose = goal(); draw()
-    hud.view(view!.id, !!close || view!.id !== 'door'); rest()
+    hud.view(view!.id, !!close || view!.id !== 'door')
+    if (view!.id === 'diplomas') hud.close(close?.id ?? null)
+    rest()
     arrived?.(); arrived = null
   }
   /** Glides from wherever the camera is now, also halfway through another glide. */
   function moveTo(next: StageView, up: typeof close) {
     light(null); under = null
+    if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
     from = pose; view = next; close = up
     if (calm) settle(); else glide = 0
   }
@@ -207,6 +210,9 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       else if (s.does === 'close') moveTo(view!, s)
       else if (s.does === 'go') location.hash = `#${s.to}`
       else if (s.does === 'enter') goIn()
+      else if (s.does === 'say') hud.say(s.line)
+      else if (s.does === 'note') hud.note()
+      else if (s.does === 'channel') view!.tv!.press(s.by)
       else lamp(!dark)
     },
     turn(dx, dy) { if (held) { inspect.stop(); inspect.rotate(dx, dy); dirty = true } },
@@ -217,12 +223,23 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       void inspect.putBack().then(() => { if (held) { letGo(); draw() } })
     },
     back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' ? '#door' : '#hub' },
+    step(by) {
+      const all = view?.spots.filter(s => s.does === 'close') ?? [], i = all.findIndex(s => s === close)
+      if (i >= 0 && view!.id === 'diplomas') moveTo(view!, all[(i + by + all.length) % all.length])
+    },
+    corners(name) {
+      const o = view?.scene.getObjectByName(name) as Mesh | undefined
+      if (!o?.isMesh) return null
+      aim()
+      return corners(o.userData.flat ??= flat(o), camera, W, H)
+    },
     skip() { if (intro) arrive() },
     /** Goes to a view: a glide within the room, a cut between room and stairwell. Resolves when it has settled, or another has taken over. */
     show(next) {
       if (next === view && !intro) return Promise.resolve()
       endIntro()
       if (held) { inspect.drop(); letGo() }
+      if (view?.id === 'diplomas' && close) hud.close(null)
       const cut = next.scene !== view?.scene
       arrived?.()
       return new Promise(done => {
@@ -315,11 +332,21 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   canvas.addEventListener('wheel', e => { if (held) { e.preventDefault(); inspect.zoomBy(Math.exp(-e.deltaY * .0012)); dirty = true } }, { passive: false })
 
   // ---------- time ----------
+  /** The TV and the weather, while they are in the picture and nothing is in the hand. The room stands still behind a held thing. */
+  const frustum = new Frustum(), lens = new Matrix4()
+  function alive(now: number) {
+    const v = intro ? home! : view
+    if (!v || !pose) return
+    aim(); frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const seen = v.moving ?? home?.moving ?? []
+    for (const m of seen) if (m.tick(now, !!v.moving && !held && !document.hidden && frustum.intersectsBox(m.box))) dirty = true
+  }
+
   function glimpse(now: number) {
     if (!touched || opts.still || held || !still() || !view || down.size) return
     const t = (now - lastTouch) / 1000 - IDLE
     if (t < 0 || (lit && under)) return
-    const all = spots().filter(s => stage.box(s.id))
+    const all = spots().filter(s => s.does !== 'say' && stage.box(s.id))
     if (!all.length) return
     const round = all.length * (GLIMPSE + PAUSE) + IDLE, at = (t % round) / (GLIMPSE + PAUSE), i = Math.floor(at)
     light(i < all.length && at - i < GLIMPSE / (GLIMPSE + PAUSE) ? all[i] : null, true)
@@ -349,7 +376,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     }
     if (inspect.tick(dt)) dirty = true
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) lamp(true)
-    glimpse(now)
+    glimpse(now); alive(now)
     if (dirty) draw()
   }
   addEventListener('resize', resize)
@@ -357,7 +384,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   resize()
 
   return Object.assign(stage, {
-    assets,
+    assets, calm,
     /** The room is in, so the handle works. Drawn once out of sight, outline too, so neither the door nor the first hover stutters. */
     ready(hub: StageView) {
       home = hub
@@ -365,6 +392,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       const was = pose
       pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pipe.outline(hub.scene, camera, meshes(hub.scene, hub.spots[0]), { x: 0, y: 0, width: 1, height: 1 }); pose = was; draw()
     },
+    /** The light has changed. A stairwell in the dark stays dark. */
+    relight() { if (dark && view?.off) view.lights(view.off); dirty = true },
+    /** For pictures: resolves when the TV shows its still frame, if it is in the picture. */
+    async still() { alive(performance.now()); const v = intro ? home! : view; if (v?.tv && frustum.intersectsBox(v.tv.box) && !held) await v.tv.settled(); draw() },
     /** For the URL hook: lift and wait for the sharp print. */
     async hold(id: string, x: number, y: number) { const s = spot(id); if (s?.does !== 'hold') return; await lift(s); inspect.rotate(x, 0); inspect.rotate(0, y); draw() },
     /** For pictures and the edge check: an exact lean in degrees, a slide in metres, or one moment of the intro, 0 to 1. */
@@ -375,7 +406,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       draw()
     },
     /** For tests. */
-    state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov }),
+    state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov, tv: (view?.tv ?? home?.tv)?.state() ?? null, at: close?.id ?? null }),
   })
 }
 declare global { interface Window { __READY?: boolean; __STATS?: { triangles: number; calls: number }; __STAGE?: ReturnType<typeof createStage> } }

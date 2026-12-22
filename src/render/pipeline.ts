@@ -83,17 +83,24 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean) {
       finish.uniforms.fade.value = plain ? 0 : fade; finish.uniforms.dim.value = dim
       quad.material = finish; renderer.setRenderTarget(null); quad.render(renderer)
     },
-    /** `area` is the object's box in device pixels from the bottom left, to keep the pass small. */
+    /** `area` is the object's box in device pixels from the bottom left. Only that part of the view is drawn, so what lies outside it costs nothing. */
     outline(scene: Scene, camera: PerspectiveCamera, lit: Object3D[], area: { x: number; y: number; width: number; height: number }) {
       const each = (fn: (o: Object3D) => void) => lit.forEach(o => o.traverse(fn)), clear = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
+      const pad = Math.ceil(line.uniforms.width.value + line.uniforms.edge.value) + 2 + scale + 8 // 8: the mip the shader looks at
+      const x = Math.max(0, Math.floor(area.x) - pad), y = Math.max(0, Math.floor(area.y) - pad), w = Math.min(size.x, Math.ceil(area.x + area.width) + pad) - x, h = Math.min(size.y, Math.ceil(area.y + area.height) + pad) - y
+      if (w <= 0 || h <= 0) return
       renderer.setRenderTarget(mask); renderer.setClearColor(0, 1); renderer.clear(); renderer.setClearColor(clear, alpha)
+      // The same lens, cut down to the area: same pixels, and three leaves out everything beside it.
+      const was = camera.view && { ...camera.view }, shift = was?.enabled ? was.offsetY / was.fullHeight : 0
+      camera.setViewOffset(size.x, size.y, x, shift * size.y + size.y - y - h, w, h); mask.viewport.set(x, y, w, h); renderer.setRenderTarget(mask)
       each(o => o.layers.set(LIT))
       camera.layers.set(0); scene.overrideMaterial = black; renderer.render(scene, camera) // everything else, for what hides it
       camera.layers.set(LIT); scene.overrideMaterial = white; renderer.render(scene, camera)
       each(o => o.layers.set(0)); scene.overrideMaterial = null
-      const pad = Math.ceil(line.uniforms.width.value + line.uniforms.edge.value) + 2 + scale
+      mask.viewport.set(0, 0, size.x, size.y)
+      if (was?.enabled) camera.setViewOffset(was.fullWidth, was.fullHeight, was.offsetX, was.offsetY, was.width, was.height); else camera.clearViewOffset()
       renderer.setRenderTarget(null)
-      renderer.setScissorTest(true); renderer.setScissor(area.x - pad, area.y - pad, area.width + pad * 2, area.height + pad * 2)
+      renderer.setScissorTest(true); renderer.setScissor(x, y, w, h)
       quad.material = line; quad.render(renderer); renderer.setScissorTest(false)
     },
   }

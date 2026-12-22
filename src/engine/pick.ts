@@ -1,4 +1,4 @@
-import { Box3, Raycaster, Vector2, Vector3, type Object3D, type PerspectiveCamera, type Scene } from 'three'
+import { Box3, Matrix3, Raycaster, Vector2, Vector3, type Mesh, type Object3D, type PerspectiveCamera, type Scene } from 'three'
 import type { ScreenBox } from '../types'
 import type { Spot } from '../views'
 
@@ -41,4 +41,22 @@ export function screenBox(scene: Scene, camera: PerspectiveCamera, spot: Spot, w
     }
   }
   return x1 < 0 || y1 < 0 || x0 > innerWidth || y0 > innerHeight ? null : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+}
+
+/** The flat rectangle that lies best through a mesh with 0..1 UVs, v down, in the room. Bulging glass and round corners don't matter. */
+export function flat(o: Mesh) {
+  const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, sum = new Matrix3().set(0, 0, 0, 0, 0, 0, 0, 0, 0), by = [new Vector3(), new Vector3(), new Vector3()], q = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    const k = [1, uv.getX(i) - .5, uv.getY(i) - .5]
+    q.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)
+    k.forEach((a, r) => { by[r].addScaledVector(q, a); k.forEach((b, c) => { sum.elements[c * 3 + r] += a * b }) })
+  }
+  const m = sum.invert().elements, [at, right, down] = [0, 1, 2].map(r => new Vector3().addScaledVector(by[0], m[r]).addScaledVector(by[1], m[3 + r]).addScaledVector(by[2], m[6 + r]))
+  return { at, right, down }
+}
+
+/** Its corners in CSS px, clockwise from top left. */
+export function corners({ at, right, down }: ReturnType<typeof flat>, camera: PerspectiveCamera, w: number, h: number): [number, number][] | null {
+  const all = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([u, v]) => at.clone().addScaledVector(right, u).addScaledVector(down, v).project(camera))
+  return all.some(c => c.z > 1) ? null : all.map(c => [(c.x + 1) / 2 * w, (1 - c.y) / 2 * h])
 }

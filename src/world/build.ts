@@ -1,5 +1,6 @@
 import { DECAL } from '../render/pipeline'
-import { BoxGeometry, BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, type Material } from 'three'
+import { BoxGeometry, BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, type Material, type Object3D } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 type Shade = (x: number, y: number) => number
 
@@ -28,6 +29,20 @@ export function block(w: number, h: number, d: number, mat: Material, name = '',
   g.translate(0, h / 2, 0)
   const m = new Mesh(g, mat); m.name = name
   return m
+}
+
+/** Joins the meshes under `root` that share a material, to save draw calls. Those named in `keep`, and empties, stay as they are. */
+export function join<T extends Object3D>(root: T, keep: string[] = []): T {
+  root.updateWorldMatrix(true, true)
+  const by = new Map<Material, Mesh[]>(), home = root.matrixWorld.clone().invert()
+  root.traverse(o => { if (o instanceof Mesh && !Array.isArray(o.material) && !keep.includes(o.name)) by.set(o.material, [...by.get(o.material) ?? [], o]) })
+  for (const [mat, all] of by) {
+    if (all.length < 2 || all.some(m => m.children.length)) continue
+    const g = mergeGeometries(all.map(m => m.geometry.clone().applyMatrix4(home.clone().multiply(m.matrixWorld))))
+    if (!g) continue
+    all.forEach(m => m.removeFromParent()); root.add(new Mesh(g, mat))
+  }
+  return root
 }
 
 /** Darkening towards an edge: `d` metres from it, fading out over `reach`. */

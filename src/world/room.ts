@@ -1,16 +1,20 @@
 import { BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, type Material, type Object3D } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
-import { blob, block, decal, edge, panel } from './build'
-import { STAND_INS } from './placeholders'
+import { blob, block, decal, edge, join, panel } from './build'
+import { createOutside, type Live, type Outside } from './outside'
+import { createTv, type Tv } from './tv'
 
 /** Deep enough to reach the front door, so that `hub` can stand back far enough to see the TV. */
 const SIZE = { w: 4.6, d: s.doorway + .02, h: 2.5 }
 const STEP = 3.2 / 22 // floor grid. The approved cereal picture was made with it
 const DESK = { x: 1.4, w: 1.4, d: .65, h: .73 }
 
+export type Room = { scene: Scene; tv: Tv; outside: Outside; moving: Live[] }
+
 /** The apartment room. Back wall at z = 0, x from -2.3 to 2.3, open towards +z, up to the front door. */
-export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
+export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: boolean; still: boolean }): Promise<Room> {
   const scene = new Scene(), { w, d, h } = SIZE, ao = s.ao
   const deskL = DESK.x - DESK.w / 2, deskR = DESK.x + DESK.w / 2
   // The wall under the desk top sits in its shade.
@@ -26,27 +30,30 @@ export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
   const wall = panel(w, h, a.material('wallpaper'), back, false, .1); wall.position.set(0, h / 2, 0)
   const wear = decal(panel(w, h, a.material('wear-room'), back, true, .1)); wear.position.set(0, h / 2, .003)
   // Side walls, floor and ceiling run 2 cm past the back wall, so no crack shows in the corners.
-  const side = (far: (x: number) => number) => panel(d, h, a.material('wallpaper'), (x, y) => edge(y, .5, ao) * edge(h - y, .4, ao) * edge(far(x), .45, ao * .8))
-  const right = side(x => x); right.position.set(w / 2 - .001, h / 2, d / 2 - .02); right.rotation.y = -Math.PI / 2
-  const left = side(x => d - x); left.position.set(-w / 2 + .001, h / 2, d / 2 - .02); left.rotation.y = Math.PI / 2
+  const side = (mat: string, far: (x: number) => number, unit = false) => panel(d, h, a.material(mat), (x, y) => edge(y, .5, ao) * edge(h - y, .4, ao) * edge(far(x), .45, ao * .8), unit)
+  const right = side('wallpaper', x => x); right.position.set(w / 2 - .001, h / 2, d / 2 - .02); right.rotation.y = -Math.PI / 2
+  const left = side('wallpaper', x => d - x); left.position.set(-w / 2 + .001, h / 2, d / 2 - .02); left.rotation.y = Math.PI / 2
   const floor = panel(w + .02, d, a.material('lino'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(y, .4, ao), false, STEP + 1e-9, .15); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, d / 2 - .02)
   const ceil = panel(w + .02, d, a.material('ceiling'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(d - y, .4, ao)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h - .002, d / 2 - .02)
-  scene.add(wall, wear, right, left, floor, ceil)
-  for (const [len, x, z, turn] of [[w, 0, .006, 0], [d, -w / 2 + .006, d / 2 - .02, 90], [d, w / 2 - .006, d / 2 - .02, 90]]) {
-    const skirt = block(len, .06, .012, a.material('plastic')); skirt.position.set(x, 0, z); skirt.rotation.y = turn * Math.PI / 180; scene.add(skirt)
-  }
-  const strip = new Mesh(block(1.2, .05, .12, a.material('plastic')).geometry, new MeshBasicMaterial({ color: '#e9e6cf' })); strip.position.set(-.2, h - .055, 1.7); scene.add(strip)
+  scene.add(join(new Group().add(wall, right, left)), wear, floor, ceil)
+  // Stains cover each surface from edge to edge, left to right as the visitor sees it. For the floor the top edge is the back wall.
+  if (a.has('wear-left')) { const m = decal(side('wear-left', x => d - x, true)); m.position.copy(left.position).setX(-w / 2 + .004); m.rotation.copy(left.rotation); scene.add(m) }
+  if (a.has('wear-right')) { const m = decal(side('wear-right', x => x, true)); m.position.copy(right.position).setX(w / 2 - .004); m.rotation.copy(right.rotation); scene.add(m) }
+  if (a.has('wear-floor')) { const m = decal(panel(w, d, a.material('wear-floor'), () => 1, true, 9)); m.position.set(0, .001, d / 2 - .02); m.rotation.x = -Math.PI / 2; scene.add(m) }
+  scene.add(new Mesh(mergeGeometries([[w, 0, .006, 0], [d, -w / 2 + .006, d / 2 - .02, 90], [d, w / 2 - .006, d / 2 - .02, 90]].map(([len, x, z, turn]) =>
+    block(len, .06, .012, a.material('plastic')).geometry.rotateY(turn * Math.PI / 180).translate(x, 0, z))), a.material('plastic')))
 
   const place = (o: Object3D, p: Placed, y: number) => {
     o.position.set(p.x, y, p.z); o.rotation.y = p.turn * Math.PI / 180; scene.add(o)
   }
+  const still: Mesh[] = [] // shadows of what is never picked up, joined into one below
   const shade = (p: Placed, bw: number, bd: number, y = DESK.h) => {
-    const m = blob(bw, bd, s.shadow); m.position.set(p.x + .015, y + .002, p.z - .01); m.rotation.z = p.turn * Math.PI / 180; scene.add(m)
+    const m = blob(bw, bd, s.shadow); m.position.set(p.x + .015, y + .002, p.z - .01); m.rotation.z = p.turn * Math.PI / 180; still.push(m)
     return m
   }
 
-  const model = (name: keyof typeof STAND_INS) => a.model(name, () => STAND_INS[name](a, day))
-  const [desk, box, mug, chair, pc, tv, stand, bookcase, frames, window, radiator, shelf, figurines] = await Promise.all([
+  const model = (name: string) => a.model(name, () => new Group())
+  const [desk, box, mug, chair, pc, tv, stand, bookcase, frames, window, radiator, shelf, calendar, fittings, bookModel, ...figurines] = await Promise.all([
     a.model('desk', () => {
       const g = new Group(), top = block(DESK.w, .025, DESK.d, a.material('laminate')), rim = block(DESK.w, .025, .003, a.material('edging'))
       top.position.y = DESK.h - .025; rim.position.set(0, DESK.h - .025, DESK.d / 2 + .0015); g.add(top, rim)
@@ -60,7 +67,7 @@ export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
       seat.position.y = .44; rest.position.set(0, .46, -.2); g.add(seat, rest)
       return g
     }),
-    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'figurines'] as const).map(model),
+    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'calendar', 'fittings', 'job_book', 'figurine_1', 'figurine_2', 'figurine_3', 'figurine_4'] as const).map(model),
   ])
   desk.position.set(DESK.x, 0, DESK.d / 2 + .01); scene.add(desk)
   const deskWear = decal(panel(DESK.w, DESK.d, a.material('wear-desk'), () => 1, true, .7))
@@ -69,7 +76,8 @@ export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
   // The box throws a dull shadow away from the window, over the desk.
   const { box: b, mug: m, chair: c, monitor: mo } = s.dressing
   const far = blob(.34, .16, s.shadow * .8); far.position.set(b.x + .11, DESK.h + .0015, b.z - .03); far.userData.under = 'cereal'; scene.add(far)
-  place(box, b, DESK.h); shade(b, .27, .15).userData.under = 'cereal'
+  join(box); join(pc, ['screen'])
+  place(box, b, DESK.h); shade(b, .27, .15).userData.under = 'cereal'; scene.add(still.pop()!)
   place(mug, m, DESK.h); shade(m, .14, .14)
   // Hands have rubbed the top of the shell pale.
   chair.traverse(o => {
@@ -83,12 +91,40 @@ export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
   place(chair, c, 0); shade(c, .6, .6, 0)
   place(pc, mo, DESK.h); shade(mo, .44, .46)
 
-  const { tv: t, bookcase: k } = s.dressing
+  const { tv: t, bookcase: k, window: w0, shelf: sh, frames: f, calendar: cal } = s.dressing
   place(stand, t, 0); shade(t, .8, .62, 0); place(tv, t, .45)
   place(bookcase, k, 0); shade(k, .98, .5, 0)
-  place(window, { x: -.35, z: 0, turn: 0 }, 1.35)
-  const r = { x: -.35, z: .09, turn: 0 }; place(radiator, r, 0); shade(r, 1.5, .3, 0)
-  for (const o of [shelf, figurines]) place(o, { x: w / 2 - .001, z: 1.3, turn: -90 }, 1.45)
-  place(frames, { x: -w / 2 + .001, z: 1.65, turn: 90 }, 1.55)
-  return scene
+  place(window, w0, 1.35)
+  const r = { x: -.64, z: .09, turn: 0 }; place(radiator, r, 0); shade(r, 1.5, .3, 0)
+  place(shelf, sh, 1.45); place(frames, f, 1.55); place(calendar, cal, 1.5); scene.add(fittings)
+
+  // The same book four times, each with its own print, spine out.
+  for (let i = 1; i <= 4; i++) {
+    const g = bookModel.clone(); g.name = `prop:book_${i}`
+    if (a.has(`book_${i}`)) g.traverse(o => { if (o instanceof Mesh) o.material = a.material(`book_${i}`, !!o.geometry.attributes.color) })
+    const slot = bookcase.getObjectByName(`slot_${i}`) // the gap left for it, with how it leans
+    if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + i * .15, z: k.z, turn: 90 }, 1.27)
+  }
+  figurines.forEach((o, i) => {
+    const stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z - .2135 + [0, .155, .285, .4][i] // as close as their arms and papers allow, so all four fit in a near picture
+    place(o, { x: sh.x - .08, z, turn: -90 }, 1.45 - stands)
+    const m = blob(.11, .11, s.shadow * .9); m.position.set(sh.x - .08, 1.4515, z); m.userData.under = `figurine_${i + 1}`; scene.add(m)
+  })
+
+  const shadows = decal(new Mesh(mergeGeometries(still.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix) })), still[0].material)); scene.add(shadows)
+
+  const outside = createOutside(1.3, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh)
+  outside.box.setFromObject(outside.mesh)
+  // Both glasses are called `screen` in their models. A model that didn't load gets a bare one, so the rest still works.
+  const glassOf = (o: Object3D, name: string, w: number, h: number, y: number) => {
+    const m = o.getObjectByName('screen') as Mesh | undefined ?? panel(w, h, a.material('screen'), () => 1, true, 9)
+    if (!m.parent) { m.position.y = y; o.add(m) }
+    m.name = name
+    return m
+  }
+  glassOf(pc, 'screen_pc', .26, .2, .22)
+  const glass = glassOf(tv, 'screen_tv', .52, .39, .31); scene.updateMatrixWorld()
+  const set = createTv(host, glass, opts), turn = t.turn * Math.PI / 180
+  set.glow.position.set(t.x + Math.sin(turn) * .42, .003, t.z + Math.cos(turn) * .42); set.glow.rotation.z = turn; scene.add(set.glow)
+  return { scene, tv: set, outside, moving: [set, outside] }
 }

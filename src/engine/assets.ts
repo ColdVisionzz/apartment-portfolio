@@ -14,9 +14,18 @@ const SURFACES: Record<string, Surface> = {
   wallpaper: { file: 'wallpaper', tile: 1.06 }, lino: { file: 'lino', tile: 1 }, ceiling: { file: 'ceiling', tile: 1.2 },
   'stairwell-floor': { file: 'stairwell-floor', tile: .5 }, 'stairwell-wall': { file: 'stairwell-wall', tile: 2.6 }, door_front: { file: 'door' },
   'wear-room': { file: 'wear-room' }, 'wear-desk': { file: 'wear-desk' }, 'wear-stairwell': { file: 'wear-stairwell' }, 'wear-frame': { file: 'wear-frame' },
+  // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine swaps the two screens.
+  tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, screen_pc: { file: 'desktop', print: true }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
+  'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
+  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy: { file: 'toy', tile: .125 }, toy_lamp: { file: 'toy_lamp' },
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
+  book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
+  print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true }, print_calendar: { file: 'calendar', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
 }
+
+/** Surfaces that give light and take none, and how strongly. The strip light is always on. */
+const GLOWS: Record<string, number> = { screen_pc: .85, screen_tv: .85, strip_light: 1.05, toy_lamp: .7 }
 
 export function createAssets(maxAnisotropy: number) {
   const cache = new Map<string, MeshLambertMaterial>(), sharps = new Map<string, { material: MeshLambertMaterial; ready: Promise<void> }>()
@@ -35,16 +44,21 @@ export function createAssets(maxAnisotropy: number) {
     if (hit) return hit
     const s = SURFACES[name], wear = name.startsWith('wear-')
     const m = new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border'].includes(name) ? DoubleSide : 0 })
-    if (wear) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
+    if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
+    if (GLOWS[name]) m.color.set('#0c0e0b')
     cache.set(key, m)
     if (!s) { console.warn(`No texture for material "${name}"`); return m }
     job(texture(s.file, s.print).then(t => {
       t.magFilter = NearestFilter; t.minFilter = s.print ? LinearMipmapLinearFilter : NearestMipmapLinearFilter // print keeps its letters when shrunk
       if (s.tile) { t.wrapS = t.wrapT = RepeatWrapping; t.repeat.setScalar(1 / s.tile) }
-      t.needsUpdate = true; m.map = t; m.needsUpdate = true
+      t.needsUpdate = true; m.map = t; m.visible = true; m.needsUpdate = true
+      if (GLOWS[name]) { m.emissive.set('#fff'); m.emissiveMap = t; m.emissiveIntensity = GLOWS[name] }
     }, () => console.warn(`Missing texture for "${name}"`)))
     return m
   }
+
+  /** Whether a surface has been drawn yet. */
+  const has = (name: string) => name in SURFACES
 
   /** The same material for the hand: full-size print, smooth filtering. Shows the small print until the big one is in. */
   function sharp(from: Material) {
@@ -60,7 +74,7 @@ export function createAssets(maxAnisotropy: number) {
     return made
   }
 
-  /** Loads a prop, or returns the temporary stand-in when the file isn't there yet. */
+  /** Loads a prop, or returns `standIn()` when the file can't be had, so the room still opens. */
   const model = (name: string, standIn: () => Object3D) => job(load(name, standIn))
   async function load(name: string, standIn: () => Object3D): Promise<Object3D> {
     let root: Object3D
@@ -72,7 +86,7 @@ export function createAssets(maxAnisotropy: number) {
         o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material)
       })
     } catch {
-      console.warn(`TEMPORARY stand-in for ${name}.glb`)
+      console.warn(`missing model ${name}.glb`)
       root = standIn()
     }
     const g = new Group(); g.name = `prop:${name}`; g.add(root)
@@ -84,6 +98,6 @@ export function createAssets(maxAnisotropy: number) {
   const count = () => { mark = [done, jobs.length] }
   /** How many of the files asked for since `count` are in. */
   const percent = () => 100 * (done - mark[0]) / Math.max(1, jobs.length - mark[1])
-  return { material, sharp, model, ready, count, percent }
+  return { material, has, sharp, model, ready, count, percent }
 }
 export type Assets = ReturnType<typeof createAssets>

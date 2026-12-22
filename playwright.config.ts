@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
+  workers: 2, // every page renders on the CPU: more at once overloads a laptop and makes the timed tests late
   use: {
     baseURL: 'http://localhost:4173',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },

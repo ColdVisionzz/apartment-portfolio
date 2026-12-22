@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { names } from '../src/content/content'
+import { lines, names } from '../src/content/content'
+import list from '../src/content/clips.json' with { type: 'json' }
 import type {} from '../src/engine/stage'
 
 const open = async (page: Page, url: string) => {
@@ -104,7 +105,7 @@ test('the paper goes to the CV, the letter slot moves close and Back returns', a
   const slot = (await page.evaluate(() => window.__STAGE!.box('slot')))!
   await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height - 8) // the sticker
   expect((await state(page)).close).toBe(true)
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   expect((await state(page)).close).toBe(false)
   const p = await middle(page, 'cv')
   await page.mouse.click(p.x, p.y)
@@ -174,10 +175,13 @@ for (const slip of ['before the press', 'before the release']) test(`a quick cli
     const send = (type: string) => c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true }))
     const gone = () => new Promise<void>(done => { const frame = () => { const n = window.__STAGE!.box('handle')!; if (x > n.x + n.width) done(); else requestAnimationFrame(frame) }; frame() })
     c.setPointerCapture = () => {} // a made-up pointer can't be captured
+    const clock = performance.now.bind(performance), moved = clock()
     send('pointermove')
     const { lit } = window.__STAGE!.state()
     if (slip === 'before the press') await gone()
+    performance.now = () => moved + 150 // a quick click, however slow this computer draws
     send('pointerdown')
+    performance.now = clock
     if (slip === 'before the release') await gone()
     send('pointerup')
     return lit
@@ -216,7 +220,7 @@ test('a click in hub glides to the object, and Back glides home', async ({ page 
   expect(new Set(xs.filter(x => x > start.pos[0] + .02 && x < there.pos[0] - .02)).size).toBeGreaterThan(2)
   expect(xs).toEqual([...xs].sort((a, b) => a - b)) // never backwards, never past
   expect(Math.min(...seen.map(f => f.pos[1]))).toBeLessThan(there.pos[1] - .001) // it dips on the way, and settles
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await settled(page, 'hub')
   expect(await camera(page)).toEqual(start)
 })
@@ -247,10 +251,10 @@ for (const id of ROOMS) test(`${id}: Esc, Back and the browser all lead to hub, 
   await page.goBack(); await settled(page, id)
   await page.goForward(); await settled(page, 'hub')
   await page.goBack(); await settled(page, id)
-  await page.getByRole('button', { name: 'Back' }).click(); await settled(page, 'hub')
+  await page.getByRole('button', { name: 'Back', exact: true }).click(); await settled(page, 'hub')
   await page.keyboard.press('Escape'); await settled(page, 'door')
   await expect(page).toHaveURL(/#door$/)
-  await expect(page.getByRole('button', { name: 'Back' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeHidden()
 })
 
 test('hub: mouse and keyboard light and name every object, and Enter goes there', async ({ page }) => {
@@ -276,18 +280,242 @@ test('hub: mouse and keyboard light and name every object, and Enter goes there'
 })
 
 test('nothing is drawn while nothing moves', async ({ page }) => {
-  await open(page, '/#hub')
+  await open(page, '/#diplomas') // no TV and no weather in the picture
   const calls = (move: boolean) => page.evaluate(async move => {
     const gl = document.querySelector('canvas')!.getContext('webgl2')!, own = gl.drawElements
     let n = 0
     gl.drawElements = function (...a) { n++; own.apply(this, a) }
-    if (move) location.hash = '#window'
+    if (move) location.hash = '#bookshelf'
     await new Promise(r => setTimeout(r, 600))
     gl.drawElements = own
     return n
   }, move)
   expect(await calls(false)).toBe(0)
   expect(await calls(true)).toBeGreaterThan(0) // the counter does count
+})
+
+// ---------- the TV ----------
+type Tuned = { file: string; phase: string; at: number }
+const tv = async (page: Page) => (await state(page)).tv!
+/** Every clip becomes one of 1.2 seconds, except those `broken`. Returns the files asked for, in order. */
+async function clips(page: Page, broken: (file: string) => boolean = () => false) {
+  const asked: string[] = []
+  await page.route('**/clips/*', r => {
+    const file = r.request().url().split('/').pop()!
+    if (asked.at(-1) !== file) asked.push(file) // a player may ask for one file in pieces
+    return broken(file) ? r.abort() : r.fulfill({ path: 'tests/clip.mp4', contentType: 'video/mp4' })
+  })
+  return asked
+}
+/** Notes every change of clip or of static. */
+const watch = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { tuned: Tuned[] }; w.tuned = []
+  const frame = () => { const { file, phase } = window.__STAGE!.state().tv!, was = w.tuned.at(-1); if (!was || was.file !== file || was.phase !== phase) w.tuned.push({ file, phase, at: performance.now() }); requestAnimationFrame(frame) }
+  frame()
+})
+const tuned = (page: Page) => page.evaluate(() => (window as unknown as { tuned: Tuned[] }).tuned)
+const channel = (n: number) => list[(n + list.length) % list.length].file
+
+test('TV: clips follow each other to their end, one loaded at a time, with static between', async ({ page }) => {
+  const asked = await clips(page)
+  await page.setViewportSize({ width: 640, height: 400 })
+  await open(page, '/#tv'); await watch(page)
+  await expect.poll(async () => (await tv(page)).file, { timeout: 20_000 }).toBe(channel(3))
+  const seen = await tuned(page), plays = seen.filter(t => t.phase === 'play')
+  expect(plays.map(t => t.file).slice(0, 3)).toEqual([0, 1, 2].map(channel))
+  expect(asked.slice(0, 4)).toEqual([0, 1, 2, 3].map(channel)) // nothing fetched ahead
+  for (let i = 1; i < 3; i++) {
+    const off = seen.find(t => t.file === channel(i) && t.phase === 'static')!, on = plays[i]
+    expect(on.at - off.at).toBeGreaterThan(350) // static
+    expect(off.at - plays[i - 1].at).toBeGreaterThan(1100) // the whole clip before it
+  }
+  expect(await page.locator('video').count()).toBe(1)
+})
+
+test('TV: the buttons change channel both ways, through static, and round the end of the list', async ({ page }) => {
+  const asked = await clips(page)
+  await open(page, '/?still=1#tv')
+  expect(await tv(page)).toMatchObject({ file: channel(0), phase: 'play', paused: true })
+  await page.getByRole('button', { name: names.button_down, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  expect(await tv(page)).toMatchObject({ file: channel(-1), phase: 'static' })
+  await expect.poll(async () => (await tv(page)).phase).toBe('play')
+  const up = await middle(page, 'button_up')
+  await page.mouse.click(up.x, up.y); await page.mouse.click(up.x, up.y)
+  await expect.poll(() => tv(page)).toMatchObject({ file: channel(1), phase: 'play' })
+  expect(asked[0]).toBe(channel(0)); expect(asked[1]).toBe(channel(-1)); expect(asked.at(-1)).toBe(channel(1))
+})
+
+test('TV: a clip that fails is skipped, and when all fail the static stays', async ({ page }) => {
+  await clips(page, f => f === channel(1))
+  await page.setViewportSize({ width: 640, height: 400 })
+  await open(page, '/#tv'); await watch(page)
+  await expect.poll(async () => { const t = await tv(page); return t.file === channel(2) && t.phase }, { timeout: 20_000 }).toBe('play')
+  expect((await tuned(page)).filter(t => t.phase === 'play').map(t => t.file)).not.toContain(channel(1))
+  await page.unroute('**/clips/*')
+  const asked = await clips(page, () => true)
+  await page.evaluate(() => window.__STAGE!.activate('button_up'))
+  await expect.poll(() => asked.length).toBe(list.length)
+  await page.waitForTimeout(500)
+  expect((await tv(page)).phase).toBe('static'); expect(asked.length).toBe(list.length)
+})
+
+test('TV: nothing is fetched at the door, and it stands still when nobody can see it', async ({ page }) => {
+  test.setTimeout(60_000)
+  const asked = await clips(page)
+  await atDoor(page)
+  await page.waitForTimeout(400)
+  expect(asked).toEqual([])
+  const runs = async (on: boolean) => { await expect.poll(async () => { const a = (await tv(page)); await page.waitForTimeout(120); const b = await tv(page); return a.phase === 'play' && b.phase === 'play' ? b.time !== a.time : b.paused ? false : null }, { intervals: [50], timeout: 15_000 }).toBe(on) }
+  await page.evaluate(() => { location.hash = '#tv' }); await settled(page, 'tv'); await runs(true)
+  await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas'); await runs(false)
+  await page.evaluate(() => { location.hash = '#hub' }); await settled(page, 'hub'); await runs(true)
+  const hidden = (on: boolean) => page.evaluate(on => { Object.defineProperty(document, 'hidden', { value: on, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, on)
+  await hidden(true); await runs(false); await hidden(false); await runs(true)
+  await page.evaluate(() => { location.hash = '#door' }); await settled(page, 'door'); await runs(false)
+})
+
+test('TV: with reduced motion it stands on a frame until a button is pressed', async ({ page }) => { // real clips, because a made-up answer can't be wound forward
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/#tv')
+  await expect.poll(() => tv(page)).toMatchObject({ phase: 'play', paused: true })
+  expect((await tv(page)).time).toBeGreaterThan(0)
+  await page.evaluate(() => window.__STAGE!.activate('button_up'))
+  await expect.poll(() => tv(page)).toMatchObject({ file: channel(1), phase: 'play', paused: false })
+})
+
+test('TV: a still picture is the same every time', async ({ page }) => {
+  const shot = async () => { await open(page, '/?still=1#tv'); return page.evaluate(() => { window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }) }
+  const one = await shot()
+  await page.goto('about:blank')
+  expect(await shot() === one).toBe(true)
+})
+
+// ---------- light and weather ----------
+/** How bright the middle of the left pane is, 0 to 255. */
+const pane = (page: Page) => page.evaluate(() => {
+  window.__STAGE!.look({})
+  const src = document.querySelector('canvas')!, c = document.createElement('canvas'), k = src.width / innerWidth
+  c.width = c.height = 60
+  const g = c.getContext('2d')!; g.drawImage(src, 450 * k, 250 * k, 60 * k, 60 * k, 0, 0, 60, 60)
+  const d = g.getImageData(0, 0, 60, 60).data
+  let sum = 0
+  for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3
+  return sum / 3600
+})
+
+test('?time and ?weather change what is outside', async ({ page }) => {
+  const seen: Record<string, number> = {}
+  for (const q of ['', 'time=dusk', 'time=night', 'weather=rain', 'weather=snow', 'weather=fog', 'weather=cloud']) { await open(page, `/?still=1&${q}#window`); seen[q] = await pane(page) }
+  expect(seen['']).toBeGreaterThan(200)
+  expect(seen['time=dusk']).toBeLessThan(seen[''] - 40); expect(seen['time=dusk']).toBeGreaterThan(seen['time=night'] + 30)
+  expect(new Set(Object.values(seen).map(v => v.toFixed(1))).size).toBe(7)
+})
+
+test('the page does not wait for the weather, the light follows it, and it asks again after a quarter', async ({ page }) => {
+  let answer = () => {}, asked = 0
+  const wait = new Promise<void>(r => { answer = r })
+  await page.clock.install({ time: new Date('2026-12-22T12:00:00+01:00') })
+  await page.route('**/api/weather', async r => {
+    if (!asked++) await wait
+    await r.fulfill({ json: { temperature: 1, code: 0, wind: 2, isDay: true, sunrise: '2026-12-22T08:44', sunset: '2026-12-22T14:49', state: 'live' } })
+  })
+  await page.goto('/#window')
+  await page.waitForFunction(() => window.__READY === true)
+  const grey = await pane(page) // clouds, until it knows better
+  answer()
+  await expect.poll(() => pane(page)).toBeGreaterThan(grey + 5)
+  await page.clock.fastForward('15:00')
+  await expect.poll(() => asked).toBe(2)
+  await page.clock.fastForward(3 * 3600_000) // past sunset
+  await expect.poll(() => pane(page)).toBeLessThan(grey - 40)
+})
+
+test('rain moves only where the window is in the picture', async ({ page }) => {
+  const draws = () => page.evaluate(async () => {
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!, own = gl.drawElements
+    let n = 0
+    gl.drawElements = function (...a) { n++; own.apply(this, a) }
+    await new Promise(r => setTimeout(r, 700))
+    gl.drawElements = own
+    return n
+  })
+  await open(page, '/?weather=rain#window'); expect(await draws()).toBeGreaterThan(0)
+  await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas'); await page.waitForTimeout(200)
+  expect(await draws()).toBe(0)
+})
+
+// ---------- close by and in the hand ----------
+test('diplomas: a click moves close, Next and Previous go round the wall, Back returns to it', async ({ page }) => {
+  await open(page, '/?still=1#diplomas')
+  const wall = await camera(page), p = await middle(page, 'frame_1')
+  await page.mouse.click(p.x, p.y)
+  expect(await state(page)).toMatchObject({ close: true, at: 'frame_1' })
+  const seen: number[][] = []
+  for (let i = 1; i <= 7; i++) { seen.push((await camera(page)).pos); expect((await state(page)).at).toBe(`frame_${i}`); await page.getByRole('button', { name: 'Next' }).click() }
+  expect((await state(page)).at).toBe('frame_1')
+  await page.getByRole('button', { name: 'Previous' }).click()
+  expect((await state(page)).at).toBe('frame_7')
+  expect(new Set(seen.map(String)).size).toBe(7)
+  await page.keyboard.press('Escape')
+  expect(await state(page)).toMatchObject({ close: false, at: null, view: 'diplomas' })
+  expect(await camera(page)).toEqual(wall)
+  await expect(page.getByRole('button', { name: 'Next' })).toBeHidden()
+})
+
+test('diplomas: a step glides, also halfway through another', async ({ page }) => {
+  await open(page, '/#diplomas')
+  await page.evaluate(() => window.__STAGE!.activate('frame_1'))
+  await expect.poll(async () => (await state(page)).moving, { timeout: 10_000 }).toBe(false)
+  await page.evaluate(() => { window.__STAGE!.step(1); window.__STAGE!.step(1) })
+  expect((await state(page)).moving).toBe(true)
+  await expect.poll(async () => (await state(page)).moving, { timeout: 10_000 }).toBe(false)
+  expect((await state(page)).at).toBe('frame_3')
+})
+
+for (const [view, what] of [['bookshelf', 'book'], ['figurines', 'figurine']] as const) test(`every ${what} can be held, turned and put back`, async ({ page }) => {
+  await open(page, `/?still=1#${view}`)
+  const shot = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await shot()
+  for (let i = 1; i <= 4; i++) {
+    const id = `${what}_${i}`, b = (await page.evaluate(id => window.__STAGE!.box(id), id))!
+    // The middle of a figurine's box may be a gap.
+    for (const f of [.5, .7, .3, .85]) { await page.mouse.move(b.x + b.width / 2, b.y + b.height * f); if ((await state(page)).lit === id) break }
+    expect((await state(page)).lit).toBe(id)
+    await page.mouse.down(); await page.mouse.up()
+    expect((await state(page)).held).toBe(id)
+    await page.mouse.move(720, 450); await page.mouse.down(); await page.mouse.move(820, 450, { steps: 4 }); await page.mouse.up()
+    expect(Math.round((await state(page)).angle)).toBe(45)
+    await page.getByRole('button', { name: 'Put back' }).click()
+    await expect.poll(async () => (await state(page)).held).toBeNull()
+  }
+  expect(await shot() === before).toBe(true)
+})
+
+for (const [w, h] of [[1440, 900], [412, 915]]) test(`pc: the glass stands straight and large at ${w}x${h}`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h })
+  await open(page, '/?still=1#pc')
+  const [a, b, c, d] = (await page.evaluate(() => window.__STAGE!.corners('screen_pc')))!
+  for (const [p, q, axis] of [[a, b, 1], [d, c, 1], [a, d, 0], [b, c, 0]] as const) expect(Math.abs(p[axis] - q[axis])).toBeLessThan(w * .035)
+  const wide = (b[0] - a[0] + c[0] - d[0]) / 2, tall = (d[1] - a[1] + c[1] - b[1]) / 2
+  if (w > h) { expect(tall / h).toBeGreaterThan(.6); expect(tall / h).toBeLessThan(.7) } else { expect(wide / w).toBeGreaterThan(.92); expect(wide / w).toBeLessThan(.99); expect(d[1]).toBeLessThan(h * .67) }
+})
+
+test('useless things answer with a line, and the slot takes a note', async ({ page }) => {
+  await open(page, '/?still=1#window')
+  await page.evaluate(() => window.__STAGE!.activate('radiator'))
+  await expect(word(page)).toHaveText(lines.radiator)
+  await open(page, '/?still=1&n#door')
+  await expect(page.getByRole('button', { name: names.note })).toHaveCount(0) // only from close by
+  await page.evaluate(() => window.__STAGE!.activate('slot'))
+  await page.getByRole('button', { name: names.note }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('dialog[open]')).toBeVisible()
+})
+
+test('without WebGL the visitor gets the plain version', async ({ page }) => {
+  await page.addInitScript(() => { const own = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...a: unknown[]) { return /webgl/.test(kind) ? null : (own as (...a: unknown[]) => unknown).call(this, kind, ...a) } as typeof own })
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/cv/)
 })
 
 // ---------- the way in ----------
@@ -313,7 +541,7 @@ test('the handle opens the door: a walk in, under five seconds, that ends exactl
   expect(await camera(page)).toEqual(there)
   // The last frame of the walk is already there: no jump.
   expect(Math.hypot(...one.frames.at(-1)!.pos.map((v, i) => v - there.pos[i]))).toBeLessThan(.05)
-  await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await settled(page, 'door')
   expect((await walk()).time).toBeLessThan(2500)
 })
