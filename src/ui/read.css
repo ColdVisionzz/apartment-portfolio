@@ -1,28 +1,80 @@
+@font-face{font-family:"Page";font-weight:400 900;font-display:swap;src:url(./page.woff2)}
+/* Every sheet: over the dimmed room, never taller than the screen, scrolling inside. */
+.read{max-width:none;height:fit-content;max-height:calc(100dvh - 1.5rem);margin:auto;padding:0;overflow:hidden;border:0;user-select:text;touch-action:pan-y}
+.read[open]{display:flex;flex-direction:column}
+.read::backdrop{background:#0d0b07a6}
+.read *{box-sizing:border-box}
+.read :is(h2,h3,p,ol,ul,dl,dd){margin:0;padding:0}
+.read button{min-width:44px;min-height:44px;padding:0 .75rem;border:0;background:none;color:inherit;font:inherit;font-size:1.0625rem;cursor:pointer}
+.read :is(button,a):hover{text-decoration:underline;text-underline-offset:.2em}
+.read .print{overflow:auto;overscroll-behavior:contain}
+.read .print:focus-visible{outline:3px solid currentColor;outline-offset:-5px}
+.read .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 /* The back of the box, unfolded for reading. Flat ink, thick lines, a rubbed cardboard edge. */
-.carton{width:min(43rem,calc(100% - 1.5rem));max-width:none;height:fit-content;max-height:calc(100dvh - 1.5rem);margin:auto;padding:0;overflow:hidden;border:0;color:#1d1410;background:#f5cf2e;
- font:600 1.1875rem/1.36 "Barlow Condensed","Arial Narrow",Arial,sans-serif;box-shadow:0 0 0 3px #e9e2cf,0 0 0 4px #b7ab8d,0 14px 40px #0009;user-select:text;touch-action:pan-y}
-.carton[open]{display:flex;flex-direction:column}
-.carton::backdrop{background:#0d0b07a6}
-.carton *{box-sizing:border-box}
-.carton :is(h2,h3,p,ol,dl,dd){margin:0;padding:0}
-.carton :is(h2,h3,dt){font-family:"Carton Display","Arial Black",sans-serif;font-weight:400}
-.carton header{flex:none;display:flex;align-items:center;gap:1rem;padding:.5rem .5rem .5rem 1.375rem;background:#d2342a;border-bottom:4px solid #1d1410}
-.carton h2{flex:1;color:#fff;font-size:clamp(1.3rem,1rem + 1.7vw,1.75rem);line-height:1.1}
-.carton button{min-width:44px;min-height:44px;padding:0 .75rem;border:0;background:none;color:#fff;font:inherit;font-size:1.0625rem;cursor:pointer}
-.carton button:hover{text-decoration:underline;text-underline-offset:.2em}
-.carton button:focus-visible{outline:3px solid #fff;outline-offset:-5px}
-.carton .print{overflow:auto;overscroll-behavior:contain;padding:1.375rem;scrollbar-color:#1d1410 #f5cf2e}
-.carton .print:focus-visible{outline:3px solid #1d1410;outline-offset:-5px}
-.carton ol{list-style:none;counter-reset:step;display:grid;gap:1.05rem}
-.carton li{counter-increment:step;position:relative;padding-left:3.375rem}
-.carton li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:2.4rem;height:2.4rem;border:3px solid #1d1410;border-radius:50%;background:#d2342a;color:#fff;font:1.25rem/1 "Carton Display","Arial Black",sans-serif}
-.carton h3{font-size:1.1875rem;line-height:1.25}
-.carton .story{margin-top:1.5rem;padding:1rem 1.125rem 1.05rem;background:#fff;border:3px solid #1d1410;border-radius:.6rem}
-.carton .story h3{color:#b9271e;margin-bottom:.25rem}
-.carton .source{margin-top:.25rem;font-size:1.0625rem}
-.carton dl{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-top:.75rem}
-.carton dl div{padding:.65rem .8rem .75rem;background:#fff;border:3px solid #1d1410;border-radius:.4rem}
-.carton dt{font-size:1rem;line-height:1.25;color:#b9271e}
-.carton dl div:nth-child(2){background:#c42d23;color:#fff}
-.carton dl div:nth-child(2) dt{color:#f5cf2e}
-@media (max-width:36rem){.carton dl{grid-template-columns:1fr}.carton .print{padding:1.125rem 1rem}.carton header{padding-left:1rem}.carton li{padding-left:3rem}}
+.read.cereal{width:min(43rem,calc(100% - 1.5rem));color:#1d1410;background:#f5cf2e;
+ font:600 1.1875rem/1.36 "Barlow Condensed","Arial Narrow",Arial,sans-serif;box-shadow:0 0 0 3px #e9e2cf,0 0 0 4px #b7ab8d,0 14px 40px #0009}
+.read.cereal :is(h2,h3,dt){font-family:"Carton Display","Arial Black",sans-serif;font-weight:400}
+.read.cereal header{flex:none;display:flex;align-items:center;gap:1rem;padding:.5rem .5rem .5rem 1.375rem;background:#d2342a;border-bottom:4px solid #1d1410}
+.read.cereal h2{flex:1;color:#fff;font-size:clamp(1.3rem,1rem + 1.7vw,1.75rem);line-height:1.1}
+.read.cereal button{color:#fff}
+.read.cereal button:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.read.cereal .print{padding:1.375rem;scrollbar-color:#1d1410 #f5cf2e}
+.read.cereal ol{list-style:none;counter-reset:step;display:grid;gap:1.05rem}
+.read.cereal li{counter-increment:step;position:relative;padding-left:3.375rem}
+.read.cereal li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:2.4rem;height:2.4rem;border:3px solid #1d1410;border-radius:50%;background:#d2342a;color:#fff;font:1.25rem/1 "Carton Display","Arial Black",sans-serif}
+.read.cereal h3{font-size:1.1875rem;line-height:1.25}
+.read.cereal .story{margin-top:1.5rem;padding:1rem 1.125rem 1.05rem;background:#fff;border:3px solid #1d1410;border-radius:.6rem}
+.read.cereal .story h3{color:#b9271e;margin-bottom:.25rem}
+.read.cereal .source{margin-top:.25rem;font-size:1.0625rem}
+.read.cereal dl{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-top:.75rem}
+.read.cereal dl div{padding:.65rem .8rem .75rem;background:#fff;border:3px solid #1d1410;border-radius:.4rem}
+.read.cereal dt{font-size:1rem;line-height:1.25;color:#b9271e}
+.read.cereal dl div:nth-child(2){background:#c42d23;color:#fff}
+.read.cereal dl div:nth-child(2) dt{color:#f5cf2e}
+@media (max-width:36rem){.read.cereal dl{grid-template-columns:1fr}.read.cereal .print{padding:1.125rem 1rem}.read.cereal header{padding-left:1rem}.read.cereal li{padding-left:3rem}}
+
+/* A job book, lying open. Cloth round the edge, yellowed paper, a fold down the middle. */
+.read.book{width:min(60rem,calc(100% - 1.5rem));color:#2a241a;background:var(--cloth);padding:.625rem;font:400 1.0625rem/1.55 "Page",Georgia,serif;box-shadow:0 0 0 1px #0006,0 14px 40px #0009}
+.read.book_1{--cloth:#74402f}.read.book_2{--cloth:#46554b}.read.book_3{--cloth:#a58339}.read.book_4{--cloth:#4a525c}
+.read.book .print{display:grid;grid-template-columns:2fr 3fr;min-height:min(32rem,70dvh);background:#e2d7b6;box-shadow:0 0 0 1px #b9a878,3px 2px 0 #cfc198,4px 3px 0 #a8976a;scrollbar-color:#2a241a #e2d7b6}
+.read.book .leaf{padding:3rem 2.5rem 3.5rem}
+.read.book .leaf:first-child{background:linear-gradient(90deg,#7d61291f,#7d612900 12%,#7d612900 72%,#4a371466)}
+.read.book .leaf:last-child{padding-top:5.25rem;background:linear-gradient(90deg,#4a371473,#7d612900 14%,#7d612900 88%,#7d61291f)}
+.read.book h2{font-weight:800;font-size:clamp(1.6rem,1.2rem + 1.4vw,2.1rem);line-height:1.16;letter-spacing:-.015em;text-wrap:balance}
+.read.book .company{margin-top:1.25rem;padding-top:1.125rem;border-top:3px solid;font-weight:700;font-size:1.25rem;line-height:1.3}
+.read.book .years{margin-top:.15rem}
+.read.book ul{list-style:none;display:grid;gap:1.15em}
+.read.book button{position:absolute;z-index:1;right:1.5rem;top:1rem;background:#e2d7b6;font:600 1.0625rem/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif}
+.read.book button:focus-visible{outline:2px solid;outline-offset:-5px}
+@media (max-width:44rem){
+.read.book{padding:.5rem}
+.read.book .print{grid-template-columns:1fr;min-height:0;align-content:start}
+.read.book .leaf:first-child{padding:3.75rem 1.375rem 0 1.75rem;background:linear-gradient(90deg,#4a371473,#7d612900 9%)}
+.read.book .leaf:last-child{padding:1.5rem 1.375rem 2.25rem 1.75rem;background:linear-gradient(90deg,#4a371473,#7d612900 9%)}
+}
+
+/* The leaflet from the toy's box: thin paper, one ink, folded flat four times. */
+.read.figurine{--ink:#5b2c1e;width:min(35rem,calc(100% - 1.5rem));color:var(--ink);background:#dcd6c2;font:600 1.1875rem/1.4 "Barlow Condensed","Arial Narrow",Arial,sans-serif;box-shadow:0 0 0 1px #a59d84,0 14px 40px #0009}
+.read.figurine_2{--ink:#27433f}.read.figurine_3{--ink:#4a4520}.read.figurine_4{--ink:#2f4a2c}
+.read.figurine header{flex:none;display:flex;align-items:center;gap:1rem;padding:.625rem .5rem .625rem 1.5rem;background:var(--ink);color:#dcd6c2}
+.read.figurine h2{flex:1;font:800 clamp(1.35rem,1.1rem + 1.2vw,1.75rem)/1.15 "Page",Georgia,serif;letter-spacing:-.01em;text-wrap:balance}
+.read.figurine button:focus-visible{outline:2px solid;outline-offset:-5px}
+.read.figurine .print{scrollbar-color:var(--ink) #dcd6c2}
+.read.figurine .print>*{padding:1.125rem 1.5rem}
+/* A crease: shade above it, light under it. */
+.read.figurine .fold{background:linear-gradient(#fff9e659,#fff0 .9rem);border-top:1px solid #8c846b;box-shadow:0 -.5rem .625rem -.5rem #5e563f66}
+.read.figurine b{font-weight:600;border-bottom:2px solid}
+.read.figurine .links{display:flex;flex-wrap:wrap;gap:0 .75rem;padding-block:.625rem}
+.read.figurine .links a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;color:inherit;border:2px solid;text-decoration:none;margin:.375rem 0}
+.read.figurine .links a:focus-visible{outline:2px solid;outline-offset:3px}
+.read.figurine small{flex-basis:100%;font-size:1.0625rem;margin-bottom:.25rem}
+.read.figurine .series{display:flex;align-items:center;gap:1rem;padding-block:.75rem}
+.read.figurine .series span{margin-right:auto}
+.read.figurine svg{height:3rem;opacity:.42;fill:var(--ink)}
+.read.figurine svg.this{opacity:1}
+.read.figurine svg :is(.line,.cut){fill:none;stroke:var(--ink);stroke-width:3}
+.read.figurine svg .wide{stroke-width:4}
+.read.figurine svg .cut{stroke:#dcd6c2;stroke-width:2.5}
+.read.figurine svg .hole{fill:#dcd6c2}
+@media (max-width:30rem){.read.figurine header,.read.figurine .print>*{padding-left:1.125rem}.read.figurine .series{gap:.625rem}}

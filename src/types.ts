@@ -19,6 +19,10 @@ export interface Stage {
   putBack(): void
   /** Leaves a close-up or a view: close-up to its view, room view to `hub`, `hub` to `door`. */
   back(): void
+  /** While a diploma is close: the next or previous one. */
+  step(by: 1 | -1): void
+  /** Corners of a flat mesh in CSS px, clockwise from top left as the visitor sees it. For the computer's screen. */
+  corners(mesh: string): [number, number][] | null
   /** Ends the intro at once, in `hub`. */
   skip(): void
 }
@@ -29,6 +33,10 @@ export interface Hud {
   view(id: ViewId, canBack: boolean): void
   highlight(spot: Hotspot | null): void
   held(spot: Hotspot | null): void
+  /** A diploma is close (its spot id), or no longer. */
+  close(id: string | null): void
+  /** The visitor wants to write a note for the letter slot. */
+  note(): void
   /** Boxes moved, after a lean or a resize. */
   moved(): void
   /** The intro has started or ended. While it plays there are no controls, and any key calls `stage.skip()`. */

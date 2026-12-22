@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>The computer's screen, from afar</title>
+<body style="margin:0;overflow:hidden">
+<script type="module">
+// The very same HTML that lies over the glass in the pc view, laid out for the size it has there on a wide screen.
+import { createDesktop } from '/src/ui/desktop.ts'
+const { el, place, toEnd } = createDesktop(true)
+el.hidden = false
+document.body.append(el)
+place([[0, 0], [776, 0], [776, 582], [0, 582]])
+await document.fonts.load('20px Desk')
+toEnd()
+el.style.transform = `scale(${1024 / 776})`
+el.style.borderRadius = 0
+el.style.setProperty('animation', 'none')
+</script>
+</body></html>

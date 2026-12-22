@@ -1,6 +1,8 @@
-import { identity } from '../content/content'
+import { diplomas, identity } from '../content/content'
 import type { Hotspot, MountHud, ViewId } from '../types'
+import { mountDesktop } from './desktop'
 import './hud.css'
+import { openNote } from './note'
 import { openRead } from './read'
 
 const SPEED = 130 // degrees a second while a key or button is held down
@@ -23,19 +25,26 @@ export const mountHud: MountHud = (root, stage) => {
         <button class="control" type="button" data-do="read">Read</button>
         <button class="control" type="button" data-do="put">Put back</button>
       </div>
+      <div class="hold pair" role="group" aria-label="Diplomas" hidden>
+        <button class="control" type="button" data-step="-1">Previous</button>
+        <button class="control" type="button" data-step="1">Next</button>
+      </div>
       <a class="control plain" href="/cv">Plain version</a>
     </div>
-    <p class="vh" role="status"></p>`
+    <p class="vh" role="status"></p>
+    <div class="vh sheet" aria-live="polite" aria-atomic="true"></div>`
   const find = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!
   find('h1').textContent = `${identity.name}, ${identity.title}`
   const layer = find('.layer'), spots = find('.spots'), back = find<HTMLButtonElement>('.back'), word = find('.word')
-  const plain = find('.plain'), hold = find('.hold'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
+  const plain = find('.plain'), hold = find('.hold'), pair = find('.pair'), sheet = find('.sheet'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
   root.append(el)
+  const desk = mountDesktop(layer, back, stage)
 
   let canGoBack = false
   let lit: Hotspot | null = null, inHand: Hotspot | null = null, byKey = false
   let line = '', lineTimer = 0
   let place = '', view: ViewId | null = null, cameFrom: ViewId | null = null, arrived = false // where we are, a close-up counted as its own place
+  let diploma: string | null = null, leftDiploma = '' // the one that is close, and the one the keyboard goes back to
   let playing = false, spent = '' // the intro, and the key that ended it, until it is let go
   const lastSpot = new Map<string, string>() // place -> the hotspot the keyboard was on
   const buttons = new Map<string, HTMLElement>()
@@ -44,6 +53,7 @@ export const mountHud: MountHud = (root, stage) => {
   const hush = () => { clearTimeout(lineTimer); line = ''; status.textContent = '' }
 
   function moved() {
+    desk.moved()
     for (const [id, b] of buttons) {
       const box = stage.box(id)
       // Off screen it stays in the tab order, at the edge it left by.
@@ -73,9 +83,18 @@ export const mountHud: MountHud = (root, stage) => {
   function land() {
     if (!arrived || playing) return
     arrived = false
-    if (!byKey || inHand) return
+    if (!byKey || inHand || diploma) return
+    if (view === 'pc') return desk.focus()
     const spot = buttons.get(cameFrom ?? '') ?? buttons.get(lastSpot.get(place) ?? '') ?? [...buttons.values()][0]
     ;(spot ?? (back.hidden ? plain : back)).focus({ preventScroll: true })
+  }
+
+  /** From a diploma back to its frame on the wall, once the engine lists the frames again. */
+  function backToFrame() {
+    const frame = buttons.get(leftDiploma)
+    if (!frame || diploma) return
+    leftDiploma = ''
+    if (byKey) frame.focus({ preventScroll: true })
   }
 
   // Turning: one loop for held arrow keys and held buttons.
@@ -102,6 +121,7 @@ export const mountHud: MountHud = (root, stage) => {
     b.onpointerup = b.onpointerleave = b.onpointercancel = () => { clearTimeout(wait); pressed.delete('button') }
     b.onclick = e => { if (!spun || e.detail === 0) stage.turn(dir * STEP, 0); spun = false }
   })
+  pair.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.onclick = () => stage.step(Number(b.dataset.step) as 1 | -1) })
   const reading = () => document.querySelector('dialog[open]') !== null
   const openText = () => { if (inHand && !reading()) { release(); openRead(root, inHand.id) } }
   read.onclick = openText
@@ -123,6 +143,9 @@ export const mountHud: MountHud = (root, stage) => {
     if (e.repeat && !KEYS[e.key]) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); return }
     if (e.key === 'Escape') {
       if (inHand) stage.putBack(); else if (canGoBack) stage.back()
+    } else if (diploma && KEYS[e.key]?.[0]) {
+      e.preventDefault()
+      if (!e.repeat) stage.step(KEYS[e.key][0] as 1 | -1)
     } else if (inHand && KEYS[e.key]) {
       e.preventDefault(); press(e.key, KEYS[e.key])
     } else if (inHand && e.key === 'Enter' && !(e.target as Element).closest?.('a,button')) {
@@ -135,12 +158,18 @@ export const mountHud: MountHud = (root, stage) => {
   })
   addEventListener('blur', () => { release(); spent = '' })
 
+  const say = (text: string) => {
+    hush()
+    line = text; status.textContent = text; show()
+    lineTimer = window.setTimeout(() => { hush(); show() }, 4500)
+  }
+
   return {
     view(id, canBack) {
       const next = `${id} ${canBack}`
       if (next !== place) { arrived = true; cameFrom = view; view = id; place = next }
       hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack
-      list(); show(); land()
+      desk.show(id === 'pc'); list(); show(); land(); backToFrame()
     },
     highlight(spot) {
       if (spot && spot.id !== lit?.id) hush()
@@ -164,10 +193,17 @@ export const mountHud: MountHud = (root, stage) => {
       playing = on; layer.hidden = on
       if (on) { hush(); release(); arrived = true } else { moved(); show(); queueMicrotask(land) } // after the view the engine names next
     },
-    say(text) {
-      hush()
-      line = text; status.textContent = text; show()
-      lineTimer = window.setTimeout(() => { hush(); show() }, 4500)
+    close(id) {
+      if (diploma && !id) leftDiploma = diploma
+      const opened = !diploma && id
+      diploma = id; pair.hidden = !id
+      layer.classList.toggle('closeup', !!id)
+      const d = id && diplomas[Number(id.replace('frame_', '')) - 1]
+      sheet.innerHTML = d ? `${d.institute ? `<p>${d.institute}</p>` : ''}<h2>${d.title}</h2><p>${d.items.join(', ')}.</p>${d.line ? `<p>${d.line}</p>` : ''}` : ''
+      if (opened && byKey) pair.querySelector<HTMLElement>('[data-step="1"]')!.focus({ preventScroll: true })
+      backToFrame()
     },
+    note: () => openNote(root, say),
+    say,
   }
 }

@@ -1,26 +1,73 @@
-import { cereal } from '../content/content'
+import { cereal, projects } from '../content/content'
+import { jobs } from '../content/jobs'
 import './read.css'
 
-/** The text of a held object, as real HTML. A native dialog traps focus and closes on Esc. */
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+
+/** The text of a held object, as real HTML that looks like that object. A native dialog traps focus and closes on Esc. */
 export function openRead(root: HTMLElement, id: string) {
-  if (id !== 'cereal') return
-  const { title, steps, story, side } = cereal
+  const [, kind, n] = id.match(/^(book|figurine)_(\d)$/) ?? [, id, '1']
+  const html = kind === 'cereal' ? carton() : kind === 'book' ? book(Number(n)) : kind === 'figurine' ? leaflet(Number(n)) : ''
+  if (!html) return
   const d = document.createElement('dialog')
-  d.className = 'carton'
-  d.setAttribute('aria-labelledby', 'carton-title')
-  // All of this is our own text from content.ts, so it needs no escaping.
-  d.innerHTML = `
-    <header><h2 id="carton-title">${title}</h2><button type="button">Close</button></header>
-    <div class="print" tabindex="0" role="region" aria-labelledby="carton-title">
-      <ol>${steps.map(s => `<li><h3>${s.title}</h3><p>${s.text}</p></li>`).join('')}</ol>
-      <section class="story"><h3>${story.title}</h3><p>${story.text}</p><p class="source">${story.source}</p></section>
-      <dl>${side.map(s => `<div><dt>${s.title}</dt><dd>${s.text}</dd></div>`).join('')}</dl>
-    </div>`
+  d.className = `read ${kind} ${id}`
+  d.setAttribute('aria-labelledby', 'read-title')
+  d.innerHTML = html
   d.querySelector('button')!.onclick = () => d.close()
-  // A press on the dimmed room closes it. Presses inside must not reach the held box behind.
+  // A press on the dimmed room closes it. Presses inside must not reach the held object behind.
   d.onclick = e => { if (e.target === d) d.close() }
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel'] as const) d.addEventListener(type, e => e.stopPropagation(), { passive: true })
   d.onclose = () => d.remove()
   root.append(d)
   d.showModal()
+}
+
+const CLOSE = '<button type="button">Close</button>'
+const SCROLLS = 'tabindex="0" role="region" aria-labelledby="read-title"'
+
+/** The back of the box, unfolded. Our own text, so it needs no escaping. */
+function carton() {
+  const { title, steps, story, side } = cereal
+  return `
+    <header><h2 id="read-title">${title}</h2>${CLOSE}</header>
+    <div class="print" ${SCROLLS}>
+      <ol>${steps.map(s => `<li><h3>${s.title}</h3><p>${s.text}</p></li>`).join('')}</ol>
+      <section class="story"><h3>${story.title}</h3><p>${story.text}</p><p class="source">${story.source}</p></section>
+      <dl>${side.map(s => `<div><dt>${s.title}</dt><dd>${s.text}</dd></div>`).join('')}</dl>
+    </div>`
+}
+
+/** The job book, open. Its title page on the left, what it says on the right. */
+function book(n: number) {
+  const job = jobs[n - 1]
+  if (!job) return ''
+  return `${CLOSE}
+    <div class="print" ${SCROLLS}>
+      <div class="leaf"><h2 id="read-title">${esc(job.role)}</h2><p class="company">${esc(job.company)}</p><p class="years">${esc(job.from)} to ${esc(job.to)}</p></div>
+      <div class="leaf"><ul>${job.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>
+    </div>`
+}
+
+// The four of the series, as the factory drew them. 40 x 52, one ink.
+const TOYS = [
+  '<path d="M9 4h22v15H9zM13 23h14l4 19H9z"/><path class="cut" d="M13 9h14"/><path d="M29 28l8-3v9h-8zM4 43h32v5H4z"/>',
+  '<circle cx="20" cy="10" r="7"/><path d="M12 10a8 8 0 0 1 16 0" class="line"/><path d="M4 20h32l-3 24H7z"/><path class="cut" d="M8 29h24M10 33h20"/>',
+  '<path class="line wide" d="M13 20v-7a7 7 0 0 1 14 0v7"/><path d="M9 19h22v17H9z"/><path class="cut" d="M20 25v5"/><path d="M4 38h32v4H4zM7 42h3v6H7zM30 42h3v6h-3z"/>',
+  '<path d="M12 2h16v31H12z"/><g class="hole"><circle cx="20" cy="8" r="3.4"/><circle cx="20" cy="17.5" r="3.4"/></g><path class="line" d="M12 22l-7 7M28 22l7 8M17 33v14M23 33v14"/>',
+]
+
+/** The folded leaflet that came with the toy. */
+function leaflet(n: number) {
+  const p = projects[n - 1]
+  if (!p) return ''
+  const link = (url: string, label: string) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}<span class="vh"> (opens in a new tab)</span></a>`
+  return `
+    <header><h2 id="read-title">${esc(p.name)}</h2>${CLOSE}</header>
+    <div class="print" ${SCROLLS}>
+      <p class="about">${esc(p.about)}</p>
+      ${p.worthKnowing ? `<p class="fold"><b>Worth knowing:</b> ${esc(p.worthKnowing)}</p>` : ''}
+      <p class="fold"><b>Built with:</b> ${esc(p.builtWith)}.</p>
+      <p class="fold links">${p.demo ? link(p.demo.url, 'Demo') : ''}${link(p.code.url, p.code.label)}${p.demo ? `<small>${esc(p.demo.note)}.</small>` : ''}</p>
+      <div class="fold series" aria-hidden="true"><span>Samla alla fyra</span>${TOYS.map((t, i) => `<svg viewBox="0 0 40 50"${i === n - 1 ? ' class="this"' : ''}>${t}</svg>`).join('')}</div>
+    </div>`
 }

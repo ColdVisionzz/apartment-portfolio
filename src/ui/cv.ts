@@ -1,4 +1,5 @@
-import { education, identity, jobs, projects, skills, summary } from '../content/content.ts'
+import { education, identity, projects, skills, summary } from '../content/content.ts'
+import { jobs } from '../content/jobs.ts'
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)

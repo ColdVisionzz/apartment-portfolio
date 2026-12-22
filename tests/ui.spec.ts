@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { build, type Rollup } from 'vite'
-import { cereal, names } from '../src/content/content'
+import { readFileSync } from 'node:fs'
+import { cereal, diplomas, names, projects } from '../src/content/content'
+import { jobs } from '../src/content/jobs'
 import type { Hotspot, MountHud, Stage, ViewId } from '../src/types'
 
 // Copied from CONTENT.md, not imported, so a change in content.ts can't go unnoticed.
@@ -55,6 +57,19 @@ for (const [width, height] of [[1440, 900], [412, 915]]) {
         expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.width).toBeLessThanOrEqual(width); expect(a.y + a.height).toBeLessThanOrEqual(height)
         for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true)
       })
+    })
+
+    test('the computer in the room can be read, and goes dark for the visitor who leaves', async ({ page }) => {
+      await open(page, '/?still=1#pc')
+      const text = page.getByRole('region', { name: 'greeting.txt' })
+      await expect(text).toBeVisible()
+      expect(await text.locator('p').first().evaluate(p => parseFloat(getComputedStyle(p).fontSize) * p.getBoundingClientRect().width / (p as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(width > 500 ? 17 : 15)
+      await expect(text.locator('.cursor')).toBeInViewport({ ratio: .9 }) // without scrolling, however long the text
+      const b = (await page.locator('.desk').boundingBox())!
+      expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width)
+      await page.getByRole('link', { name: 'cv', exact: true }).click({ trial: true }) // nothing lies over it
+      await page.getByRole('button', { name: 'Back' }).click()
+      await expect(text).toBeHidden()
     })
 
     test('Read has all six steps and the story, scrolls inside, and closes back to holding', async ({ page }) => {
@@ -125,10 +140,11 @@ test('hub by keyboard: into the box and back lands on the box again', async ({ p
   await box.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/#cereal$/)
-  await expect(page.locator('.hud .spot')).toHaveCount(1)
+  const view = () => page.evaluate(() => window.__STAGE!.state().view)
+  await expect.poll(view).toBe('cereal')
   await expect(box).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(page.locator('.hud .spot')).not.toHaveCount(1)
+  await expect.poll(view).toBe('hub')
   await expect(box).toBeFocused()
   await expect(word(page)).toHaveText(names.cereal)
 })
@@ -179,13 +195,14 @@ test.describe('HUD on its own', () => {
     await page.addScriptTag({ content: js })
     await page.evaluate(() => {
       const spot = (id: string): Hotspot => ({ id, name: id, meshes: [] })
-      const all: Record<string, string[]> = { door: ['cv', 'slot', 'handle'], 'door close': ['cv'], hub: ['pc', 'cereal', 'tv'], cereal: ['cereal'], window: [] }
+      const glass = innerWidth < innerHeight ? [[76, 388], [372, 388], [366, 590], [80, 588]] : [[692, 311], [1033, 321], [1014, 550], [693, 528]]
+      const all: Record<string, string[]> = { door: ['cv', 'slot', 'handle'], 'door close': ['cv'], hub: ['pc', 'cereal', 'tv'], cereal: ['cereal'], window: [], pc: [], bookshelf: ['book_1'], figurines: ['figurine_1'], diplomas: ['frame_1', 'frame_2', 'frame_3'], 'diplomas close': [] }
       let spots: Hotspot[] = []
       const log: string[] = [], call = (name: string) => (...a: unknown[]) => { log.push([name, ...a].join(' ')) }
       const stage: Stage = {
         hotspots: () => spots, box: () => ({ x: 10, y: 10, width: 50, height: 50 }),
         highlight: id => hud.highlight(spots.find(s => s.id === id) ?? null),
-        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'),
+        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][],
         skip: () => { log.push('skip'); hud.intro(false); window.FAKE.go('hub') },
       }
       const hud = Hud.mountHud(document.body, stage)
@@ -260,6 +277,150 @@ test.describe('HUD on its own', () => {
     await expect(page.getByRole('status')).toHaveText('It turns.')
     await expect(word(page)).toHaveText('It turns.')
     await expect(word(page)).toHaveText('handle', { timeout: 7000 })
+  })
+
+  const greeting = readFileSync('src/content/greeting.txt', 'utf8').trim()
+  for (const [width, height, least] of [[1440, 900, 17], [412, 915, 15]]) test.describe(`${width}x${height}`, () => {
+    test.use({ viewport: { width, height } })
+
+    test('the computer shows greeting.txt word for word, with the cursor after the last word', async ({ page }) => {
+      const desk = page.locator('.desk')
+      await expect(desk).toBeHidden()
+      await go(page, 'pc')
+      await expect(desk).toBeVisible()
+      const text = page.getByRole('region', { name: 'greeting.txt' })
+      expect((await text.locator('p').allTextContents()).join('\n\n')).toBe(greeting)
+      expect(greeting).not.toMatch(/[.!?]$/) // stops in the middle of a sentence
+      // This glass is too small for all of it, so it opens at the cursor, and the start can be scrolled to.
+      const cursor = text.locator('.cursor')
+      await expect(cursor).toBeInViewport({ ratio: .9 })
+      expect(await text.evaluate(e => {
+        const c = e.querySelector('.cursor')!, word = c.previousSibling!, r = document.createRange()
+        r.selectNodeContents(word)
+        const w = [...r.getClientRects()].at(-1)!, b = c.getBoundingClientRect()
+        return { last: e.textContent!.endsWith(word.textContent!), gap: b.left - w.right, level: Math.abs(b.top + b.height / 2 - w.top - w.height / 2) }
+      })).toEqual({ last: true, gap: expect.closeTo(1.5, -1), level: expect.closeTo(0, -1) })
+      expect(await cursor.evaluate(c => getComputedStyle(c).animationName)).toBe('desk-blink')
+      await text.locator('p').first().scrollIntoViewIfNeeded()
+      await expect(text.locator('p').first()).toBeInViewport()
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      expect(await cursor.evaluate(c => getComputedStyle(c).animationName)).toBe('none')
+      await go(page, 'hub')
+      await expect(desk).toBeHidden()
+    })
+
+    test('the computer is big enough to read and to press, and lies on the glass', async ({ page }) => {
+      await go(page, 'pc')
+      const sizes = await page.locator('.desk .text p').evaluateAll(all => all.map(p => { // on screen, after the matrix
+        const b = p.getBoundingClientRect(), e = p as HTMLElement
+        return parseFloat(getComputedStyle(p).fontSize) * Math.min(b.width / e.offsetWidth, b.height / e.offsetHeight)
+      }))
+      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(least)
+      for (const c of [page.getByRole('link', { name: 'cv', exact: true }), page.getByRole('button', { name: 'greeting.txt', exact: true })]) {
+        const b = (await c.boundingBox())!
+        expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
+      }
+      const off = await page.locator('.desk').evaluate(e => {
+        const m = new DOMMatrix(getComputedStyle(e).transform), w = (e as HTMLElement).offsetWidth, h = (e as HTMLElement).offsetHeight
+        const want = innerWidth < innerHeight ? [[76, 388], [372, 388], [366, 590], [80, 588]] : [[692, 311], [1033, 321], [1014, 550], [693, 528]]
+        return Math.max(...[[0, 0], [w, 0], [w, h], [0, h]].flatMap(([x, y], i) => { const p = m.transformPoint({ x, y }); return [Math.abs(p.x / p.w - want[i][0]), Math.abs(p.y / p.w - want[i][1])] }))
+      })
+      expect(off).toBeLessThan(.6)
+    })
+
+    test('the computer by keyboard: only what works, and the window closes and opens', async ({ page }) => {
+      await page.keyboard.press('Shift')
+      await go(page, 'pc')
+      expect(await focus(page)).toBe('greeting.txt') // the text itself, so the arrows scroll it
+      expect(await page.locator('.desk :is(a,button,input,[tabindex])').evaluateAll(all => all.map(e => e.getAttribute('aria-label') ?? e.textContent!.trim()))).toEqual(['greeting.txt', 'cv', 'Close greeting.txt', 'greeting.txt'])
+      await expect(page.getByRole('link', { name: 'cv', exact: true })).toHaveAttribute('href', '/cv')
+      await page.getByRole('button', { name: 'Close greeting.txt' }).press('Enter')
+      await expect(page.getByRole('region', { name: 'greeting.txt' })).toBeHidden()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('region', { name: 'greeting.txt' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      expect(await log(page)).toEqual(['back'])
+    })
+
+    const read = async (page: Page, id: string) => {
+      await page.evaluate(i => { window.FAKE.hud.held(null); window.FAKE.hud.held({ id: i, name: i, meshes: [] }) }, id)
+      await page.getByRole('button', { name: 'Read' }).click()
+      return page.getByRole('dialog')
+    }
+    const whole = async (dialog: ReturnType<Page['getByRole']>, what: string) => {
+      for (const p of await dialog.locator(what).all()) {
+        await p.scrollIntoViewIfNeeded()
+        await expect(p).toBeInViewport({ ratio: .99 })
+      }
+      expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().bottom <= innerHeight)).toBe(true)
+    }
+
+    test('each book opens on its own job and no other', async ({ page }) => {
+      await go(page, 'bookshelf')
+      for (const [i, job] of jobs.entries()) {
+        const dialog = await read(page, `book_${i + 1}`)
+        await expect(dialog.getByRole('heading')).toHaveText(job.role)
+        expect(await dialog.locator('p,li').allTextContents()).toEqual([job.company, `${job.from} to ${job.to}`, ...job.points])
+        for (const other of jobs) if (other !== job) await expect(dialog).not.toContainText(other.company)
+        await whole(dialog, 'h2,p,li')
+        await dialog.getByRole('button', { name: 'Close' }).click()
+        await expect(dialog).toHaveCount(0)
+      }
+    })
+
+    test('each figurine has its leaflet, with links that open beside the room', async ({ page }) => {
+      await go(page, 'figurines')
+      for (const [i, p] of projects.entries()) {
+        const dialog = await read(page, `figurine_${i + 1}`)
+        await expect(dialog.getByRole('heading')).toHaveText(p.name)
+        for (const t of [p.about, p.worthKnowing && `Worth knowing: ${p.worthKnowing}`, `Built with: ${p.builtWith}.`, p.demo && `${p.demo.note}.`]) if (t) await expect(dialog).toContainText(t)
+        const links = await dialog.getByRole('link').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]))
+        expect(links).toEqual([p.demo?.url, p.code.url].filter(Boolean).map(url => [url, '_blank', 'noopener']))
+        await whole(dialog, 'h2,p,a')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+      }
+    })
+
+    test('a diploma up close: its text, next and previous, and back to its frame', async ({ page }) => {
+      const close = (id: string | null) => page.evaluate(i => { window.FAKE.hud.close(i); window.FAKE.go('diplomas', !!i) }, id)
+      await go(page, 'diplomas')
+      await page.locator('.spot[aria-label=frame_2]').focus()
+      await page.keyboard.press('Shift')
+      expect(await page.getByRole('button', { name: 'Next' }).count()).toBe(0)
+      await close('frame_2')
+      expect(await focus(page)).toBe('Next')
+      const sheet = page.locator('.sheet')
+      await expect(sheet.getByRole('heading')).toHaveText('Backend')
+      await expect(sheet).toContainText('Institutet för Diverse')
+      await expect(sheet).toContainText('Node.js, Java, Spring Boot, PHP, Python, C#, PostgreSQL, Supabase, REST APIs.')
+      await expect(sheet).toContainText('Has read the logs.')
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowLeft')
+      await page.getByRole('button', { name: 'Previous' }).click()
+      expect(await log(page)).toEqual(['step 1', 'step 1', 'step -1', 'step -1'])
+      for (const [i, d] of diplomas.entries()) {
+        await close(`frame_${i + 1}`)
+        for (const t of [d.title, ...d.items]) await expect(sheet).toContainText(t)
+      }
+      await close('frame_3')
+      for (const b of await page.locator('.pair .control').all()) { const { width: w, height: h } = (await b.boundingBox())!; expect(Math.min(w, h)).toBeGreaterThanOrEqual(44) }
+      await page.keyboard.press('Shift')
+      await close(null)
+      await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0)
+      await expect(sheet).toBeEmpty()
+      expect(await focus(page)).toBe('frame_3')
+    })
+  })
+
+  test('the slot asks for a note, and keys inside it stay inside it', async ({ page }) => {
+    await page.evaluate(() => window.FAKE.hud.note())
+    await page.getByLabel('Message').fill('Hello')
+    await page.keyboard.press('ArrowLeft')
+    await page.getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await log(page)).toEqual([])
   })
 
   test('letting go closes the open text too', async ({ page }) => {

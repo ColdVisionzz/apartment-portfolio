@@ -2,16 +2,23 @@
 import { chromium } from '@playwright/test'
 import sharp, { type Sharp } from 'sharp'
 import { mkdirSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { createServer } from 'vite'
 
-// Width and height of the page in its own units, and how many pixels each unit gets.
-const sheets: Record<string, { size: [number, number]; scale: number }> = {
-  cereal: { size: [1024, 1024], scale: 2 }, // the atlas in DECISIONS.md; this one is for holding
+// Width and height of the page in its own units, and how many pixels each unit gets. The atlases are in DECISIONS.md.
+// `page` when the file has another name, `small` for the width of a second picture, seen from afar. Sheets with text from src/content read it themselves.
+const book = (n: number) => ({ page: `book.html?n=${n}`, size: [1024, 512], scale: 2, small: 512, quality: 92 }) satisfies Sheet
+type Sheet = { page?: string; size: [number, number]; scale: number; small?: number; /** Of the 256 colours. Under 100 makes a much smaller file, where the picture has a texture of its own. */ quality?: number }
+const sheets: Record<string, Sheet> = {
+  cereal: { size: [1024, 1024], scale: 2, small: 512 }, // the big one is for holding, the small one stands on the desk
   flap: { size: [512, 96], scale: 2 },
   sticker: { size: [500, 120], scale: 2 },
   cv: { size: [320, 256], scale: 1.6 },
+  book_1: book(1), book_2: book(2), book_3: book(3), book_4: book(4),
+  diplomas: { size: [2048, 2048], scale: 1 },
+  figurines: { size: [1024, 1024], scale: 2, small: 512, quality: 92 },
+  desktop: { size: [1024, 768], scale: 1 },
+  calendar: { size: [512, 768], scale: 1 },
 }
-const SMALL = 512 // cereal-small.png, for the box standing on the desk
 const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey
 const out = 'public/textures/print'
 const only = process.argv.slice(2)
@@ -54,15 +61,19 @@ async function carton(shot: Buffer) {
 }
 
 mkdirSync(out, { recursive: true })
-const browser = await chromium.launch()
+// The sheets import src/content, so the site's own server hands them out.
+const server = await createServer({ configFile: false, logLevel: 'error', cacheDir: 'node_modules/.vite-print', server: { port: 5199, hmr: false } })
+await server.listen()
+const at = `${server.resolvedUrls!.local[0]}assets-src/print/`
+const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
 try {
-  for (const [name, { size: [width, height], scale }] of Object.entries(sheets)) {
+  for (const [name, { page: file = `${name}.html`, size: [width, height], scale, small, quality = 100 }] of Object.entries(sheets)) {
     if (only.length && !only.includes(name)) continue
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale })
     const problems: string[] = []
     page.on('pageerror', e => problems.push(e.message))
     page.on('requestfailed', r => problems.push(r.url()))
-    await page.goto(pathToFileURL(`assets-src/print/${name}.html`).href)
+    await page.goto(at + file, { waitUntil: 'networkidle' })
     const bad = await page.evaluate(async () => {
       await document.fonts.ready
       const fonts = [...document.fonts].filter(f => f.status === 'error').map(f => `font ${f.family}`)
@@ -72,17 +83,17 @@ try {
     })
     problems.push(...bad)
     if (problems.length) throw new Error(`${name}: ${problems.join('; ')}`)
-    const shot = await page.screenshot(), palette = { palette: true, colours: 256, effort: 10 }
+    const shot = await page.screenshot(), palette = { palette: true, colours: 256, quality, dither: quality < 100 ? .4 : 1, effort: 10 }
     const save = async (file: string, image: Sharp, options = {}) => {
       const { width: w, height: h, size } = await image.png({ ...palette, ...options }).toFile(`${out}/${file}.png`)
       console.log(`${out}/${file}.png ${w}x${h} ${Math.round(size / 1024)} KB`)
     }
-    if (name === 'cereal') {
-      await save(name, await carton(shot), { dither: 0 })
-      await save('cereal-small', sharp(shot).resize(SMALL)) // no grain: too small to see
-    } else await save(name, sharp(shot))
+    if (name === 'cereal') await save(name, await carton(shot), { dither: 0 })
+    else await save(name, sharp(shot))
+    if (small) await save(`${name}-small`, sharp(shot).resize(small)) // no carton grain: too small to see
     await page.close()
   }
 } finally {
   await browser.close()
+  await server.close()
 }

@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Job book, unfolded</title>
+<link rel="stylesheet" href="print.css">
+<style>
+/* The sheet from DECISIONS.md, 2 units per millimetre. book.html?n=1 to 4. */
+body{width:1024px;height:512px;background:var(--cloth);color:var(--ink);font:600 17px/1.2 Barlow}
+.on{position:absolute;top:0;height:440px;overflow:hidden}
+#back{left:0;width:300px}#spine{left:300px;width:70px}#front{left:370px;width:300px}
+svg.all{position:absolute;inset:0;width:1024px;height:512px}
+.co,.role,.years{white-space:nowrap}
+#front>*{position:absolute}
+.pub{font:700 13px/1 Barlow;letter-spacing:.12em;text-transform:uppercase}
+
+/* 1: a grotesque over a stack of sheets */
+.b1 .co{left:24px;top:52px;width:256px;height:66px;font:800 56px/66px Archivo;font-stretch:75%;letter-spacing:-.02em}
+.b1 .role{left:26px;top:122px;width:250px;height:28px;font:600 23px/28px Barlow}
+.b1 .years{left:26px;top:150px;width:250px;height:28px;font:600 20px/28px Barlow}
+.b1 .pub{left:26px;top:26px}
+.b1 .art{left:0;top:188px}
+/* 2: a schoolbook serif in a ruled frame */
+.b2 .art{left:0;top:0}
+.b2 .pub{left:0;width:300px;top:392px;text-align:center}
+.b2 .co{left:30px;top:44px;width:240px;height:60px;font:800 45px/60px Besley;text-align:center}
+.b2 .role{left:30px;top:108px;width:240px;height:28px;font:600 21px/28px Barlow;text-align:center}
+.b2 .years{left:30px;top:134px;width:240px;height:28px;font:600 19px/28px Barlow;text-align:center}
+/* 3: dark ink on mustard, type at the foot */
+.b3 .art{left:0;top:0}
+.b3 .co{left:24px;top:262px;width:254px;height:96px;font:800 47px/47px Archivo;font-stretch:80%;letter-spacing:-.02em;white-space:normal}
+.b3 .role{left:26px;top:362px;width:250px;height:26px;font:600 20px/26px Barlow}
+.b3 .years{left:26px;top:386px;width:250px;height:26px;font:600 19px/26px Barlow}
+.b3 .pub{left:26px;top:24px}
+/* 4: a wide technical manual */
+.b4 .art{left:0;top:0}
+.b4 .co{left:22px;top:20px;width:258px;height:52px;font:750 37px/52px Archivo;font-stretch:112%;letter-spacing:-.03em}
+.b4 .role{left:24px;top:70px;width:250px;height:28px;font:600 22px/28px Barlow}
+.b4 .years{left:24px;top:95px;width:250px;height:26px;font:600 20px/26px Barlow}
+.b4 .pub{left:24px;top:400px}
+
+#spine .co{position:absolute;left:62px;top:20px;width:330px;height:54px;transform-origin:0 0;transform:rotate(90deg);line-height:54px;text-align:left}
+#book #spine .co{font-size:41px;letter-spacing:0;white-space:nowrap}
+#book.b2 #spine .co,#book.b4 #spine .co{font-size:37px}
+#spine .years{position:absolute;left:5px;width:60px;top:364px;height:auto;font:700 25px/25px Barlow;text-align:center;white-space:normal;border-top:3px solid;padding-top:8px}
+
+#back .in{position:absolute;left:24px;right:22px;top:26px;height:314px}
+#back h2{font:700 20px/24px Barlow;margin-bottom:3px}
+#back h3{font:600 17px/20px Barlow;padding-bottom:9px;border-bottom:2.5px solid;margin-bottom:12px}
+#back p{font-size:18px;line-height:21px;margin-bottom:10px;text-wrap:pretty}
+</style>
+<body>
+<svg class="all" id="cloth"></svg>
+<div id="book">
+<section class="on" id="back"><div class="in" data-fit="back"></div></section>
+<section class="on" id="spine"><div class="co" data-shrink data-fit="spine"></div><div class="years"></div></section>
+<section class="on" id="front"><svg class="art" width="300" height="440"></svg><div class="pub">Diverse förlag</div><div class="co" data-shrink data-fit="company"></div><div class="role" data-shrink data-fit="role"></div><div class="years" data-shrink data-fit="years"></div></section>
+</div>
+<svg class="all" id="wear"></svg>
+<script type="module">
+import { jobs } from '/src/content/jobs.ts'
+import { $, esc, ragged, random, shrink, stains, uneven } from './kit.js'
+const n = Number(new URLSearchParams(location.search).get('n')), job = jobs[n - 1], rnd = random(n * 97)
+const look = [
+  { cloth: '#74402f', ink: '#dccba4', rub: '#b98f74', shade: '#2c120a' },
+  { cloth: '#46554b', ink: '#d6cfae', rub: '#93a08c', shade: '#141d17' },
+  { cloth: '#a58339', ink: '#2b2115', rub: '#d8c083', shade: '#4a3207' },
+  { cloth: '#4a525c', ink: '#d3cfbf', rub: '#949aa0', shade: '#14181d' },
+][n - 1]
+document.body.style.cssText = Object.entries(look).map(([k, v]) => `--${k}:${v}`).join(';')
+document.querySelectorAll('.on').forEach(e => e.parentElement.className = `b${n}`)
+
+// Words, all from jobs.ts
+const span = `${job.from} to ${job.to}`, [a, b] = [job.from, job.to].map(t => t.match(/\d{4}/)?.[0] ?? '')
+document.querySelectorAll('.co').forEach(e => { e.textContent = job.company })
+$('#front .role').textContent = job.role
+$('#front .years').textContent = span
+$('#spine .years').innerHTML = b === a ? a : `${a}<br>${b || 'on'}`
+$('#back .in').innerHTML = `<h2>${esc(job.role)}</h2><h3>${esc(job.company)}, ${esc(span)}</h3>${job.back.map(p => `<p>${esc(p)}</p>`).join('')}`
+
+// One ornament each, printed in the one ink
+const line = (d, w = 3) => `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${w}"/>`
+$('.art').innerHTML = [
+  // sheets on their way out of a pile
+  () => Array.from({ length: 7 }, (_, i) => { const x = 26 + i * 22, y = 14 + i * 16; return `<path d="M${x},${y}h118v116h-118z" fill="${i === 6 ? 'var(--ink)' : 'var(--cloth)'}" stroke="var(--ink)" stroke-width="3.5"/>` }).join(''),
+  // half circles rising over each other
+  () => line('M14,14H286V426H14Z', 4) + line('M21,21H279V419H21Z', 1.5) + Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => {
+    const x = 42 + c * 54, y = 226 + r * 48
+    return [27, 18, 9].map((q, i) => `<path d="M${x + 27 - q},${y}a${q},${q} 0 0 1 ${2 * q},0z" fill="${i === 1 ? 'var(--cloth)' : 'var(--ink)'}"/>`).join('')
+  }).join('')).join(''),
+  // a bunch: four, three, two, one
+  () => [4, 3, 2, 1].map((k, r) => Array.from({ length: k }, (_, i) => `<circle cx="${150 + (i - (k - 1) / 2) * 52}" cy="${76 + r * 45}" r="24" fill="var(--ink)"/>`).join('')).join('') + line('M150,16V56', 5),
+  // five lanes that turn once
+  () => Array.from({ length: 5 }, (_, i) => line(`M-10,${372 - i * 26}H${100 - i * 10.8}L${250 - i * 10.8},${222 - i * 26}H310`, 13)).join('') + line('M24,388H276', 3),
+][n - 1]()
+
+// Cloth, page edges
+const pages = (x, y, w, h, across) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#cdb988"/>` + Array.from({ length: 34 }, () => {
+  const t = rnd(), o = .12 + rnd() * .3, c = rnd() < .6 ? '#7d6536' : '#e6d8b0', wd = .6 + rnd() * 1.3
+  return `<path d="${across ? `M${x},${y + t * h}h${w}` : `M${x + t * w},${y}v${h}`}" stroke="${c}" stroke-width="${wd}" opacity="${o}"/>`
+}).join('')
+$('#cloth').innerHTML = `<defs><pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,.75H1.5M1.5,2.25H3" stroke="#fff" stroke-width=".9" opacity=".1"/><path d="M2.25,0V1.5M.75,1.5V3" stroke="${look.shade}" stroke-width=".9" opacity=".22"/></pattern></defs>
+<rect width="1024" height="512" fill="${look.cloth}"/>`
+
+const corners = [[0, 0], [0, 440], [670, 0], [670, 440]], folds = [300, 370]
+const extra = [
+  `<g transform="translate(214 392) rotate(4)"><rect x="-62" y="-25" width="124" height="50" rx="3" fill="#d9cfae"/><path d="M-62,-25h124v17h-124z" fill="#8c3a2c"/><text y="-12" text-anchor="middle" style="font:700 13px Barlow;letter-spacing:.06em" fill="#ece2c4">DIVERSE FÖRLAG</text><text y="17" text-anchor="middle" style="font:700 25px Type" fill="#2a2119">12:50</text></g>`,
+  `<g transform="translate(205 388) rotate(-7)" filter="url(#stamp)" fill="none" stroke="#c9b9a0" stroke-width="3"><rect x="-68" y="-27" width="136" height="54"/><g style="font:700 20px Type" text-anchor="middle" fill="#c9b9a0" stroke="none"><text y="-4">LÅNEKORT</text><text y="17">SAKNAS</text></g></g>`,
+  `<g transform="translate(222 384) rotate(8)"><circle r="37" fill="#cfc3a0"/><circle r="37" fill="none" stroke="#7b2e22" stroke-width="4"/><text y="-8" text-anchor="middle" style="font:700 14px Barlow" fill="#7b2e22">Fyndpris</text><text y="17" text-anchor="middle" style="font:700 26px Type" fill="#2a2119">5:-</text></g>`,
+  `<g transform="translate(196 392) rotate(-2)"><rect x="-82" y="-22" width="164" height="44" fill="#d5ccb0"/><path d="M-77,-17h154v34h-154z" fill="none" stroke="#2a2a28" stroke-width="1.5"/><text y="7" text-anchor="middle" style="font:700 20px Type" fill="#2a2a28">EJ HEMLÅN</text></g>`,
+][n - 1]
+$('#wear').innerHTML = `<defs>${ragged('worn', n + 3, .5)}${ragged('faint', n + 9, .74, '.05 .06')}${uneven('stamp', n)}${stains('dirt', n + 20, [.1, .07, .03], .011, .9, -.36)}${stains('sun', n + 40, [.92, .86, .7], .006, .8, -.36)}
+<linearGradient id="joint"><stop offset="0" stop-color="${look.shade}" stop-opacity="0"/><stop offset=".5" stop-color="${look.shade}" stop-opacity=".5"/><stop offset=".68" stop-color="${look.shade}" stop-opacity=".12"/><stop offset=".8" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<g style="mix-blend-mode:multiply"><rect width="670" height="440" filter="url(#dirt)" opacity=".5"/></g><rect width="670" height="440" filter="url(#sun)" opacity=".28"/>
+<rect x="283" width="14" height="440" fill="url(#joint)"/><rect x="373" width="14" height="440" fill="url(#joint)"/>
+<rect width="1024" height="512" fill="url(#weave)"/>
+${extra}
+<g filter="url(#faint)" opacity=".6" style="--rub:${look.rub}"><path d="M0,0H670M0,440H670M0,0V440M670,0V440" stroke="#000" stroke-width="6"/>${folds.map(x => `<path d="M${x},0V440" stroke="#000" stroke-width="4"/><path d="M${x},0V26M${x},414V440" stroke="#000" stroke-width="9"/>`).join('')}</g>
+<g filter="url(#worn)" style="--rub:#cbbd9c">${corners.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13"/>`).join('')}${folds.map(x => `<circle cx="${x}" cy="0" r="5"/><circle cx="${x}" cy="440" r="5"/>`).join('')}</g>
+${pages(690, 0, 290, 60, true)}${pages(690, 70, 60, 430, false)}
+<path d="M690,0h290v60h-290zM690,70h60v430h-60z" fill="none" stroke="#6e5729" stroke-width="3" opacity=".45"/>
+<g fill="#7a5a2c" opacity=".35">${Array.from({ length: 26 }, () => rnd() < .5 ? `<circle cx="${694 + rnd() * 282}" cy="${4 + rnd() * 52}" r="${.6 + rnd() * 1.6}"/>` : `<circle cx="${694 + rnd() * 52}" cy="${76 + rnd() * 418}" r="${.6 + rnd() * 1.6}"/>`).join('')}</g>`
+await document.fonts.ready
+shrink()
+</script>
+</body></html>

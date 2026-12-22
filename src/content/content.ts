@@ -1,6 +1,7 @@
-// The one source for facts about Rustam. The text comes from CONTENT.md, word for word.
+// The one source for facts about Rustam, next to jobs.ts and greeting.txt. The text comes from CONTENT.md, word for word.
 
-export interface Job { role: string; company: string; from: string; to: string; points: string[] }
+import { jobs } from './jobs.ts'
+
 export interface Project {
   name: string
   about: string
@@ -20,40 +21,6 @@ export const identity = {
 
 export const summary =
   'Full-stack software engineer working in TypeScript, React and Next.js, with Java/Spring Boot, PHP and REST API experience. Currently building features for a hospitality sales platform in a customer-facing product team. Founder experience taking a product from prototype to a usable SaaS, plus a track record of automating workflows and improving system reliability.'
-
-export const jobs: Job[] = [
-  {
-    role: 'Full-Stack Engineer', company: 'Proposales', from: 'Nov 2026', to: 'present',
-    points: [
-      'Build and improve features for existing customers of a hospitality sales and proposal platform, working in the Success team.',
-      'Develop full-stack features in a serverless monorepo using TypeScript, Next.js and React, with PostgreSQL accessed through plain SQL, hosted on Vercel.',
-      'Work with LLM tooling (Vercel AI SDK, MCP) and customer-facing integrations as part of a product team.',
-    ],
-  },
-  {
-    role: 'Co-founder & Frontend Engineer', company: 'GlorifyTC', from: 'May 2026', to: 'Nov 2026',
-    points: [
-      'Built the initial frontend architecture and core product features in React and Tailwind CSS, taking the product from early prototype to a usable SaaS.',
-      'Cut friction in key user flows such as onboarding and form submission by restructuring state management and validation logic.',
-      'Established frontend standards (component structure, API layer, styling patterns) that let the team add features faster.',
-    ],
-  },
-  {
-    role: 'Web & Booking System Manager', company: 'Georgisk Vinkällare', from: 'Apr 2026', to: 'Nov 2026',
-    points: [
-      'Maintained the restaurant website and online booking system, reducing scheduling conflicts during peak hours.',
-      'Developed a backend coupon system, implementing discount logic and redemption handling for promotions.',
-    ],
-  },
-  {
-    role: 'Full-Stack Engineer', company: 'Ran Trans AB', from: 'Mar 2023', to: 'Apr 2026',
-    points: [
-      'Built internal logistics tools that improved route-planning efficiency by roughly 13%.',
-      'Automated tracking and reporting workflows, removing 3 to 5 hours of manual work per week.',
-      'Maintained and optimized full-stack applications, diagnosing and fixing recurring issues to improve stability and uptime.',
-    ],
-  },
-]
 
 export const education = {
   degree: { name: 'BSc, Computer and Systems Sciences', school: 'Stockholm University', from: 'Sep 2023', to: 'Jun 2026' },
@@ -101,15 +68,44 @@ export const skills: SkillGroup[] = [
   { name: 'Additional', items: ['LLM integration (Vercel AI SDK, MCP)', 'C++', 'PyQt6', 'product ownership', 'cybersecurity fundamentals (OWASP, secure coding)'] },
 ]
 
+/** The wall, frame_1 to frame_7. `line` is the dry remark at the bottom. */
+export const institute = 'Institutet för Diverse'
+export interface Diploma { institute?: string; title: string; items: string[]; line?: string }
+export const diplomas: Diploma[] = [
+  { institute, title: 'Frontend', items: ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Tailwind CSS', 'Vue.js'], line: 'Has moved the button, and moved it back.' },
+  { institute, title: 'Backend', items: ['Node.js', 'Java', 'Spring Boot', 'PHP', 'Python', 'C#', 'PostgreSQL', 'Supabase', 'REST APIs'], line: 'Has read the logs.' },
+  { institute, title: 'Mobile', items: ['Flutter', 'Dart', 'cross-platform development'], line: 'Has turned the phone sideways.' },
+  { institute, title: 'LLM integration', items: ['Vercel AI SDK', 'MCP', 'workflow automation with n8n'], line: 'Has checked the output.' },
+  { institute, title: 'Tools and practices', items: ['Git', 'Vercel', 'Figma', 'CI/CD basics', 'UNIX/Linux', 'Agile/Scrum'], line: 'Has attended the meeting.' },
+  { title: 'BSc, Computer and Systems Sciences', items: ['Stockholm University', '2023 to 2026'] },
+  { title: 'TryHackMe', items: ['Top 7% globally', 'Hands-on cybersecurity labs'] },
+]
+
+/** book_1 .. book_4 and so on, numbered from 1 as in the models. */
+const numbered = <P extends string, N extends string>(prefix: P, _: N, list: string[]) =>
+  Object.fromEntries(list.map((name, i) => [`${prefix}_${i + 1}`, name])) as Record<`${P}_${N}`, string>
+
 /** Names of the things that light up, shown small at the bottom of the screen. */
 export const names = {
-  cv: 'CV', slot: 'Letter slot', handle: 'Door handle', light: 'Light button',
+  cv: 'CV', slot: 'Letter slot', handle: 'Door handle', light: 'Light button', note: 'Write a note',
   pc: 'Computer', cereal: 'Cereal box', bookshelf: 'Bookcase', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window',
+  button_up: 'Channel up', button_down: 'Channel down',
+  ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
+  ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
+  ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7', diplomas.map(d => d.title)),
+  radiator: 'Radiator', curtains: 'Curtains', chair: 'Chair', mug: 'Mug', books: 'Books', vhs: 'VHS tape', calendar: 'Calendar',
 }
 
 /** Dry lines for things that answer when clicked. */
 export const lines = {
   loading: (percent: number) => `It rattles. ${Math.floor(percent)}% loaded.`,
+  radiator: "It's warm. That's all it does.",
+  curtains: 'They came with the place.',
+  chair: "It goes up. It doesn't go down.",
+  mug: "Yesterday's.",
+  books: "I've read some of them.",
+  vhs: 'No label. No player.',
+  calendar: "I'll change it.",
 }
 
 export const cereal = {

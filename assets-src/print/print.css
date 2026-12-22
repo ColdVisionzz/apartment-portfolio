@@ -6,3 +6,5 @@
 *{box-sizing:border-box;margin:0;padding:0}
 body{position:relative;overflow:hidden}
 svg{display:block;overflow:visible}
+@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(fonts/Archivo.ttf)}
+@font-face{font-family:Besley;font-weight:400 900;src:url(fonts/Besley.ttf)}
