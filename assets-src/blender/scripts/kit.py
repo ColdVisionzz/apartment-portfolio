@@ -28,12 +28,12 @@ def boxuv(p, n):
 
 class Mesh:
     """Collects faces: points in world space, one uv per corner, a material, a smooth flag, a fixed shade."""
-    def __init__(s): s.f = []
+    def __init__(s, uv=None): s.f = []; s.uv = uv   # uv(point, normal) replaces the tiling box projection, for props with their own picture
     def face(s, pts, uvs=None, m='steel', smooth=False, shade=1.0):
         pts = [V(p) for p in pts]
         if uvs is None:
             n = (pts[1]-pts[0]).cross(pts[2]-pts[0])
-            uvs = [boxuv(p, n) for p in pts]
+            uvs = [(s.uv or boxuv)(p, n) for p in pts]
         s.f.append((pts, uvs, m, smooth, shade))
     def grid(s, P, UV=None, m='steel', smooth=True, shade=1.0):
         """P[row][col], rows going up, columns going right as seen from outside."""
@@ -48,7 +48,7 @@ class Mesh:
         R = rot or Matrix.Identity(3)
         bm.normal_update()
         for f in bm.faces:
-            uv = [boxuv(v.co, f.normal) for v in f.verts]
+            uv = None if s.uv else [boxuv(v.co, f.normal) for v in f.verts]
             s.face([R @ v.co + V(at) for v in f.verts], uv, m, False, shade)
         bm.free()
     def tube(s, path, r, n=6, m='steel', caps=True, flat=1.0, up=None, smooth=True):
@@ -109,6 +109,29 @@ class Mesh:
         if rot: o.rotation_euler = rot
         if parent: o.parent = parent; o.location = V(origin) - V(parent.location)
         return o
+
+SPAN = (-1, -.86, -.5, 0, .5, .86, 1)
+def ring(w, h, cz, y, n=0, cx=0, span=SPAN):
+    """Points round a w x h rectangle facing the visitor, counter-clockwise from bottom left. n rounds the corners: 6 soft, 14 tight, 0 square."""
+    a = span[:-1]; q = [(u,-1) for u in a]+[(1,v) for v in a]+[(-u,1) for u in a]+[(-1,-v) for v in a]
+    k = lambda u, v: (abs(u)**n+abs(v)**n)**(-1/n) if n else 1
+    return [V((cx+u*k(u,v)*w/2, y, cz+v*k(u,v)*h/2)) for u,v in q]
+def remap(M, n0, fn):
+    """Moves the uvs of every face added since n0 = len(M.f) into an atlas."""
+    for i in range(n0, len(M.f)): f = M.f[i]; M.f[i] = (f[0], [fn(*uv) for uv in f[1]], *f[2:])
+def loft(M, A, B, m, smooth=True, shade=1.0, uv=None):
+    """Skin between two rings. A is further back or further out than B."""
+    for i in range(len(A)):
+        k = (i+1) % len(A); P = [A[i],A[k],B[k],B[i]]; M.face(P, uv and [uv(p) for p in P], m, smooth, shade)
+def glass(M, w, h, cz, y, bulge, n, m, span=SPAN):
+    """Curved tube front filling ring(w, h, cz, y, n). UV 0..1 over the glass, picture top at the top."""
+    def pt(u, v):
+        t = max(abs(u),abs(v)); k = 1; b_ = bulge*((1-u*u)*(1-v*v))**.8
+        if n and t: a, b = u/t, v/t; k = 1+((abs(a)**n+abs(b)**n)**(-1/n)-1)*t**4
+        u, v = u*k, v*k
+        return V((u*w/2, y-b_, cz+v*h/2)), ((u+1)/2, (v+1)/2)
+    G = [[pt(u,v) for u in span] for v in span]
+    M.grid([[p for p,_ in r] for r in G], [[t for _,t in r] for r in G], m)
 
 def empty(name, at=(0,0,0), parent=None):
     o = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(o)
