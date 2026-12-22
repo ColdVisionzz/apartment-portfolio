@@ -23,5 +23,6 @@
 .hud :is(.holding,.closeup) .word{bottom:calc(var(--bottom) + 3.25rem)}
 .hud [hidden]{display:none}
 .hud .vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:40rem){.hud :is(.holding,.closeup) .plain{bottom:auto;top:var(--top)}}
+/* On a phone the next diploma's print lies right behind these two. */
+@media (max-width:40rem){.hud .pair{background:#14110bcc} .hud :is(.holding,.closeup) .plain{bottom:auto;top:var(--top)}}
 @media (max-width:30rem){.hud .word{bottom:calc(var(--bottom) + 3rem);max-width:calc(100% - 2rem)}}
