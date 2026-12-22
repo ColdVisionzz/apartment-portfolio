@@ -1,0 +1,52 @@
+{
+  "about": "Spines in the books atlas: [width mm, height mm, colour, style]. Packed left to right, 4 mm apart, in two rows. Read by scripts/textures.ts and bookcase.py.",
+  "rows": [
+    { "y": 1.3, "spines": [
+      [58, 305, "#4a4a42", "folder"],
+      [58, 305, "#59584d", "folder"],
+      [62, 300, "#7b6a4a", "folder"],
+      [44, 268, "#6d523c", "text"],
+      [28, 236, "#77705c", "text"],
+      [36, 264, "#61584a", "cracked"],
+      [16, 256, "#857350", "cracked"],
+      [20, 280, "#4d3a2c", "text"],
+      [36, 264, "#8f6f42", "cracked"],
+      [32, 248, "#c0b698", "text"],
+      [44, 264, "#4d3a2c", "label"],
+      [16, 260, "#8f6f42", "bands"],
+      [32, 268, "#c0b698", "bands"],
+      [24, 284, "#a39a80", "bands"],
+      [24, 244, "#4f5a48", "bands"],
+      [24, 292, "#5a3f34", "number"],
+      [24, 252, "#5c5a50", "text"],
+      [16, 236, "#4f5a48", "text"],
+      [24, 260, "#5a3f34", "text"],
+      [24, 256, "#5c5a50", "text"],
+      [28, 276, "#b5aa8c", "cracked"]
+    ] },
+    { "y": 1.63, "spines": [
+      [40, 188, "#6a6e62", "cracked"],
+      [24, 188, "#8a7a5c", "text"],
+      [32, 200, "#7c4a38", "cracked"],
+      [16, 208, "#6a6e62", "text"],
+      [32, 184, "#8a7a5c", "label"],
+      [24, 196, "#7c4a38", "bands"],
+      [20, 204, "#99875f", "bands"],
+      [28, 240, "#6d523c", "bands"],
+      [44, 164, "#77705c", "bands"],
+      [44, 204, "#61584a", "number"],
+      [20, 200, "#6d523c", "text"],
+      [28, 200, "#77705c", "text"],
+      [36, 204, "#61584a", "text"],
+      [24, 224, "#857350", "text"],
+      [36, 184, "#4d3a2c", "cracked"],
+      [16, 196, "#8f6f42", "cracked"],
+      [16, 208, "#c0b698", "text"],
+      [32, 164, "#4d3a2c", "cracked"],
+      [40, 216, "#8f6f42", "text"],
+      [28, 212, "#c0b698", "label"],
+      [44, 164, "#a39a80", "bands"],
+      [36, 168, "#4f5a48", "bands"]
+    ] }
+  ]
+}

@@ -9,6 +9,10 @@ TINT = dict(laminate='cdbd96', plastic='d8cfae', steel='8d8c84', edging='5a3a24'
             door_front='6b4a30', print_card='e8e2cc', print_note='e9dfa8', print_cv='efede4', print_nameplate='b9b4a2',
             cereal='f5cf2e', mug='b9b29a', chipboard='a8814f', mat='5f5340', mat_border='3f362b', lamp='c9752e', print_flap='9a988c', print_sticker='d9d2b8')
 
+def paint(h, k=1.0):
+    """'#rrggbb' as a linear vertex colour, times k."""
+    h = h.lstrip('#'); return tuple(k*((c/12.92) if c <= .04045 else ((c+.055)/1.055)**2.4) for c in (int(h[i:i+2],16)/255 for i in (0,2,4)))
+
 def clear():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for c in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.lights, bpy.data.cameras, bpy.data.worlds):
@@ -27,7 +31,7 @@ def boxuv(p, n):
     return (p.y if n.x > 0 else -p.y, p.z)
 
 class Mesh:
-    """Collects faces: points in world space, one uv per corner, a material, a smooth flag, a fixed shade."""
+    """Collects faces: points in world space, one uv per corner, a material, a smooth flag, a fixed shade: a number, or paint() for a colour."""
     def __init__(s, uv=None): s.f = []; s.uv = uv   # uv(point, normal) replaces the tiling box projection, for props with their own picture
     def face(s, pts, uvs=None, m='steel', smooth=False, shade=1.0):
         pts = [V(p) for p in pts]
@@ -85,7 +89,7 @@ class Mesh:
             L += d
     def make(s, name, parent=None, origin=(0,0,0), rot=None):
         """Geometry is given in world space, unrotated; rot is an Euler left on the object, about origin."""
-        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); sh = bm.faces.layers.float.new('shade')
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); sh = bm.faces.layers.float_vector.new('shade')
         ms = []; cache = {}
         def vert(p):
             k = tuple(round(c*2e5) for c in p)   # weld at 5 micrometres
@@ -99,7 +103,7 @@ class Mesh:
             if m not in ms: ms.append(m)
             try: f = bm.faces.new(vs)
             except ValueError: raise Exception(f'duplicate face in {name}')
-            f.material_index = ms.index(m); f.smooth = smooth; f[sh] = shade
+            f.material_index = ms.index(m); f.smooth = smooth; f[sh] = shade if hasattr(shade, '__len__') else (shade,)*3
             for l, uv in zip(f.loops, uvs): l[uvl].uv = uv
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
@@ -164,7 +168,7 @@ def ao(objs, dist=.25, floor=None, low=.3, rays=64, lows={}):
         for a in list(me.color_attributes): me.color_attributes.remove(a)
         me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER')
         me.color_attributes.active_color_index = 0; me.color_attributes.render_color_index = 0
-        col = me.color_attributes['Color']; sh = [d.value for d in me.attributes['shade'].data]
+        col = me.color_attributes['Color']; sh = [tuple(d.vector) for d in me.attributes['shade'].data]
         R = o.matrix_world.to_3x3(); vals = {}
         for p in me.polygons:
             c = o.matrix_world @ p.center
@@ -179,7 +183,7 @@ def ao(objs, dist=.25, floor=None, low=.3, rays=64, lows={}):
                 vals.setdefault((me.loops[li].vertex_index, tuple(round(x,2) for x in n)), []).append((li, v, sh[p.index]))
         for g in vals.values():
             m = sum(v for _,v,_ in g)/len(g)
-            for li,_,s in g: col.data[li].color = (m*s,m*s,m*s,1)
+            for li,_,s in g: col.data[li].color = (m*s[0],m*s[1],m*s[2],1)
         me.attributes.remove(me.attributes['shade'])
 
 def soften(o, names, k):

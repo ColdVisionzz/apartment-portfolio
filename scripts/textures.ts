@@ -1,6 +1,6 @@
 // Builds every surface texture. Sources: assets-raw/textures/<name>.*,
 // then assets-src/textures/<name>.*. Everything is seeded, so a rerun gives the same files.
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import sharp from 'sharp'
 
 type RGB = [number, number, number]
@@ -541,11 +541,102 @@ async function fittings() {
   await save(s, 'strip_light', COLOURS)
 }
 
+/** Bookcase, its books and the tape. Spines come from spines.json, which the model reads too. */
+async function bookcase() {
+  const base = '#cdbd96', img = await atlas(1.62, 1.9, base, 4, 4), r = rng(701), PALE = hex('#dccfac'), BOARD = hex('#9a7444')
+  // Hardboard back .76 x .93 at (0, 0), used twice. Inside of a side .28 x 1.9 at (.78, 0), outside at (1.08, 0), front edge to the right of both.
+  recolour(img, 0, 0, .76, .93, base, '#a3906a'); for (let i = 0; i < 9; i++) img.streak(r(.02, .74), r(0, .5), r(.15, .4), .02, GRIME, .16, 700 + i)
+  for (let i = 0; i < 5; i++) img.rect(r(.03, .7), .02 + i * .18, .012, .09, hex('#8a7653'), .35, .5, 710 + i) // where books rubbed
+  for (let i = 0; i < 26; i++) for (const x of [.84, 1.0]) img.rect(x, .1 + i * .064, .0039, .0039, INK, .75) // peg holes
+  for (const x of [.78, 1.08]) { rim(img, x, 0, .28, 1.9, .004, BOARD, .4, 720); img.paint(GREY, (_, y) => clamp((y - 1.72) / .18) * .4 * noise(_ * 40, y * 40, 6), x, 1.7, x + .28, 1.9) }
+  for (let i = 0; i < 12; i++) { const x = r(1.1, 1.3), y = r(.2, 1.8); img.line(x, y, x + r(-.05, .05), y + r(-.03, .03), .002, i % 3 ? GREY : PALE, .5) }
+  img.blotch(1.2, .5, .1, .16, GRIME, .14, 731); img.blotch(1.16, 1.5, .09, .12, GRIME, .12, 732); img.rect(1.16, .62, .07, .05, PALE, .55, .3, 3); for (let i = 0; i < 3; i++) img.rect(1.16 + i * .021, .62, .012, .05, hex('#b8a67c'), .5, .5, 4) // a sticker that was scraped off
+  for (const y of [.07, .435, .8, 1.165, 1.53]) img.rect(1.215, 1.9 - y, .012, .012, hex('#8d8877'), .8) // screw caps
+  // A shelf from above, .76 x .26 at (0, .95), front edge down: dust where no book has slid.
+  img.paint(hex('#a89d80'), (x, y) => .75 * clamp((y - 1.09) / .05) * mix(.45, 1, fbm(x * 14, y * 14, 4)) * (noise(x * 26, 0, 9) > .62 ? .25 : 1), 0, .95, .76, 1.21)
+  // Front edges .76 x .02, four of them from (0, 1.22): laminate strip, more or less of it left.
+  for (let k = 0; k < 4; k++) {
+    const y = 1.22 + k * .02
+    img.rect(0, y, .76, .02, hex('#d6c8a3'), .8); img.rect(0, y + .0156, .76, .0044, GRIME, .3)
+    img.paint(BOARD, (x, py) => (noise(x * 16, k * 3, 40 + k) + (py - y) * 9 > .93 ? .95 : 0), 0, y, .76, y + .02)
+  }
+  img.rect(.41, 1.26, .13, .02, hex('#a8814e'), 1, .15, 8); img.rect(.41, 1.26, .0039, .02, INK, .6) // a whole piece gone, on the shelf that sags
+  // Plain cloth, page edges, the tape.
+  recolour(img, 1.38, 0, .24, .27, base, '#efe9da'); for (let i = 0; i < 60; i++) img.rect(1.38 + r(0, .23), r(0, .26), .0039, r(.004, .02), GREY, .3); rim(img, 1.38, 0, .24, .27, .006, PALE, .5, 741)
+  for (let i = 0; i < 22; i++) img.rect(1.38, .28 + i / NEAR, .24, 1 / NEAR, hex(['#cbbb8f', '#b5a478', '#d3c59c', '#a89668'][Math.floor(r(0, 4))]), .85); img.blotch(1.5, .32, .06, .03, hex('#8f7a4c'), .3, 742)
+  img.rect(1.38, .38, .24, .2, hex('#24211d'), 1, .08, 9); rim(img, 1.38, .38, .19, .11, .004, hex('#5d574c'), .6, 743) // lid .19 x .11 at (1.38, .38), spine .19 x .027 at (1.38, .5)
+  for (const x of [1.421, 1.499]) { img.rect(x, .41, .034, .034, hex('#3b372f'), 1); img.rect(x + .01, .42, .014, .014, hex('#b3aa94'), .8) } img.rect(1.4, .45, .15, .032, hex('#bdb294'), .95, .1, 5)
+  img.rect(1.395, .504, .16, .0195, hex('#c8bd9d'), 1, .08, 6); img.rect(1.395, .51, .16, .002, hex('#9a8b68'), .5) // a label nobody filled in
+  // Spines.
+  const { rows } = JSON.parse(readFileSync('assets-src/blender/scripts/spines.json', 'utf8')) as { rows: { y: number; spines: [number, number, string, string][] }[] }
+  let n = 0
+  for (const { y, spines } of rows) { let at = 0; for (const [wmm, hmm, colour, style] of spines) {
+    const w = wmm / 1000, h = hmm / 1000, x = at, c = hex(colour), u = 1 / NEAR, seed = 760 + n++; at += w + .004
+    recolour(img, x, y, w + .002, h, base, colour)
+    const light = c[0] + c[1] + c[2] > 390, ink = light ? hex('#5a4a37') : hex('#bfb088')
+    /** A line of lettering down the spine, too small to be a word. */
+    const title = (from: number, to: number, cx: number, wide: number, a: number) => { for (let q = from; q < to; q += u) if (r() > .3) for (let i = 0; i < wide; i++) if (r() > .42) img.rect(cx + (i - wide / 2) * u, q, u, u, ink, a) }
+    const mid = x + w / 2, fat = Math.max(2, Math.min(3, Math.floor(w * NEAR) - 4))
+    if (style === 'text') { title(y + h * .12, y + h * r(.35, .6), mid, fat, .5); title(y + h * .76, y + h * .84, mid, 2, .4) }
+    if (style === 'bands') { for (const t of [.07, .1, .84, .87]) img.rect(x, y + h * t, w, u, ink, .5); title(y + h * .22, y + h * r(.4, .62), mid, fat, .5) }
+    if (style === 'label') { img.rect(x + u, y + h * .12, w - 2 * u, h * .3, hex('#c7b88f'), 1, .1, seed); for (let i = 0; i < 5; i++) for (let q = x + 2 * u; q < x + w - 3 * u; q += u) if (r() > .35) img.rect(q, y + h * .15 + i * 3 * u, u, u, hex('#443728'), .7) }
+    if (style === 'cracked') { img.rect(x, y, w, h * .2, ink, .25); title(y + h * .28, y + h * r(.5, .72), mid, fat, .55); for (let i = 0; i < 3; i++) img.rect(x + r(.2, .8) * w, y + r(0, .3) * h, u * .9, h * r(.3, .6), hex('#d9cdab'), .55, .7, seed + i) }
+    if (style === 'number') { img.rect(x, y + h * .06, w, h * .13, ink, .5); for (let i = 0; i < 9; i++) img.rect(mid - 1.5 * u + (i % 3) * u, y + h * .08 + Math.floor(i / 3) * u * 2, u, u, c, r() > .3 ? .9 : 0); title(y + h * .27, y + h * r(.45, .65), mid, fat, .5) }
+    if (style === 'folder') {
+      for (let i = 0; i < w * h * NEAR * NEAR * .3; i++) img.rect(x + r(0, w), y + r(0, h), u, u, r() > .5 ? INK : hex('#a59c82'), .22) // marbled paper
+      img.rect(x + .008, y + .03, w - .016, .11, hex('#cfc3a0'), 1, .1, seed); for (let i = 0; i < 4; i++) img.rect(x + .013, y + .045 + i * .018, w - .03 - (n + i) % 3 * .008, u, hex('#5c5040'), .7, .6, seed + i)
+      img.paint(INK, (px, py) => (Math.hypot(px - mid, py - y - h * .72) < .011 ? 1 : 0), x, y, x + w, y + h); img.paint(hex('#a8a493'), (px, py) => (Math.abs(Math.hypot(px - mid, py - y - h * .72) - .0125) < .002 ? .9 : 0), x, y, x + w, y + h)
+      img.rect(x, y + h - .01, w, .0078, hex('#8d897b'), .8)
+    }
+    rim(img, x, y, w, h, .003, light ? hex('#efe6cb') : hex('#a89573'), .65, seed) // rubbed at both ends
+    for (const t of [0, 1]) img.rect(x, t ? y + h - .008 : y, w, .008, light ? GRIME : hex('#b3a17c'), .35, .6, seed + 7)
+  } }
+  await save(img, 'bookcase', 64)
+}
+
+/** What hangs on the walls: the figurine shelf and the seven frames. */
+async function hangings() {
+  const base = '#bd9d6c', img = await atlas(.72, .5, base, 6, 6), r = rng(801), GRAIN = hex('#94683a'), PALE = hex('#e0c48c')
+  const grain = (y0: number, y1: number, seed: number, a: number) => img.paint(GRAIN, (x, y) => a * clamp(noise((y + .012 * noise(x * 5, y * 6, seed)) * 150, x * 3, seed) * 2.4 - 1.05), 0, y0, .72, y1)
+  grain(0, .2, 1, .7); grain(.2, .36, 2, .7); grain(.43, .455, 3, .8)
+  const knot = (x: number, y: number, s: number) => { img.paint(hex('#6d4422'), (px, py) => { const d = Math.hypot((px - x) / 1.6, py - y); return d < s ? .85 : d < s * 1.8 ? .3 : 0 }, x - .05, y - .05, x + .05, y + .05) }
+  knot(.22, .045, .006); knot(.58, .12, .005); knot(.1, .3, .007); knot(.47, .26, .005); knot(.37, .18, .004)
+  // Top .70 x .16 at (0, 0), front edge down. Dust, and a clean disc for every figurine, moved a little since last time.
+  const feet = [.095, .265, .435, .605], DUSTY = hex('#a39a82')
+  img.paint(DUSTY, (x, y) => mix(.6, .92, fbm(x * 16, y * 16, 5)) * mix(.8, 1, hash(x * 999 | 0, y * 999 | 0, 6)) * (feet.some((f, i) => Math.hypot(x - f, y - .08) < .042 || Math.hypot(x - f - [.007, -.004, .006, -.008][i], y - .08 - [.003, .006, -.004, .004][i]) < .04) ? .12 : 1), 0, 0, .7, .16)
+  for (const f of feet) img.paint(hex('#c2baa2'), (x, y) => (Math.abs(Math.hypot(x - f, y - .08) - .0435) < .002 ? .55 * noise(x * 60, y * 60, 7) + .2 : 0), f - .05, .03, f + .05, .13)
+  // Front edge .70 x .02 at (0, .17). Underside .70 x .16 at (0, .2).
+  img.rect(0, .17, .7, .0039, PALE, .6, .4, 3); img.rect(0, .186, .7, .004, GRIME, .35, .3, 4); img.blotch(.3, .28, .12, .05, GRIME, .16, 5); img.blotch(.62, .3, .06, .05, GRIME, .2, 6)
+  // Frame mouldings, .72 long: black at .37, gold at .40, pine at .43, outer edge up.
+  recolour(img, 0, .37, .72, .025, base, '#2f2b25'); img.rect(0, .3711, .72, .0039, hex('#4e483d'), .6, .3, 7); img.rect(0, .3867, .72, .0039, INK, .6)
+  recolour(img, 0, .4, .72, .025, base, '#a98b45'); img.rect(0, .4023, .72, .0039, hex('#d8bf78'), .75, .3, 8); img.rect(0, .4102, .72, .0039, hex('#6d5424'), .7, .2, 9); img.rect(0, .418, .72, .0039, hex('#d0b56c'), .55, .5, 10)
+  img.rect(0, .4336, .72, .0039, PALE, .5, .4, 11); img.rect(0, .4453, .72, .0039, hex('#7a5228'), .45)
+  for (let i = 0; i < 16; i++) img.rect(r(0, .7), [.37, .4, .43][i % 3] + r(0, .012), r(.006, .02), .0039, hex(['#57503f', '#5a4826', '#8f7c58'][i % 3]), .6)
+  // Bracket steel, .72 x .03 at (0, .46), a screw every 4 cm.
+  recolour(img, 0, .46, .72, .04, base, '#9b978a'); img.rect(0, .46, .72, .0039, hex('#cbc6b4'), .6); for (let i = 0; i < 18; i++) { img.rect(.0156 + i * .04, .4727, .0078, .0078, hex('#5b574b'), .9); img.rect(.0156 + i * .04, .4727, .0039, .0039, hex('#d0cbb8'), .8) }
+  for (let i = 0; i < 6; i++) img.blotch(r(0, .7), .478, .02, .014, RUST, .45, 820 + i)
+  await save(img, 'hangings', 48)
+}
+
+/** Almost white, a little uneven, like cheap moulded plastic. The colour comes from the model. */
+async function toy() {
+  const img = new Img(128, 128, 1, hex('#f1eee6'))
+  for (let i = 0; i < 128 * 128; i++) { const x = i % 128, y = i >> 7, k = 1 + (fbm(x / 16, y / 16, 51, 8) - .5) * .12 + (hash(x, y, 52) - .5) * .05 - (hash(x >> 1, y >> 1, 53) > .985 ? .12 : 0); for (let c = 0; c < 3; c++) img.d[i * 4 + c] *= k }
+  await save(img, 'toy', 16)
+}
+/** The one lamp that is lit: 0..1 over the lens, brightest in the middle. */
+async function toyLamp() {
+  const img = new Img(32, 32, 32, hex('#3f7a45'))
+  img.paint(hex('#a9e08a'), (x, y) => clamp(1 - Math.hypot(x - .5, y - .5) * 1.7)); img.paint(hex('#e6f5c0'), (x, y) => .8 * clamp(1 - Math.hypot(x - .42, y - .4) * 4.5))
+  for (let i = 0; i < 8; i++) img.rect(0, i / 8, 1, 1 / 32, hex('#2f6238'), .3)
+  await save(img, 'toy_lamp', COLOURS)
+}
+
 const flat = { src: 'plastic' }
 const jobs: Record<string, () => Promise<void>> = {
   wallpaper, door, 'wear-frame': wearFrame, 'stairwell-wall': stairwellWall, 'wear-room': wearRoom, 'wear-desk': wearDesk, 'wear-stairwell': wearStairwell,
   'wear-left': wearLeft, 'wear-right': wearRight, 'wear-floor': wearFloor,
-  tv, screen_tv: screenTv, pc, window: windowSet, fittings,
+  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, toy, toy_lamp: toyLamp,
   'stairwell-floor': tiling('stairwell-floor', .5, '#a59b85', 6, 4, { ppm: FAR, extra: chips }),
   lino: tiling('lino', 1, '#b5a37c', 5, 5, { ppm: FAR }),
   ceiling: tiling('ceiling', 1.2, '#a8a28a', 5, 5, { ppm: FAR, extra: grid }),
