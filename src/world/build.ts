@@ -1,0 +1,55 @@
+import { DECAL } from '../render/pipeline'
+import { BoxGeometry, BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, type Material } from 'three'
+
+type Shade = (x: number, y: number) => number
+
+/** Flat panel, origin top left in its own space, UVs in metres and y down (`unit`: 0..1 instead).
+ *  `shade` gives the baked darkness per vertex, 0..1, from metres right and down. */
+export function panel(w: number, h: number, mat: Material, shade: Shade = () => 1, unit = false, step = .15, stepX = step) {
+  const g = new PlaneGeometry(w, h, Math.ceil(w / stepX), Math.ceil(h / step)), p = g.attributes.position, uv = g.attributes.uv
+  const col = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) + w / 2, y = h / 2 - p.getY(i)
+    uv.setXY(i, unit ? x / w : x, unit ? y / h : y)
+    col.fill(shade(x, y), i * 3, i * 3 + 3)
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3))
+  return new Mesh(g, mat)
+}
+
+/** Textured box with UVs in metres, resting on y = 0. */
+export function block(w: number, h: number, d: number, mat: Material, name = '', shade = 1) {
+  const g = new BoxGeometry(w, h, d), uv = g.attributes.uv, n = g.attributes.normal
+  for (let i = 0; i < uv.count; i++) {
+    const sx = Math.abs(n.getX(i)) > .5 ? d : w, sy = Math.abs(n.getY(i)) > .5 ? d : h
+    uv.setXY(i, uv.getX(i) * sx, (1 - uv.getY(i)) * sy)
+  }
+  g.setAttribute('color', new BufferAttribute(new Float32Array(uv.count * 3).fill(shade), 3))
+  g.translate(0, h / 2, 0)
+  const m = new Mesh(g, mat); m.name = name
+  return m
+}
+
+/** Darkening towards an edge: `d` metres from it, fading out over `reach`. */
+export const edge = (d: number, reach: number, amount: number) => 1 - amount * Math.max(0, 1 - d / reach) ** 2
+
+/** Stains and shadows: seen, but never picked and never in the way of an outline. */
+export const decal = <T extends Mesh>(m: T) => { m.layers.set(DECAL); return m }
+
+let blobMap: CanvasTexture | undefined
+/** Blob shadow lying on a surface: a rounded box that fades at the rim. */
+export function blob(w: number, d: number, strength: number) {
+  if (!blobMap) {
+    const n = 24, c = document.createElement('canvas'), g = c.getContext('2d')!, img = g.createImageData(n, n)
+    c.width = c.height = n
+    for (let i = 0; i < n * n; i++) {
+      const x = Math.abs((i % n + .5) / n * 2 - 1), y = Math.abs((Math.floor(i / n) + .5) / n * 2 - 1)
+      img.data[i * 4 + 3] = 255 * Math.min(1, Math.max(0, 1 - (x ** 4 + y ** 4) ** .25) * 2.2)
+    }
+    g.putImageData(img, 0, 0)
+    blobMap = new CanvasTexture(c); blobMap.magFilter = NearestFilter
+  }
+  const m = decal(new Mesh(new PlaneGeometry(w, d), new MeshBasicMaterial({ map: blobMap, color: '#0b0d07', transparent: true, opacity: strength, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })))
+  m.rotation.x = -Math.PI / 2
+  return m
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+shots/
+test-results/
+playwright-report/
+
+# Blender backups
+*.blend[0-9]*
+
+# Font files and licences name their designers by email address. Sources are in ASSETS.md
+assets-src/print/fonts/

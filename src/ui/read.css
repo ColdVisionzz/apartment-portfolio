@@ -1,0 +1,28 @@
+/* The back of the box, unfolded for reading. Flat ink, thick lines, a rubbed cardboard edge. */
+.carton{width:min(43rem,calc(100% - 1.5rem));max-width:none;height:fit-content;max-height:calc(100dvh - 1.5rem);margin:auto;padding:0;overflow:hidden;border:0;color:#1d1410;background:#f5cf2e;
+ font:600 1.1875rem/1.36 "Barlow Condensed","Arial Narrow",Arial,sans-serif;box-shadow:0 0 0 3px #e9e2cf,0 0 0 4px #b7ab8d,0 14px 40px #0009;user-select:text;touch-action:pan-y}
+.carton[open]{display:flex;flex-direction:column}
+.carton::backdrop{background:#0d0b07a6}
+.carton *{box-sizing:border-box}
+.carton :is(h2,h3,p,ol,dl,dd){margin:0;padding:0}
+.carton :is(h2,h3,dt){font-family:"Carton Display","Arial Black",sans-serif;font-weight:400}
+.carton header{flex:none;display:flex;align-items:center;gap:1rem;padding:.5rem .5rem .5rem 1.375rem;background:#d2342a;border-bottom:4px solid #1d1410}
+.carton h2{flex:1;color:#fff;font-size:clamp(1.3rem,1rem + 1.7vw,1.75rem);line-height:1.1}
+.carton button{min-width:44px;min-height:44px;padding:0 .75rem;border:0;background:none;color:#fff;font:inherit;font-size:1.0625rem;cursor:pointer}
+.carton button:hover{text-decoration:underline;text-underline-offset:.2em}
+.carton button:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.carton .print{overflow:auto;overscroll-behavior:contain;padding:1.375rem;scrollbar-color:#1d1410 #f5cf2e}
+.carton .print:focus-visible{outline:3px solid #1d1410;outline-offset:-5px}
+.carton ol{list-style:none;counter-reset:step;display:grid;gap:1.05rem}
+.carton li{counter-increment:step;position:relative;padding-left:3.375rem}
+.carton li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:2.4rem;height:2.4rem;border:3px solid #1d1410;border-radius:50%;background:#d2342a;color:#fff;font:1.25rem/1 "Carton Display","Arial Black",sans-serif}
+.carton h3{font-size:1.1875rem;line-height:1.25}
+.carton .story{margin-top:1.5rem;padding:1rem 1.125rem 1.05rem;background:#fff;border:3px solid #1d1410;border-radius:.6rem}
+.carton .story h3{color:#b9271e;margin-bottom:.25rem}
+.carton .source{margin-top:.25rem;font-size:1.0625rem}
+.carton dl{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-top:.75rem}
+.carton dl div{padding:.65rem .8rem .75rem;background:#fff;border:3px solid #1d1410;border-radius:.4rem}
+.carton dt{font-size:1rem;line-height:1.25;color:#b9271e}
+.carton dl div:nth-child(2){background:#c42d23;color:#fff}
+.carton dl div:nth-child(2) dt{color:#f5cf2e}
+@media (max-width:36rem){.carton dl{grid-template-columns:1fr}.carton .print{padding:1.125rem 1rem}.carton header{padding-left:1rem}.carton li{padding-left:3rem}}

@@ -1,0 +1,27 @@
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(./barlow-condensed-semibold.woff2)}
+@font-face{font-family:"Carton Display";font-display:swap;src:url(./carton-display.woff2)}
+
+/* Quiet words over the room. Everything lets the pointer through except the few real controls. */
+.hud{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 .9375rem/1.25 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;color:#f3eedd;
+ --edge:max(.375rem,env(safe-area-inset-left));--top:max(.375rem,env(safe-area-inset-top));--bottom:max(.375rem,env(safe-area-inset-bottom))}
+.hud *{box-sizing:border-box}
+.hud :is(a,button){position:absolute;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.hud .spot{pointer-events:none;outline:none;opacity:0}
+/* A tight dark edge around the letters, so they read on pale walls and dark wallpaper without a box. */
+.hud :is(.word,.control){text-shadow:0 0 2px #14110b,0 0 2px #14110b,0 0 3px #14110b,0 1px 4px #14110bcc}
+.hud .word{position:absolute;left:50%;bottom:calc(var(--bottom) + .75rem);transform:translateX(-50%);width:max-content;max-width:calc(100% - 14rem);margin:0;text-align:center;text-wrap:balance}
+.hud .control{pointer-events:auto;cursor:pointer;min-width:44px;min-height:44px;padding:0 .625rem}
+.hud .control:hover{text-decoration:underline;text-underline-offset:.2em}
+/* One thin line, with the same dark edge as the letters. */
+.hud .control:focus-visible{outline:none}
+.hud .control:focus-visible::after{content:"";position:absolute;inset:8px 3px;border:1px solid #f3eedd;box-shadow:0 0 3px #14110b,inset 0 0 3px #14110b;pointer-events:none}
+.hud .hold:focus{outline:none}
+.hud .back{left:var(--edge);top:var(--top)}
+.hud .plain{right:max(.375rem,env(safe-area-inset-right));bottom:var(--bottom);display:grid;place-items:center;opacity:.85}
+.hud .hold{position:absolute;left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex;gap:.25rem}
+.hud .hold .control{position:relative;white-space:nowrap}
+.hud .holding .word{bottom:calc(var(--bottom) + 3.25rem)}
+.hud [hidden]{display:none}
+.hud .vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:40rem){.hud .holding .plain{bottom:auto;top:var(--top)}}
+@media (max-width:30rem){.hud .word{bottom:calc(var(--bottom) + 3rem);max-width:calc(100% - 2rem)}}

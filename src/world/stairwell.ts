@@ -1,0 +1,41 @@
+import { Group, Scene } from 'three'
+import type { Assets } from '../engine/assets'
+import { DOOR as s } from '../render/style'
+import { blob, block, decal, edge, panel } from './build'
+
+const W = 14, H = 2.6, D = 5
+/** Light button, metres from the middle of the door and the floor. The stain around it is in scripts/textures.ts. */
+const BUTTON = { x: .585, y: 1.1 }
+
+/** Stairwell outside the flat. The wall is z = 0 and the door opening is centred on x = 0. */
+export async function buildStairwell(a: Assets): Promise<Scene> {
+  const scene = new Scene(), ao = s.ao
+  // Narrow lines where surfaces meet, and nothing else: no vignette.
+  const shade = (_: number, y: number) => edge(y, .25, ao) * edge(H - y, .16, ao)
+  const wall = panel(W, H, a.material('stairwell-wall'), shade, false, .1, 2); wall.position.set(0, H / 2, 0)
+  const wear = decal(panel(5.2, H, a.material('wear-stairwell'), shade, true, .1, 2)); wear.position.set(0, H / 2, .003)
+  // Tucked into the wall, so no crack shows.
+  const floor = panel(W, D, a.material('stairwell-floor'), (_, y) => edge(y, .2, ao), false, .1, 2); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, D / 2 - .02)
+  const ceil = panel(W, D, a.material('ceiling'), () => .8, false, 1); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H - .002, D / 2 - .02)
+  scene.add(wall, wear, floor, ceil)
+
+  const [door, mat, light] = await Promise.all([
+    a.model('door', () => { const slab = panel(.9, 2.05, a.material('door_front'), () => 1, true); slab.name = 'door'; slab.position.set(0, 1.025, .03); return new Group().add(slab) }),
+    a.model('doormat', () => block(.6, .015, .4, a.material('mat'), 'doormat')),
+    a.model('light_button', () => block(.08, .08, .012, a.material('plastic'), 'plate')),
+  ])
+  door.position.z = .016 // the frame stands just proud of the wall
+  const worn = decal(panel(1.024, 2.114, a.material('wear-frame'), () => 1, true, 3)); worn.position.set(0, 1.057, .046)
+  mat.position.set(.02, 0, .36); mat.rotation.y = -.05
+  light.position.set(BUTTON.x, BUTTON.y, 0)
+  scene.add(door, worn, mat, light)
+
+  const flatShadow = (w: number, h: number, k: number, x: number, y: number, z: number) => { const b = blob(w, h, s.shadow * k); b.rotation.x = 0; b.position.set(x, y, z); scene.add(b) }
+  flatShadow(.27, .12, 1.25, .004, .632, .0245) // the CV on the plate and the slab under it
+  flatShadow(.095, .095, .7, BUTTON.x + .004, BUTTON.y - .006, .005)
+  flatShadow(.2, .035, .55, .33, .985, .0175) // under the lever
+  const under = blob(.7, .5, s.shadow * 1.5); under.position.set(.02, .002, .36); under.rotation.z = -.05
+  const sill = blob(1.05, .16, s.shadow * .8); sill.position.set(0, .0015, .05)
+  scene.add(under, sill)
+  return scene
+}

@@ -1,0 +1,177 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>AGENT LOOPS, flat</title>
+<link rel="stylesheet" href="print.css"><style id="p"></style>
+<style>
+/* The fold-out net from DECISIONS.md. 2 px per millimetre. */
+body{width:1024px;height:1024px;background:#f5cf2e;color:#1d1410;font:600 14px/1.12 Barlow}
+section{position:absolute;overflow:hidden;background:#f5cf2e}
+h1,h2,h3,b{font-family:Titan;font-weight:400}
+#overlay{position:absolute;inset:0}
+text{font-family:Titan}
+.t{font-family:Titan;paint-order:stroke;stroke-linejoin:round;text-anchor:middle}
+
+#back{padding:0 16px}
+#back h2{height:44px;margin:0 -16px;background:#d2342a;color:#fff;font-size:23px;line-height:44px;text-align:center;border-bottom:4px solid #1d1410}
+#back ol{list-style:none;margin-top:9px}
+#back li{display:grid;grid-template-columns:44px 1fr;height:62px;font-size:18px;line-height:18px}
+#back .no{width:35px;height:35px;border-radius:50%;background:#d2342a;border:3.5px solid #1d1410;color:#fff;font:400 20px/27px Titan;text-align:center;margin-top:2px}
+#back b{display:block;font-size:18px;line-height:20px}
+#story{position:absolute;left:12px;right:12px;bottom:12px;height:147px;background:#fff;border:3.5px solid #1d1410;border-radius:9px;padding:20px 10px 0;font-size:16px;line-height:16px}
+#story h3{font-size:17px;line-height:19px;color:#d2342a;margin-bottom:3px}
+#story i{position:absolute;top:0;left:0;background:#1d1410;color:#f5cf2e;font:700 14.5px/18px Barlow;padding:0 10px 0 9px;letter-spacing:.08em}
+
+.side{text-align:center;padding:14px 11px}
+.box{background:#fff;border:3px solid #1d1410;border-radius:6px;padding:7px 6px 8px;font-size:16px;line-height:17px;margin-bottom:11px;position:relative}
+.box b{display:block;font-size:14px;line-height:16px;color:#d2342a;margin-bottom:3px}
+.plain{background:repeating-linear-gradient(90deg,#f5cf2e 0 100%)}
+</style>
+<body>
+<section id="front" style="left:0;top:130px;width:380px;height:600px"></section>
+
+<section class="side" id="right" style="left:380px;top:130px;width:130px;height:600px">
+  <div class="box"><b>Ingredients</b>context, tests, coffee.</div>
+  <div class="box" style="background:#d2342a;color:#fff"><b style="color:#f5cf2e">Allergy warning</b>may contain confident nonsense.</div>
+  <div class="box"><b>Serving suggestion</b><svg id="serve" width="100" height="112"></svg>one human per bowl.</div>
+  <div class="box" style="height:84px;padding:5px"><span style="font:700 16px/16px Barlow;display:block;text-align:left">Bäst före:</span></div>
+  <svg id="bars" width="108" height="46" style="background:#fff;border:3px solid #1d1410"></svg>
+</section>
+
+<section id="back" style="left:510px;top:130px;width:380px;height:600px">
+  <h2>How to prepare a feature</h2>
+  <ol data-fit="steps">
+    <li><span class="no">1</span><span><b>Choose your quest.</b>You own the scope, the trade-offs and the final call. Agents bring findings.</span></li>
+    <li><span class="no">2</span><span><b>Scout before you build.</b>Question the plan until only the smallest change that solves the problem survives.</span></li>
+    <li><span class="no">3</span><span><b>Split the party.</b>One agent plans, one builds, one reviews. Each gets its own session.</span></li>
+    <li><span class="no">4</span><span><b>Take small steps.</b>Commit locally, one checked step at a time. Nothing is pushed without your permission.</span></li>
+    <li><span class="no">5</span><span><b>Summon a stranger.</b>A fresh agent that never saw the code being written tries to break it.</span></li>
+    <li><span class="no">6</span><span><b>Return to the village.</b>Teammates review the pull request. Record the decisions and lessons.</span></li>
+  </ol>
+  <div id="story" data-fit="story"><i>TRUE STORY</i><h3>The Curse of Next Friday</h3>A model was told that “next Friday” means the Friday of the following week. It kept choosing this Friday anyway. A short-notice check in the code flagged the draft for a human. Moral: don’t argue with a model. Write a check. <small style="font-size:15px">(From the Inbox to Draft test set.)</small></div>
+</section>
+
+<section class="side" id="left" style="left:890px;top:130px;width:134px;height:600px;padding:14px 4px 0 0">
+  <h3 style="font-size:19px;line-height:20px">Help Loop<br>find next<br>Friday</h3>
+  <svg id="maze" width="130" height="500"></svg>
+</section>
+
+<svg id="flaps" style="position:absolute;inset:0" width="1024" height="1024"></svg>
+<svg id="overlay" width="1024" height="1024"></svg>
+
+<script src="loop.js"></script>
+<script>
+const $ = id => document.getElementById(id)
+$('p').textContent = plateCss
+let seed = 7
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+
+// Front
+const tool = {
+  map: at(0, -36, -8, 1, `<path d="M-46,-34L-16,-44L14,-32L46,-42V20L14,30L-16,18L-46,28Z" fill="#fff"/><path class="l" d="M-16,-44V18M14,-32V30"/><path class="n" stroke="x" style="--c:${RED};fill:none;stroke-width:5px;stroke-dasharray:9 7" d="M-34,14C-20,-20 6,14 32,-22"/><circle class="n" cx="33" cy="-24" r="7" fill="${RED}"/>`),
+  hammer: tube(['M0,-4V-72'], 12, LIGHT) + `<path d="M-34,-98H20C32,-98 38,-90 40,-78H-34Z" fill="#b9b3a2"/>`,
+  glass: tube(['M0,-4V-42'], 13, DARK) + `<circle cx="0" cy="-76" r="34" fill="${RED}"/><circle cx="0" cy="-76" r="23" fill="#fff"/><path class="l" d="M-12,-80C-10,-88 -4,-92 4,-92"/>`,
+}
+const swimmer = (x, y, r, s, t, hx, hy, hr, ts = 1) => at(x, y, r, s,
+  tube([`M${hx * .5},${hy * .5}L${hx},${hy + 10}`], 21, TOAST) + ring(-r) + at(hx, hy + 10, hr, ts, tool[t] + fist()))
+
+const rays = Array.from({ length: 13 }, (_, i) => {
+  const a = i / 13 * 2 * Math.PI, b = a + Math.PI / 13, R = 520
+  return `<path d="M196,322L${196 + R * Math.cos(a)},${322 + R * Math.sin(a)}L${196 + R * Math.cos(b)},${322 + R * Math.sin(b)}Z"/>`
+}).join('')
+const star = (n, r1, r2) => 'M' + Array.from({ length: n * 2 }, (_, i) => {
+  const r = i % 2 ? r2 : r1, a = i * Math.PI / n; return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`
+}).join('L') + 'Z'
+
+const arc = 'M50,518C100,549 280,549 330,518'
+const bowlBack = `<ellipse cx="190" cy="488" rx="164" ry="27" fill="#fff"/>`
+const splash = `<path d="M44,496C50,470 64,480 72,466C80,452 92,462 94,474C106,480 112,462 120,448C128,438 138,448 136,462C150,474 160,452 168,440C178,426 190,438 190,456C202,470 218,460 226,446C236,434 246,446 242,464C256,476 266,466 276,456C286,446 294,458 292,472C306,476 326,478 336,496C296,518 84,518 44,496Z" fill="#fff"/>`
+const bowlFront = `<path d="M26,490C30,532 66,568 124,592H256C314,568 350,532 354,490C322,528 58,528 26,490Z" fill="#fff"/>
+<path class="n" d="M29,506C72,542 308,542 351,506C348,522 342,536 331,549C292,574 88,574 49,549C38,536 32,522 29,506Z" fill="${RED}"/>`
+const word = (s, y, size, x) => {
+  const t = a => `<text class="t" x="${x}" y="${y}" font-size="${size}" ${a}>${s}</text>`
+  const step = (n, a) => Array.from({ length: n }, (_, i) => t(`transform="translate(${i + 1} ${(i + 1) * 1.25})" ${a}`)).join('')
+  return step(7, `stroke="${INK}" stroke-width="12"`) + t(`stroke="${INK}" stroke-width="12"`) +
+    step(6, `fill="${RED}" stroke="${RED}" stroke-width="5"`) + t(`fill="#fff" stroke="${INK}" stroke-width="6.5"`)
+}
+
+$('front').innerHTML = `<svg width="380" height="600">
+<g fill="#eda51f">${rays}</g>
+<g transform="rotate(-3 190 90)">${word('AGENT', 71, 76, 186)}${word('LOOPS', 150, 97, 187)}</g>
+<g style="--k:5">${plates(bowlBack, 1.5, -1)}</g>
+<g style="--k:6">${plates(splash, 0, 0)}</g>
+<g transform="translate(180 296) scale(.76) rotate(5)" style="--k:7.5">${plates(loopLeaping())}</g>
+<g style="--k:8">${plates(swimmer(94, 496, -10, .43, 'map', -46, -84, -4, 1.45) + swimmer(286, 496, 12, .43, 'glass', 38, -88, 12, 1.15) + swimmer(184, 503, 0, .43, 'hammer', 86, -56, 14, 1.3), 2.4, -1.6)}</g>
+<g style="--k:6">${plates(bowlFront, 1.5, 2)}</g>
+<path id="arc" d="M40,539C100,571 280,571 340,539" fill="none"/>
+<text class="t" font-size="29" fill="#fff" stroke="${INK}" stroke-width="5.5"><textPath href="#arc" startOffset="50%">Frukostflingor</textPath></text>
+<g transform="translate(317 322) rotate(9) scale(.96)" style="--k:4.5">${plates(`<path d="${star(13, 59, 47)}" fill="${RED}"/>`, 2, 1.5)}
+<g fill="#fff" text-anchor="middle" style="font:700 17px Barlow"><text y="-17" style="font:16px Titan" fill="${YELLOW}">Nu med</text><text y="1" style="font:16px Titan" fill="${YELLOW}">färre</text><text y="19" style="font:700 15.5px Barlow">hallucinationer!</text></g></g>
+<text x="12" y="590" font-size="19" fill="${INK}">375 g</text>
+<text x="368" y="590" text-anchor="end" style="font:700 14px Barlow;letter-spacing:.05em" fill="${INK}">DIVERSE LIVS</text>
+</svg>`
+
+// Right side: one human, one bowl.
+$('serve').innerHTML = `<g transform="translate(50 60)" style="--k:3.2">${plates(
+  `<ellipse cx="0" cy="8" rx="44" ry="10" fill="#fff"/>` +
+  tube(['M-13,0C-26,-10 -34,-22 -36,-34', 'M13,0C26,-10 34,-22 36,-34'], 7, '#8d8a7c', 2.6) +
+  `<path d="M-15,12V-6C-15,-16 15,-16 15,-6V12Z" fill="#8d8a7c"/><circle cx="0" cy="-27" r="14" fill="#f0c9a0"/><path d="M-14,-28C-15,-46 15,-46 14,-28C6,-35 -6,-35 -14,-28Z" fill="${DARK}"/><path class="l" d="M-5,-25v2M5,-25v2M-4,-18h8"/>
+  <path d="M-44,8C-42,30 -26,42 -14,45H14C26,42 42,30 44,8C34,21 -34,21 -44,8Z" fill="#fff"/><path class="n" d="M-43,16C-30,29 30,29 43,16C41,24 38,29 34,33C20,40 -20,40 -34,33C-38,29 -41,24 -43,16Z" fill="${RED}"/>`, 1.5, -1)}</g>`
+let x = 7
+$('bars').innerHTML = Array.from({ length: 23 }, () => { const w = 1 + Math.floor(rnd() * 3), r = `<rect x="${x}" y="5" width="${w}" height="31" fill="${INK}"/>`; x += w + 1 + Math.floor(rnd() * 2.4); return x < 98 ? r : '' }).join('')
+
+// Left side: a real maze, solvable, with one way in and one way out.
+{
+  const C = 9, R = 28, S = 12, ox = 8, oy = 58
+  const open = new Set(), seen = new Set(['4,0']), stack = [[4, 0]]
+  while (stack.length) {
+    const [c, r] = stack.at(-1)
+    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c + a, r + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < C && b < R && !seen.has(`${a},${b}`))
+    if (!next.length) { stack.pop(); continue }
+    const n = next[Math.floor(rnd() * next.length)]
+    seen.add(`${n}`); open.add(`${c},${r}|${n}`).add(`${n}|${c},${r}`); stack.push(n)
+  }
+  let d = ''
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (!open.has(`${c},${r}|${c + 1},${r}`)) d += `M${ox + (c + 1) * S},${oy + r * S}v${S}`
+    if (!open.has(`${c},${r}|${c},${r + 1}`) && !(r === R - 1 && c === 4)) d += `M${ox + c * S},${oy + (r + 1) * S}h${S}`
+  }
+  d += `M${ox},${oy}v${R * S}M${ox},${oy}h${4 * S}M${ox + 5 * S},${oy}h${4 * S}`
+  $('maze').innerHTML = `<rect x="${ox}" y="${oy}" width="${C * S}" height="${R * S}" fill="#fff"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="square"/>
+  <g style="--k:8" transform="translate(62 30) scale(.23)">${plates(tube(['M-60,60L-90,96', 'M60,60L90,96'], 20, TOAST) + ring(), 4, -3)}</g>
+  <g transform="translate(62 436)" style="--k:3.5">${plates(`<path class="l" d="M0,-31v12M-6,-25l6,7l6,-7"/><rect x="-32" y="-12" width="64" height="56" rx="3" fill="#fff"/><path d="M-32,-12h64v17h-64Z" fill="${RED}"/>`, 1.5, 1)}
+  <text class="t" y="33" font-size="23" fill="${INK}">FRI</text></g>`
+}
+
+// Flaps: plain board with glue where nobody was meant to look, and two that say the same thing.
+const glue = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#dcb838"/>` +
+  Array.from({ length: Math.floor(w / 17) - 1 }, (_, i) => `<path d="M${x + 12 + i * 17},${y + 14 + rnd() * 6}v${h - 34 + rnd() * 8}" stroke="#b8963a" stroke-width="7" stroke-linecap="round" opacity=".75"/>`).join('')
+const dots = (x, y) => [YELLOW, RED, TOAST, DARK, INK].map((c, i) => `<circle cx="${x + i * 17}" cy="${y}" r="6.5" fill="${c}" stroke="${INK}" stroke-width="1"/>`).join('')
+const arrow = (x, y, r) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M-8,22V0H-20L0,-24L20,0H8V22Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`
+$('flaps').innerHTML = `
+<rect width="1024" height="130" fill="${YELLOW}"/><rect y="730" width="1024" height="140" fill="${YELLOW}"/>
+${glue(20, 18, 340, 92)}${glue(530, 748, 340, 92)}
+${dots(411, 62)}${dots(921, 62)}${dots(411, 798)}
+<g transform="rotate(180 700 65)"><rect x="510" y="0" width="380" height="130" fill="${RED}"/><text class="t" x="700" y="80" font-size="39" fill="#fff" stroke="${INK}" stroke-width="7">Open other end.</text></g>
+<rect y="730" width="380" height="140" fill="${RED}"/><text class="t" x="190" y="789" font-size="39" fill="#fff" stroke="${INK}" stroke-width="7">Open other end.</text>
+<g transform="translate(306 822) rotate(-7)"><rect x="-52" y="-22" width="104" height="44" rx="3" fill="#f58a1f"/><path d="M-52,-22h104v13h-104z" fill="#fff"/><text x="0" y="-11.5" text-anchor="middle" style="font:700 12.5px Barlow;letter-spacing:.08em">DIVERSE LIVS</text><text x="0" y="15" text-anchor="middle" style="font:700 25px Type">19:90</text></g>
+<text x="20" y="846" style="font:600 16px Barlow" fill="#fff">Diverse Livs. 375 g.</text>`
+
+// Everything that happened to it afterwards: rubbed folds, a crease, the date stamp, grey board, the bag.
+const folds = [[0,130,1024,130],[0,730,1024,730],[380,0,380,860],[510,0,510,860],[890,0,890,860],[1023,0,1023,860],[1,0,1,860],[0,0,1024,0],[0,860,1024,860]]
+const corners = [0, 380, 510, 890, 1022].flatMap(cx => [130, 730].map(cy => [cx, cy]))
+$('overlay').innerHTML = `<defs>
+<filter id="worn" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".07 .09" numOctaves="4" seed="4" result="n"/><feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 0 0 0 -.3" result="na"/>
+<feComposite in="b" in2="na" operator="arithmetic" k1="1.9" k2=".1" k3="0" k4="-.52" result="m"/><feComponentTransfer in="m" result="mm"><feFuncA type="linear" slope="9"/></feComponentTransfer><feFlood flood-color="#efe9d8"/><feComposite in2="mm" operator="in"/></filter>
+<filter id="fibre" x="0" y="868" width="1024" height="164" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".5 .12" numOctaves="3" seed="9"/><feColorMatrix values=".5 0 0 0 .3  .5 0 0 0 .28  .5 0 0 0 .22  0 0 0 0 1"/></filter>
+<filter id="dirt" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="21"/><feColorMatrix values="0 0 0 0 .36  0 0 0 0 .27  0 0 0 0 .13  .9 0 0 0 -.4"/></filter>
+<filter id="stamped" x="-20%" y="-40%" width="140%" height="180%"><feTurbulence type="fractalNoise" baseFrequency=".35" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 3.6"/><feComposite in="SourceGraphic" operator="in"/></filter>
+<filter id="crumple" x="510" y="867" width="514" height="157" filterUnits="userSpaceOnUse"><feTurbulence type="turbulence" baseFrequency=".018 .03" numOctaves="3" seed="12"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0"/><feDiffuseLighting surfaceScale="5" lighting-color="#dedbcd" diffuseConstant="1.15"><feDistantLight azimuth="235" elevation="58"/></feDiffuseLighting></filter>
+<clipPath id="fc"><rect y="130" width="380" height="600"/></clipPath></defs>
+<rect width="1024" height="870" filter="url(#dirt)" style="mix-blend-mode:multiply" opacity=".55"/>
+<g clip-path="url(#fc)" fill="none"><path d="M0,548C90,540 180,534 262,520S350,508 380,500" stroke="#3a2410" stroke-width="6" opacity=".2"/><path d="M0,545C90,537 180,531 262,517S350,505 380,497" stroke="#efe9d8" stroke-width="1.6" opacity=".85" stroke-dasharray="46 3 70 2 30 6"/></g>
+<g filter="url(#worn)"><path d="${folds.map(([a, b, c, d]) => `M${a},${b}L${c},${d}`).join('')}" stroke="#000" stroke-width="7"/>${corners.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10"/>`).join('')}<path d="M40,534L120,528M255,520L300,512" stroke="#000" stroke-width="3"/></g>
+<g transform="translate(445 STAMPY) rotate(-9)" filter="url(#stamped)" text-anchor="middle" fill="#2b2f63" style="font:700 19px/1 Type"><text y="0">2025-11-14</text><text y="17" style="font-size:14px">L3 04:12</text></g>
+<rect y="867" width="510" height="157" fill="#99927f"/><rect y="867" width="510" height="157" filter="url(#fibre)" opacity=".45"/>
+<rect x="510" y="867" width="514" height="157" fill="#cbc8ba"/>${`<svg x="510" y="867" width="514" height="157" viewBox="510 867 514 157" style="overflow:hidden"><rect x="510" y="867" width="514" height="157" filter="url(#crumple)"/><path d="M510,884H1024M510,889H1024M510,894H1024" stroke="#8f8c80" stroke-width="1.5"/></svg>`}`
+  .replace('STAMPY', document.querySelector('#right .box:nth-of-type(4)').getBoundingClientRect().top + 48)
+document.querySelectorAll('#maze text,#flaps text').forEach(t => t.setAttribute('fill', t.getAttribute('fill') || INK))
+</script>
+</body></html>

@@ -1,0 +1,27 @@
+{
+  "name": "apartment-portfolio",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "npm run build && playwright test",
+    "textures": "tsx scripts/textures.ts",
+    "print": "tsx scripts/print.ts",
+    "shots": "tsx scripts/shots.ts"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
+    "sharp": "0.35.6",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

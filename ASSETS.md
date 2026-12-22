@@ -1,0 +1,17 @@
+# Assets
+
+Every outside asset, font or sound: source and licence.
+
+| Asset | Used for | Source | Licence |
+| --- | --- | --- | --- |
+| assets-src/textures/door.jpg | Door wood print | Poly Haven, "Oak Veneer 01", https://polyhaven.com/a/oak_veneer_01 | CC0 |
+| assets-src/textures/lino.jpg | Room floor | Poly Haven, "Linoleum Brown", https://polyhaven.com/a/linoleum_brown | CC0 |
+| assets-src/textures/stairwell-wall.jpg | Stairwell paint | Poly Haven, "Painted Plaster Wall", https://polyhaven.com/a/painted_plaster_wall | CC0 |
+| assets-src/textures/stairwell-floor.jpg | Stairwell stone floor | Poly Haven, "Terrazzo Tiles", https://polyhaven.com/a/terrazzo_tiles | CC0 |
+| assets-src/textures/ceiling.jpg | Ceiling panels | Poly Haven, "Ceiling Interior", https://polyhaven.com/a/ceiling_interior | CC0 |
+| assets-src/textures/plastic.jpg | Plastic, steel, chair, frame, edging, laminate, chipboard, mat, lamp, mug | Poly Haven, "Plastered Wall 04", https://polyhaven.com/a/plastered_wall_04 | CC0 |
+| assets-src/textures/wallpaper.svg | Wallpaper motif | Drawn for this project | Own work |
+| Font: Titan One | Cereal box titles | https://github.com/google/fonts/tree/main/ofl/titanone. Download to `assets-src/print/fonts/` before `npm run print` (git-ignored) | SIL OFL 1.1 |
+| Font: Paytone One | Headings in the cereal box text. `src/ui/carton-display.woff2` is a Latin subset, renamed because the licence reserves the original name. Copyright 2011 The Paytone Project Authors | https://github.com/google/fonts/tree/main/ofl/paytoneone | SIL OFL 1.1 |
+| Font: Barlow Condensed (SemiBold, Bold) | All small text on screen (`src/ui/barlow-condensed-semibold.woff2`, a Latin subset), cereal box, printed CV, slot flap, sticker | https://github.com/google/fonts/tree/main/ofl/barlowcondensed. Download to `assets-src/print/fonts/` before `npm run print` (git-ignored) | SIL OFL 1.1 |
+| Font: Courier Prime (Regular, Bold) | Price sticker and date stamp on the cereal box | https://github.com/google/fonts/tree/main/ofl/courierprime. Download to `assets-src/print/fonts/` before `npm run print` (git-ignored) | SIL OFL 1.1 |

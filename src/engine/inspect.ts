@@ -1,0 +1,89 @@
+import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type Object3D, type WebGLRenderer } from 'three'
+import { HELD } from '../render/style'
+import type { Assets } from './assets'
+
+const smooth = (t: number) => t * t * (3 - 2 * t)
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), rad = Math.PI / 180
+
+/** Holding an object. Drawn in its own pass at full resolution, on top of the finished room. Shared by everything that can be held. */
+export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boolean) {
+  const scene = new Scene(), camera = new PerspectiveCamera(HELD.fov, 1, .02, 20)
+  const key = new DirectionalLight('#fffaf0', HELD.key * Math.PI); key.position.set(-.5, .8, 1.5)
+  scene.add(new AmbientLight('#fffaf0', HELD.ambient * Math.PI), key)
+
+  let source: Object3D | null = null, pivot: Object3D | null = null
+  let lift = 0, goal = 0, zoom = 1, reset = false, done: (() => void) | null = null
+  const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), start = { pos: new Vector3(), q: new Quaternion() }
+
+  const rotate = (dx: number, dy: number) => {
+    // About the screen's own axes, applied last: no poles, no stops.
+    turn.premultiply(new Quaternion().setFromAxisAngle(Y, dx * rad)).premultiply(new Quaternion().setFromAxisAngle(X, dy * rad)).normalize()
+  }
+  const place = () => {
+    if (!pivot) return
+    const t = smooth(lift), half = Math.tan(HELD.fov / 2 * rad)
+    const far = Math.max(size.y / HELD.fill, size.x / HELD.fillWidth / camera.aspect) / 2 / half + size.z / 2
+    pivot.position.lerpVectors(start.pos, new Vector3(0, HELD.rise * 2 * half * far / zoom, -far / zoom), t)
+    pivot.quaternion.slerpQuaternions(start.q, turn, t)
+  }
+
+  const drop = () => {
+    if (pivot) scene.remove(pivot)
+    if (source) source.visible = true
+    pivot = source = null; lift = goal = 0
+    done?.(); done = null
+  }
+
+  return {
+    /** Back in its place at once. */
+    drop,
+    get active() { return !!pivot },
+    /** 0 in its place, 1 in the hand. */
+    get lifted() { return smooth(lift) },
+    async lift(object: Object3D, main: PerspectiveCamera) {
+      source = object
+      const copy = object.clone(), box = new Box3(), centre = new Vector3()
+      copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0)
+      const ready: Promise<void>[] = []
+      copy.traverse(o => { if (o instanceof Mesh) { const s = assets.sharp(o.material); o.material = s.material; ready.push(s.ready) } })
+      box.setFromObject(copy); box.getCenter(centre); box.getSize(size)
+      copy.position.sub(centre)
+      pivot = new Group().add(copy); scene.add(pivot)
+
+      // Where it stands now, seen from this narrower lens: same place on screen, further away.
+      const m = new Matrix4().multiplyMatrices(main.matrixWorldInverse, object.matrixWorld), s = new Vector3()
+      m.decompose(start.pos, start.q, s)
+      start.pos.copy(centre).applyMatrix4(m)
+      start.pos.z *= Math.tan(main.fov / 2 * rad) / Math.tan(HELD.fov / 2 * rad)
+      turn.identity(); speed.x = speed.y = 0; zoom = 1; goal = 1; lift = calm ? 1 : 0; reset = false
+      object.visible = false
+      await Promise.all(ready)
+    },
+    rotate,
+    /** Lets go with this much speed, in degrees per second. */
+    coast(vx: number, vy: number) { if (!calm) { speed.x = vx; speed.y = vy } },
+    stop() { speed.x = speed.y = 0; reset = false },
+    reset() { speed.x = speed.y = 0; if (calm) { turn.identity(); zoom = 1 } else reset = true },
+    zoomBy(f: number) { zoom = Math.min(HELD.zoom[1], Math.max(HELD.zoom[0], zoom * f)) },
+    putBack() { goal = 0; speed.x = speed.y = 0; if (calm) lift = 0; return new Promise<void>(r => { done = r }) },
+    /** True while something still moves. */
+    tick(dt: number) {
+      if (!pivot) return false
+      let busy = false
+      if (lift !== goal) { lift = goal > lift ? Math.min(1, lift + dt / HELD.lift) : Math.max(0, lift - dt / HELD.lift); busy = true }
+      if (Math.hypot(speed.x, speed.y) > 2) { rotate(speed.x * dt, speed.y * dt); const k = Math.exp(-4.5 * dt); speed.x *= k; speed.y *= k; busy = true }
+      if (reset) { turn.slerp(new Quaternion(), 1 - Math.exp(-12 * dt)); zoom += (1 - zoom) * (1 - Math.exp(-12 * dt)); if (2 * Math.acos(Math.min(1, Math.abs(turn.w))) < .004) { turn.identity(); zoom = 1; reset = false } busy = true }
+      if (goal === 0 && lift === 0) {
+        drop(); busy = true
+      }
+      return busy
+    },
+    render(aspect: number) {
+      if (!pivot) return
+      camera.aspect = aspect; camera.updateProjectionMatrix(); place()
+      renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
+    },
+    /** For tests: how far the object is turned from its front, in degrees. */
+    get angle() { return 2 * Math.acos(Math.min(1, Math.abs(turn.w))) / rad },
+  }
+}

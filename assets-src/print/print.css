@@ -1,0 +1,8 @@
+@font-face{font-family:Titan;src:url(fonts/TitanOne-Regular.ttf)}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/BarlowCondensed-SemiBold.ttf)}
+@font-face{font-family:Barlow;font-weight:700;src:url(fonts/BarlowCondensed-Bold.ttf)}
+@font-face{font-family:Type;font-weight:400;src:url(fonts/CourierPrime-Regular.ttf)}
+@font-face{font-family:Type;font-weight:700;src:url(fonts/CourierPrime-Bold.ttf)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden}
+svg{display:block;overflow:visible}
