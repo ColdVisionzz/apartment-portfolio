@@ -1,4 +1,4 @@
-import { BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, type Material, type MeshLambertMaterial, type Object3D } from 'three'
+import { Box3, BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, Vector3, type Material, type MeshLambertMaterial, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
@@ -100,6 +100,12 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   place(shelf, sh, 1.45); place(frames, f, 1.55)
   // Hung a little closer side by side and further apart up and down than they were modelled, so two columns fill a phone.
   Object.entries(s.hang).forEach(([id, [x, y]]) => { const o = frames.getObjectByName(id); if (o) { o.position.x += x; o.position.y += y } })
+  frames.updateWorldMatrix(true, true)
+  for (let i = 1; i <= 7; i++) {
+    const o = frames.getObjectByName(`frame_${i}`); if (!o) continue
+    const size = new Box3().setFromObject(o), at = size.getCenter(new Vector3()), m = blob(size.max.z - size.min.z + .12, size.max.y - size.min.y + .12, s.shadow)
+    m.position.set(-w / 2 + .0025, at.y - .02, at.z + .008); m.rotation.set(0, Math.PI / 2, 0); m.name = `under:${o.name}`; scene.add(m)
+  }
   frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
   figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && (o.material as Material).name.startsWith('toy_') && (o.material as Material).name !== 'toy_lamp') (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
   place(calendar, cal, 1.5); scene.add(fittings)

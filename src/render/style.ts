@@ -82,7 +82,7 @@ export const ROOM: SceneStyle & {
   cameras: {
     hub: {
       landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }),
-      portrait: pose(.45, 1.6, 4.3, { yaw: -9, pitch: -8, fov: 65 }),
+      portrait: pose(.5, 1.6, 4.3, { yaw: -17, pitch: -8, fov: 65 }),
       slide: [pose(-.95, 1.6, 4.3, { yaw: 21, pitch: -8, fov: 65 }), pose(.5, 1.6, 3.4, { yaw: -40, pitch: -8, fov: 65 })], drag: 1.7,
     },
     cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },

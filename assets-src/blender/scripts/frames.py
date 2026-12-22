@@ -3,6 +3,8 @@ Paper sizes and cells on the sheet `diplomas` from DECISIONS.md. Mouldings: hang
 PAPER = [(.30,.40),(.40,.30),(.35,.45),(.30,.40),(.40,.30),(.30,.42),(.21,.30)]
 #        x, y, degrees (positive leans left), moulding
 SPOT = [(-.600,.200,1.1,'gold'),(-.160,.243,-1.6,'black'),(.312,.212,1.0,'pine'),(-.100,-.222,1.9,'black'),(-.556,-.250,-1.3,'pine'),(.345,-.308,-1.0,'gold'),(.682,.262,1.7,'black')]
+# where the two pale streaks in the glass begin and end, their slant, and how much paler they are
+STREAKS = [(.24,.40,.45,.49,.26,.12),(.66,.74,.78,.90,.18,.10),(.30,.60,.70,.80,.2,0),(.17,.22,.26,.43,.30,.10),(.40,.60,.70,.80,.2,0),(.52,.76,.80,.83,.34,.12),(.30,.60,.70,.80,.2,0)]
 STRIP = dict(black=.37, gold=.40, pine=.43)
 W, H = .72, .5
 clear(); root = empty('frames_root'); random.seed(3); outer = []
@@ -17,7 +19,7 @@ for i, ((w,h),(x,z,deg,kind)) in enumerate(zip(PAPER, SPOT)):
             M.face([A[k],A[j],B[j],B[k]], [(u(0),1-(y0+va)/H),(u(l),1-(y0+va)/H),(u(l),1-(y0+vb)/H),(u(0),1-(y0+vb)/H)], 'hangings', False, tone)
     bar(back, edge_, .007, .0035, .75); bar(edge_, lip, .0035, .0225, 1.); bar(lip, deep, .0225, .019, .7)
     # paper, not quite flat, behind glass that is only two pale streaks
-    cx, cy = (i%4)*512, (i//4)*1024; us = [0,.24,.40,.45,.49,1]; vs_ = [0,.36,.7,1]; sk = .26
+    cx, cy = (i%4)*512, (i//4)*1024; *mid, sk, pale = STREAKS[i]; us = [0,*mid,1]; vs_ = [0,.36,.7,1]
     ph = random.uniform(0,6); P, UV = [], []
     for v in vs_:
         row, uv = [], []
@@ -28,7 +30,7 @@ for i, ((w,h),(x,z,deg,kind)) in enumerate(zip(PAPER, SPOT)):
         P.append(row); UV.append(uv)
     for r in range(3):
         for c in range(5):
-            ix = ((r,c),(r,c+1),(r+1,c+1),(r+1,c)); M.face([P[a][b] for a,b in ix], [UV[a][b] for a,b in ix], 'print_diplomas', False, 1. if c in (1,3) else .88)
+            ix = ((r,c),(r,c+1),(r+1,c+1),(r+1,c)); M.face([P[a][b] for a,b in ix], [UV[a][b] for a,b in ix], 'print_diplomas', False, (.92 if not pale else .88+pale if c in (1,3) else .88))
     o = M.make(f'frame_{i+1}', root, (0,0,0), (0,math.radians(-deg),0)); o.location = (x,0,z)
     a = math.radians(deg); outer.append([(x+px*math.cos(a)-pz*math.sin(a), z+px*math.sin(a)+pz*math.cos(a)) for px,pz in ((-hw-F,-hh-F),(hw+F,-hh-F),(hw+F,hh+F),(-hw-F,hh+F))])
 def dist(A, B):
@@ -43,6 +45,7 @@ gaps = {f'{i+1}-{j+1}': round(dist(outer[i],outer[j]),3) for i in range(7) for j
 flat_ = [p for q in outer for p in q]
 result = dict(tris=tris(), gaps=gaps, x=(min(p[0] for p in flat_),max(p[0] for p in flat_)), y=(min(p[1] for p in flat_),max(p[1] for p in flat_)))
 assert min(gaps.values()) >= .04, result
+assert all(0 <= a[0]-a[4]/2 and a[3]+a[4]/2 <= 1.0001 for a in STREAKS), "a streak runs out of its frame"
 fr = [o for o in bpy.data.objects if o.type == 'MESH']
 ao(fr, dist=.012, low=.7)
 export('frames')

@@ -76,8 +76,8 @@ function facingFrame(o: Object3D): Framing {
 }
 
 /** Fades away all diplomas but one, so no other print lies behind it or the buttons. Each gets its own copy of its materials, the first time, when their pictures are in. */
-function dimmer(all: Object3D[]) {
-  const own = all.map(o => ({ id: o.name, o, level: 1, mats: [] as MeshLambertMaterial[] }))
+function dimmer(all: Object3D[], scene: Scene) {
+  const own = all.map(o => ({ id: o.name, o, shadow: scene.getObjectByName(`under:${o.name}`), level: 1, mats: [] as MeshLambertMaterial[] }))
   return (id: string | null, step: number) => {
     let moved = false
     for (const f of own) {
@@ -85,7 +85,7 @@ function dimmer(all: Object3D[]) {
       if (f.level === want) continue
       if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push(m) } })
       f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
-      f.o.visible = f.level > 0; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
+      f.o.visible = f.level > 0; if (f.shadow) f.shadow.visible = f.level === 1; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
     }
     return moved
   }
@@ -115,7 +115,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     outside.set(now); scene.updateMatrixWorld()
     const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!) }
     const frames = count(7, 'frame').map((id): Spot => ({ id, name: name(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
-    const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!))
+    const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!), scene)
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {
       id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single,
       spots: spots.filter(s => meshes(scene, s).length && (s.does !== 'say' || s.line)), // a model may not have the part yet

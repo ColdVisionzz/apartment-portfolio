@@ -655,7 +655,8 @@ test.describe('phone', () => {
     expect(Math.abs(await rests() - left)).toBeLessThan(.002)
     expect((await page.evaluate(() => window.__STAGE!.box('diplomas')))!.x).toBeGreaterThanOrEqual(0) // the whole wall of frames
     for (let i = 0; i < 6; i++) await drag(380, 40)
-    expect(await rests()).toBeGreaterThan(start)
+    await expect.poll(async () => (await state(page)).yaw).toBeCloseTo(-40, 0) // the far end: up to the TV and turned to the shelf
+    await rests()
     const tv = (await page.evaluate(() => window.__STAGE!.box('tv')))!
     expect(tv.x + tv.width).toBeLessThanOrEqual(412)
     expect(await state(page)).toMatchObject({ view: 'hub', moving: false })
