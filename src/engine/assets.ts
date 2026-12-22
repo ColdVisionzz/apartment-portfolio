@@ -21,6 +21,8 @@ const SURFACES: Record<string, Surface> = {
 export function createAssets(maxAnisotropy: number) {
   const cache = new Map<string, MeshLambertMaterial>(), sharps = new Map<string, { material: MeshLambertMaterial; ready: Promise<void> }>()
   const jobs: Promise<unknown>[] = []
+  let done = 0, mark = [0, 0]
+  const job = <T>(p: Promise<T>) => { jobs.push(p.then(() => { done++ })); return p }
 
   async function texture(file: string, print?: boolean) {
     const t = await new TextureLoader().loadAsync(`/textures/${print ? 'print/' : ''}${file}.png`)
@@ -36,7 +38,7 @@ export function createAssets(maxAnisotropy: number) {
     if (wear) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     cache.set(key, m)
     if (!s) { console.warn(`No texture for material "${name}"`); return m }
-    jobs.push(texture(s.file, s.print).then(t => {
+    job(texture(s.file, s.print).then(t => {
       t.magFilter = NearestFilter; t.minFilter = s.print ? LinearMipmapLinearFilter : NearestMipmapLinearFilter // print keeps its letters when shrunk
       if (s.tile) { t.wrapS = t.wrapT = RepeatWrapping; t.repeat.setScalar(1 / s.tile) }
       t.needsUpdate = true; m.map = t; m.needsUpdate = true
@@ -59,7 +61,8 @@ export function createAssets(maxAnisotropy: number) {
   }
 
   /** Loads a prop, or returns the temporary stand-in when the file isn't there yet. */
-  async function model(name: string, standIn: () => Object3D): Promise<Object3D> {
+  const model = (name: string, standIn: () => Object3D) => job(load(name, standIn))
+  async function load(name: string, standIn: () => Object3D): Promise<Object3D> {
     let root: Object3D
     try {
       root = (await new GLTFLoader().loadAsync(`/models/${name}.glb`)).scene
@@ -76,7 +79,11 @@ export function createAssets(maxAnisotropy: number) {
     return g
   }
   /** Settles every texture asked for so far. */
-  const ready = async () => { while (jobs.length) await jobs.pop() }
-  return { material, sharp, model, ready }
+  const ready = async () => { for (let n = -1; n !== jobs.length;) { n = jobs.length; await Promise.all(jobs) } }
+  /** Counts from here on, for `percent`. */
+  const count = () => { mark = [done, jobs.length] }
+  /** How many of the files asked for since `count` are in. */
+  const percent = () => 100 * (done - mark[0]) / Math.max(1, jobs.length - mark[1])
+  return { material, sharp, model, ready, count, percent }
 }
 export type Assets = ReturnType<typeof createAssets>

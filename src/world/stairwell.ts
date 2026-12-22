@@ -1,4 +1,4 @@
-import { Group, Scene } from 'three'
+import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene } from 'three'
 import type { Assets } from '../engine/assets'
 import { DOOR as s } from '../render/style'
 import { blob, block, decal, edge, panel } from './build'
@@ -14,10 +14,15 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
   const shade = (_: number, y: number) => edge(y, .25, ao) * edge(H - y, .16, ao)
   const wall = panel(W, H, a.material('stairwell-wall'), shade, false, .1, 2); wall.position.set(0, H / 2, 0)
   const wear = decal(panel(5.2, H, a.material('wear-stairwell'), shade, true, .1, 2)); wear.position.set(0, H / 2, .003)
+  // The opening behind the frame, cut with a stencil, so the wall itself stays as it was. The room shows through when the door swings in.
+  const cut = { stencilWrite: true, stencilRef: 1 }
+  for (const m of [wall, wear]) Object.assign(m.material, cut, { stencilFunc: NotEqualStencilFunc })
+  const hole = decal(new Mesh(new PlaneGeometry(.96, 2.1), new MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, ...cut, stencilZPass: ReplaceStencilOp })))
+  hole.position.y = 1.05; hole.renderOrder = -1
   // Tucked into the wall, so no crack shows.
   const floor = panel(W, D, a.material('stairwell-floor'), (_, y) => edge(y, .2, ao), false, .1, 2); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, D / 2 - .02)
   const ceil = panel(W, D, a.material('ceiling'), () => .8, false, 1); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H - .002, D / 2 - .02)
-  scene.add(wall, wear, floor, ceil)
+  scene.add(wall, wear, hole, floor, ceil)
 
   const [door, mat, light] = await Promise.all([
     a.model('door', () => { const slab = panel(.9, 2.05, a.material('door_front'), () => 1, true); slab.name = 'door'; slab.position.set(0, 1.025, .03); return new Group().add(slab) }),
@@ -30,8 +35,9 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
   light.position.set(BUTTON.x, BUTTON.y, 0)
   scene.add(door, worn, mat, light)
 
-  const flatShadow = (w: number, h: number, k: number, x: number, y: number, z: number) => { const b = blob(w, h, s.shadow * k); b.rotation.x = 0; b.position.set(x, y, z); scene.add(b) }
-  flatShadow(.27, .12, 1.25, .004, .632, .0245) // the CV on the plate and the slab under it
+  const flatShadow = (w: number, h: number, k: number, x: number, y: number, z: number) => { const b = blob(w, h, s.shadow * k); b.rotation.x = 0; b.position.set(x, y, z); scene.add(b); if (z > .01) scene.getObjectByName('door')?.attach(b) } // what lies on the door swings with it
+  flatShadow(.24, .11, 1.25, .012, .632, .0245) // the CV on the plate and the slab under it
+  flatShadow(.13, .1, .9, .085, .632, .0246) // its raised corner, off to one side
   flatShadow(.095, .095, .7, BUTTON.x + .004, BUTTON.y - .006, .005)
   flatShadow(.2, .035, .55, .33, .985, .0175) // under the lever
   const under = blob(.7, .5, s.shadow * 1.5); under.position.set(.02, .002, .36); under.rotation.z = -.05

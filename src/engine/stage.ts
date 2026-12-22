@@ -1,6 +1,7 @@
-import { AmbientLight, DirectionalLight, MathUtils, PerspectiveCamera, WebGLRenderer, type Object3D } from 'three'
+import { Box3, MathUtils, PerspectiveCamera, Vector3, WebGLRenderer, type Object3D } from 'three'
+import { lines } from '../content/content'
 import { createPipeline } from '../render/pipeline'
-import { FOV, GLIDE, HEIGHT, HELD, LEAN, type Framing, type Light, type Pose } from '../render/style'
+import { GLIDE, HEIGHT, HELD, INTRO, LEAN, ROOM, type Framing, type Pose } from '../render/style'
 import type { Hud, MountHud, Stage } from '../types'
 import type { Spot, StageView } from '../views'
 import { createAssets } from './assets'
@@ -9,15 +10,26 @@ import { meshes, pick, screenBox } from './pick'
 
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
+const QUICK = 300 // ms after the last mouse move in which a press still means what was lit then
 const LAMP = 60 // seconds the stairwell light stays on
+const SLIDE = 1.7 // metres along the room for a drag right across the screen
+const FLING = .12 // seconds a slide runs on after the finger lets go
+const RATTLE = .5 // seconds the locked handle shakes
+const BEEN = 'been-home'
 const IDLE = 4, GLIMPSE = .9, PAUSE = .5 // seconds, on touch screens
 
+const { lerp, clamp, degToRad: rad } = MathUtils
 const mix = (a: Pose, b: Pose, t: number): Pose => ({
-  pos: a.pos.map((v, i) => MathUtils.lerp(v, b.pos[i], t)) as Pose['pos'],
-  pitch: MathUtils.lerp(a.pitch, b.pitch, t), shift: MathUtils.lerp(a.shift, b.shift, t), lean: MathUtils.lerp(a.lean, b.lean, t),
+  pos: a.pos.map((v, i) => lerp(v, b.pos[i], t)) as Pose['pos'],
+  yaw: lerp(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t), fov: lerp(a.fov, b.fov, t), shift: lerp(a.shift, b.shift, t), lean: lerp(a.lean, b.lean, t),
 })
+/** 0 to 1 while t goes from a to b, eased. */
+const ease = (t: number, a = 0, b = 1) => { const k = clamp((t - a) / (b - a), 0, 1); return k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2 }
+/** Up and back down between a and b, soft at both ends. */
+const bump = (t: number, a = 0, b = 1) => Math.sin(Math.PI * clamp((t - a) / (b - a), 0, 1)) ** 2
+const sunk = (p: Pose, down: number, tilt: number): Pose => ({ ...p, pos: [p.pos[0], p.pos[1] - down, p.pos[2]], pitch: p.pitch - tilt })
 
-export type Options = { still: boolean; lean: number | null; /** Magenta behind the set, for the edge check. */ edges: boolean }
+export type Options = { still: boolean; /** Magenta behind the set, for the edge check. */ edges: boolean }
 
 /** Camera, picking, outline and holding. Everything the pointer does. */
 export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options) {
@@ -29,35 +41,45 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   host.append(canvas)
   renderer.setClearColor(opts.edges ? '#ff00ff' : '#14160f')
 
-  const pipe = createPipeline(renderer, opts.edges), camera = new PerspectiveCamera(FOV, 1, .05, 20)
+  const pipe = createPipeline(renderer, opts.edges), camera = new PerspectiveCamera(50, 1, .05, 20)
   const assets = createAssets(renderer.capabilities.getMaxAnisotropy()), inspect = createInspect(renderer, assets, calm)
-  const lights = { ambient: new AmbientLight(), key: new DirectionalLight(), strip: new DirectionalLight() }
-  lights.strip.position.set(-.2, 2, .9)
 
   let view: StageView | null = null, close: Extract<Spot, { does: 'close' }> | null = null, held: Spot | null = null
   let lit: Spot | null = null, under: Spot | null = null
-  let W = 1, H = 1, dpr = 1, yaw = opts.lean ?? 0, pitch = 0, wantYaw = yaw, wantPitch = 0
+  let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
+  let slid = 0, wantSlid = 0 // metres along the room from where `hub` starts, in portrait
+  let home: StageView | null = null // `hub`, once the room behind the door is ready
+  let intro: { from: Pose; start: number; /** Seconds. 0 stands still, for looking at one moment. */ time: number; t: number } | null = null, rattle = 0
   let mouse: { x: number; y: number } | null = null, glimpsed = false // where a resting mouse is; lit by itself, not by the visitor
   let dirty = true, dark = false, lampAt = 0, last = 0, lastTouch = 0, touched = matchMedia('(hover: none)').matches, busy = false
 
   const portrait = () => innerWidth < innerHeight
-  const goal = () => (close?.camera ?? view!.style.camera)[portrait() ? 'portrait' : 'landscape']
+  const still = () => glide === 1 && !intro
+  const framing = () => close?.camera ?? view!.camera
+  const goal = (c = framing()): Pose => {
+    if (!portrait()) return c.landscape
+    if (!c.slide || !slid) return c.portrait
+    const end = c.slide[slid < 0 ? 0 : 1]
+    return mix(c.portrait, end, slid / (end.pos[0] - c.portrait.pos[0]))
+  }
+  /** Moves along the room. False where the view has nowhere to slide. */
+  function slideTo(x: number) {
+    const c = view && framing()
+    if (!c?.slide || !portrait()) return false
+    const [l, r] = c.slide.map(e => e.pos[0] - c.portrait.pos[0])
+    wantSlid = clamp(x, l, r)
+    if (calm && still()) { slid = wantSlid; pose = goal(); draw(); hud.moved() }
+    return true
+  }
   const spots = () => (!view ? [] : close ? view.spots.filter(s => close!.keeps.includes(s.id)) : view.spots)
   const spot = (id: string | null) => spots().find(s => s.id === id) ?? null
 
-  function setLight(l: Light) {
-    lights.ambient.color.set(l.ambient[0]); lights.ambient.intensity = l.ambient[1] * Math.PI
-    lights.key.color.set(l.key[0]); lights.key.intensity = l.key[1] * Math.PI; lights.key.position.set(...l.keyFrom)
-    lights.strip.color.set(l.strip[0]); lights.strip.intensity = l.strip[1] * Math.PI
-    dirty = true
-  }
-
   function aim() {
-    const p = pose!, half = p.lean
-    camera.aspect = W / H
+    const p = pose!
+    camera.aspect = W / H; camera.fov = p.fov
     camera.position.set(...p.pos)
-    camera.rotation.set(MathUtils.degToRad(p.pitch + pitch), MathUtils.degToRad(MathUtils.clamp(yaw, -half, half)), 0, 'YXZ')
+    camera.rotation.set(rad(p.pitch + pitch), rad(p.yaw + clamp(yaw, -p.lean, p.lean)), 0, 'YXZ')
     if (p.shift) camera.setViewOffset(W, H, 0, p.shift * H, W, H); else camera.clearViewOffset()
     camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   }
@@ -65,7 +87,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   function draw() {
     if (!view || !pose) return
     aim()
-    pipe.room(view.scene, camera, view.style.fade, 1 - inspect.lifted * (1 - HELD.dim))
+    if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
+    else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (lit && !held) {
       const b = screenBox(view.scene, camera, lit, W, H)
       if (b) pipe.outline(view.scene, camera, meshes(view.scene, lit, lit.outline), { x: b.x * dpr, y: (H - b.y - b.height) * dpr, width: b.width * dpr, height: b.height * dpr })
@@ -83,7 +106,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     W = w * k / dpr; H = h * k / dpr
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`
     if (!view) return
-    if (glide === 1) pose = goal()
+    if (still()) pose = goal()
     draw(); hud.moved()
   }
 
@@ -105,13 +128,54 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     held = null; busy = false; hud.held(null)
   }
 
-  function moveTo(next: typeof close) {
-    light(null); under = null
-    from = pose; close = next
-    const settle = () => { glide = 1; pose = goal(); draw(); hud.view(view!.id, !!close || view!.id !== 'door'); rest() }
-    if (calm) return settle()
-    glide = 0; arrived = settle
+  function settle() {
+    glide = 1; pose = goal(); draw()
+    hud.view(view!.id, !!close || view!.id !== 'door'); rest()
+    arrived?.(); arrived = null
   }
+  /** Glides from wherever the camera is now, also halfway through another glide. */
+  function moveTo(next: StageView, up: typeof close) {
+    light(null); under = null
+    from = pose; view = next; close = up
+    if (calm) settle(); else glide = 0
+  }
+
+  // ---------- the front door ----------
+  /** Steps are steadier than a glide. */
+  const walked = (t: number) => MathUtils.smoothstep(t, .17, .66)
+  /** Angles of the open door and the pressed handle, in degrees. */
+  function hinge(door: number, lever: number) {
+    const d = view!.scene.getObjectByName('door'), h = view!.scene.getObjectByName('handle')
+    if (d) d.rotation.y = rad(door)
+    if (h) h.rotation.z = (h.userData.rest ??= h.rotation.z) + rad(lever)
+    dirty = true
+  }
+  /** One moment of the way in, 0 to 1: lever, door, steps, a breath, `hub`. In room coordinates, where the stairwell lies beyond the doorway. */
+  function introAt(t: number) {
+    const i = intro!, walk = walked(t)
+    i.t = t
+    hinge(108 * ease(t, .07, .36), 38 * (ease(t, 0, .07) - ease(t, .16, .24)))
+    pose = sunk(mix(mix(i.from, ROOM.step, walk), goal(home!.camera), ease(t, .76, 1)), .009 * (1 - Math.cos(walk * Math.PI * 8)) + .03 * bump(t, .62, .84), 1.2 * bump(t, .62, .84))
+  }
+  function startIntro(time: number) {
+    light(null); under = null; rattle = 0
+    const p = goal()
+    intro = { from: { ...p, pos: [p.pos[0], p.pos[1], p.pos[2] + ROOM.doorway] }, start: performance.now(), time, t: 0 }
+    introAt(0); hud.intro(true)
+  }
+  function endIntro() {
+    if (!intro) return
+    intro = null; hinge(0, 0); hud.intro(false)
+    try { localStorage.setItem(BEEN, '1') } catch { /* private window: the long way in every time */ }
+  }
+  function goIn() {
+    if (!home) { if (!calm) rattle = performance.now(); return hud.say(lines.loading(Math.min(99, assets.percent()))) }
+    let been = false
+    try { been = !!localStorage.getItem(BEEN) } catch { /* as above */ }
+    if (calm) arrive(); else startIntro(been ? INTRO.again : INTRO.first)
+  }
+  /** Home, at once. The hash follows, and finds the view already there. */
+  function arrive() { void stage.show(home!); location.hash = '#hub' }
 
   async function lift(s: Spot) {
     const [object] = meshes(view!.scene, s)
@@ -124,18 +188,26 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     draw()
   }
 
-  const stage: Stage = {
+  const stage: Stage & { show(next: StageView): Promise<void> } = {
     hotspots: () => spots().map(({ id, name, meshes, href }) => ({ id, name, meshes, href })),
     box: id => { const s = spot(id); return s && view ? (aim(), screenBox(view.scene, camera, s, W, H)) : null },
-    highlight: id => { endGlimpse(); if (!held && glide === 1) light(spot(id)) },
+    highlight(id) {
+      endGlimpse()
+      if (held || !still()) return
+      const s = spot(id), b = s && stage.box(s.id)
+      // Focus on something out of the picture brings it in, where the view can slide.
+      if (s && (!b || b.x + b.width / 2 < 0 || b.x + b.width / 2 > innerWidth)) slideTo(new Box3().setFromObject(meshes(view!.scene, s)[0]).getCenter(new Vector3()).x - framing().portrait.pos[0])
+      light(s)
+    },
     activate(id) {
       const s = spot(id)
-      if (!s || held || glide < 1) return
+      if (!s || held || !still()) return
       if (s.does === 'link') location.href = s.href!
       else if (s.does === 'hold') void lift(s)
-      else if (s.does === 'close') moveTo(s)
-      else if (s.does === 'say') hud.say(s.line)
-      else { dark = !dark; lampAt = performance.now(); setLight(dark ? view!.off! : view!.light); lampGlow() }
+      else if (s.does === 'close') moveTo(view!, s)
+      else if (s.does === 'go') location.hash = `#${s.to}`
+      else if (s.does === 'enter') goIn()
+      else lamp(!dark)
     },
     turn(dx, dy) { if (held) { inspect.stop(); inspect.rotate(dx, dy); dirty = true } },
     resetTurn() { inspect.reset(); dirty = true },
@@ -144,35 +216,57 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       busy = true; dirty = true
       void inspect.putBack().then(() => { if (held) { letGo(); draw() } })
     },
-    back() { if (close) moveTo(null); else if (view?.id !== 'door') location.hash = '#door' },
+    back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' ? '#door' : '#hub' },
+    skip() { if (intro) arrive() },
+    /** Goes to a view: a glide within the room, a cut between room and stairwell. Resolves when it has settled, or another has taken over. */
+    show(next) {
+      if (next === view && !intro) return Promise.resolve()
+      endIntro()
+      if (held) { inspect.drop(); letGo() }
+      const cut = next.scene !== view?.scene
+      arrived?.()
+      return new Promise(done => {
+        arrived = done
+        if (!cut) return moveTo(next, null)
+        view = next; close = null; from = null; lit = under = null; glide = 1
+        canvas.style.cursor = ''; hud.highlight(null)
+        if (next.id === 'door') { slid = wantSlid = 0; hinge(0, 0); lamp(false) }
+        resize(); settle()
+      })
+    },
   }
   const hud: Hud = mountHud(host, stage)
 
-  /** The lamp behind the button only shows when the stairwell is dark. */
-  function lampGlow() {
+  /** Stairwell light. The lamp behind the button only shows when it is dark. */
+  function lamp(off: boolean) {
+    dark = off; lampAt = performance.now(); dirty = true
+    view!.lights(off ? view!.off! : view!.light)
     const m = assets.material('lamp')
     m.emissive.set('#ff9a45'); m.emissiveIntensity = dark ? 2.2 : 0
   }
 
   // ---------- pointer ----------
   // Presses live on the canvas, so the HUD's own buttons above it never turn or put back anything.
-  type Press = { x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number }
+  type Press = { /** What was under it when it went down. */ on: Spot | null; x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number }
   const down = new Map<number, Press>()
-  let pinch = 0, tapAt = 0
-  const at = (x: number, y: number, touch: boolean) => (view && !held && glide === 1 ? (aim(), pick(view.scene, camera, spots(), x, y, W, H, touch)) : null)
+  let pinch = 0, tapAt = 0, aimed: { on: Spot | null; x: number; y: number; t: number } | null = null
+  const at = (x: number, y: number, touch: boolean) => (view && !held && still() ? (aim(), pick(view.scene, camera, spots(), x, y, W, H, touch)) : null)
   const find = (e: PointerEvent) => at(e.clientX, e.clientY, e.pointerType !== 'mouse')
   const over = (s: Spot | null) => { if (s !== under || (s && lit !== s)) { under = s; light(s) } }
   /** The view moved under a resting mouse. Only a change counts, so keyboard focus keeps its light. */
-  function rest() { if (mouse && !down.size) { const s = at(mouse.x, mouse.y, false); if (s !== under) over(s) } }
+  function rest() { if (mouse && !down.size && still()) { const s = at(mouse.x, mouse.y, false); if (s !== under) over(s) } }
   const spread = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
 
   canvas.addEventListener('pointerdown', e => {
     if (e.button) return
+    if (intro) return stage.skip() // and this press does nothing else
     endGlimpse()
     touched = e.pointerType !== 'mouse'; lastTouch = performance.now()
     canvas.setPointerCapture(e.pointerId)
-    down.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: false, vx: 0, vy: 0, t: e.timeStamp })
-    if (!held) { if (touched) over(find(e)); return }
+    // The view starts to lean the moment the mouse moves, so a quick click means what the mouse was moved to.
+    const quick = !touched && aimed && aimed.x === e.clientX && aimed.y === e.clientY && performance.now() - aimed.t < QUICK ? aimed.on : null
+    down.set(e.pointerId, { on: held ? null : quick ?? find(e), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: false, vx: 0, vy: 0, t: e.timeStamp })
+    if (!held) { if (touched) over(down.get(e.pointerId)!.on); return }
     inspect.stop()
     if (down.size === 2) { pinch = spread(); down.forEach(p => { p.far = true }) }
   })
@@ -188,10 +282,17 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (held) {
       if (down.size === 2) { const now = spread(); inspect.zoomBy(now / (pinch || now)); pinch = now } else if (p?.far) inspect.rotate(dx * TURN, dy * TURN)
       if (p) dirty = true
-    } else if (e.pointerType === 'mouse') {
+      return
+    }
+    // A sideways drag moves along the room, or leans where it can't. It lights things on the way.
+    const slides = !!p?.far && slideTo(wantSlid - dx / innerWidth * SLIDE)
+    if (e.pointerType === 'mouse') {
       wantYaw = -(e.clientX / innerWidth * 2 - 1) * LEAN.mouse; wantPitch = -(e.clientY / innerHeight * 2 - 1) * LEAN.pitch
-      if (!p?.far) over(find(e))
-    } else if (p) over(find(e))
+      if (!p?.far) { const on = find(e); aimed = { on, x: e.clientX, y: e.clientY, t: performance.now() }; over(on) }
+    } else if (p) {
+      if (p.far && !slides) wantYaw = clamp((e.clientX - p.x0) * LEAN.finger, -LEAN.mouse, LEAN.mouse)
+      over(find(e))
+    }
   })
   const up = (e: PointerEvent) => {
     const p = down.get(e.pointerId)
@@ -202,8 +303,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       if (p.far) { tapAt = 0; if (e.timeStamp - p.t < 60) inspect.coast(p.vx, p.vy) } else if (e.timeStamp - tapAt < 320) { tapAt = 0; stage.resetTurn() } else tapAt = e.timeStamp
       return
     }
-    const s = p && !p.far && e.type === 'pointerup' ? find(e) : null
-    if (e.pointerType !== 'mouse') over(null)
+    // The view leans between press and release, so what counts is where the press began.
+    const s = p?.on && !p.far && e.type === 'pointerup' && spots().includes(p.on) ? p.on : null
+    if (p?.far && e.timeStamp - p.t < 60) slideTo(wantSlid - p.vx / TURN * FLING / innerWidth * SLIDE)
+    if (e.pointerType !== 'mouse') { over(null); wantYaw = 0 }
     if (!s) return
     if (s.href && (e.ctrlKey || e.metaKey)) window.open(s.href, '_blank', 'noopener'); else stage.activate(s.id)
   }
@@ -213,28 +316,39 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   // ---------- time ----------
   function glimpse(now: number) {
-    if (!touched || opts.still || held || glide < 1 || !view || down.size) return
-    const t = (now - lastTouch) / 1000 - IDLE, all = spots()
+    if (!touched || opts.still || held || !still() || !view || down.size) return
+    const t = (now - lastTouch) / 1000 - IDLE
     if (t < 0 || (lit && under)) return
+    const all = spots().filter(s => stage.box(s.id))
+    if (!all.length) return
     const round = all.length * (GLIMPSE + PAUSE) + IDLE, at = (t % round) / (GLIMPSE + PAUSE), i = Math.floor(at)
     light(i < all.length && at - i < GLIMPSE / (GLIMPSE + PAUSE) ? all[i] : null, true)
   }
 
   function tick(now: number) {
     const dt = Math.min(.1, (now - last) / 1000); last = now
-    if (glide < 1 && from) {
-      glide = Math.min(1, glide + dt / GLIDE)
-      const t = glide < .5 ? 4 * glide ** 3 : 1 - (-2 * glide + 2) ** 3 / 2
-      pose = mix(from, goal(), t); dirty = true
-      if (glide === 1) { arrived?.(); arrived = null }
+    if (intro?.time) {
+      const t = (now - intro.start) / 1000 / intro.time
+      if (t >= 1) arrive(); else introAt(Math.max(0, t))
+    } else if (glide < 1 && from) {
+      glide = Math.min(1, glide + dt / GLIDE.time)
+      const dip = bump(glide ** 1.6)
+      pose = sunk(mix(from, goal(), ease(glide)), GLIDE.drop * dip, GLIDE.tilt * dip); dirty = true
+      if (glide === 1) settle()
     }
-    if (!calm && opts.lean === null && !inspect.active && Math.abs(wantYaw - yaw) + Math.abs(wantPitch - pitch) > .01) {
+    if (rattle) {
+      const t = (now - rattle) / 1000 / RATTLE, k = t < 1 ? Math.sin(t * Math.PI * 7) * (1 - t) : 0
+      hinge(.5 * k, 16 * Math.abs(k))
+      if (t >= 1) rattle = 0
+    }
+    if (!calm && !inspect.active && (Math.abs(wantYaw - yaw) + Math.abs(wantPitch - pitch) > .01 || Math.abs(wantSlid - slid) > .001)) {
       const k = 1 - Math.exp(-LEAN.ease * dt)
-      yaw += (wantYaw - yaw) * k; pitch += (wantPitch - pitch) * k
+      yaw += (wantYaw - yaw) * k; pitch += (wantPitch - pitch) * k; slid += (wantSlid - slid) * (1 - Math.exp(-16 * dt))
+      if (still()) pose = goal()
       draw(); hud.moved(); rest()
     }
     if (inspect.tick(dt)) dirty = true
-    if (!opts.still && view?.off && !dark && now - lampAt > LAMP * 1000) { dark = true; setLight(view.off); lampGlow() }
+    if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) lamp(true)
     glimpse(now)
     if (dirty) draw()
   }
@@ -244,17 +358,24 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   return Object.assign(stage, {
     assets,
-    show(next: StageView) {
-      if (held) { inspect.drop(); letGo() }
-      view = next; close = null; from = null; glide = 1; lit = under = null; dark = false; lampAt = performance.now()
-      next.scene.add(lights.ambient, lights.key, lights.strip)
-      setLight(next.light); if (next.off) lampGlow()
-      resize(); hud.view(next.id, next.id !== 'door')
+    /** The room is in, so the handle works. Drawn once out of sight, outline too, so neither the door nor the first hover stutters. */
+    ready(hub: StageView) {
+      home = hub
+      if (view?.id !== 'door' || !still()) return
+      const was = pose
+      pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pipe.outline(hub.scene, camera, meshes(hub.scene, hub.spots[0]), { x: 0, y: 0, width: 1, height: 1 }); pose = was; draw()
     },
     /** For the URL hook: lift and wait for the sharp print. */
     async hold(id: string, x: number, y: number) { const s = spot(id); if (s?.does !== 'hold') return; await lift(s); inspect.rotate(x, 0); inspect.rotate(0, y); draw() },
+    /** For pictures and the edge check: an exact lean in degrees, a slide in metres, or one moment of the intro, 0 to 1. */
+    look({ yaw: y = 0, pitch: p = 0, slide = 0, intro: t = -1 }: { yaw?: number; pitch?: number; slide?: number; intro?: number }) {
+      yaw = wantYaw = y; pitch = wantPitch = p
+      slideTo(slide)
+      if (t >= 0) { if (!intro) startIntro(0); introAt(t) }
+      draw()
+    },
     /** For tests. */
-    state: () => ({ lit: lit?.id ?? null, held: held?.id ?? null, close: !!close, angle: inspect.angle, dark }),
+    state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov }),
   })
 }
 declare global { interface Window { __READY?: boolean; __STATS?: { triangles: number; calls: number }; __STAGE?: ReturnType<typeof createStage> } }

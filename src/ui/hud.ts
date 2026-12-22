@@ -1,5 +1,5 @@
 import { identity } from '../content/content'
-import type { Hotspot, MountHud } from '../types'
+import type { Hotspot, MountHud, ViewId } from '../types'
 import './hud.css'
 import { openRead } from './read'
 
@@ -29,12 +29,15 @@ export const mountHud: MountHud = (root, stage) => {
   const find = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!
   find('h1').textContent = `${identity.name}, ${identity.title}`
   const layer = find('.layer'), spots = find('.spots'), back = find<HTMLButtonElement>('.back'), word = find('.word')
-  const hold = find('.hold'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
+  const plain = find('.plain'), hold = find('.hold'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
   root.append(el)
 
   let canGoBack = false
   let lit: Hotspot | null = null, inHand: Hotspot | null = null, byKey = false
   let line = '', lineTimer = 0
+  let place = '', view: ViewId | null = null, cameFrom: ViewId | null = null, arrived = false // where we are, a close-up counted as its own place
+  let playing = false, spent = '' // the intro, and the key that ended it, until it is let go
+  const lastSpot = new Map<string, string>() // place -> the hotspot the keyboard was on
   const buttons = new Map<string, HTMLElement>()
 
   const show = () => { word.textContent = line || (inHand ? '' : lit?.name) || '' }
@@ -57,13 +60,22 @@ export const mountHud: MountHud = (root, stage) => {
       else { b.type = 'button'; b.onclick = () => stage.activate(spot.id) }
       b.className = 'spot'
       b.setAttribute('aria-label', spot.name)
-      b.onfocus = () => stage.highlight(spot.id)
+      b.onfocus = () => { lastSpot.set(place, spot.id); stage.highlight(spot.id) }
       b.onblur = () => stage.highlight(null)
       buttons.set(spot.id, b)
       return b
     }))
     moved()
-    if (focused) buttons.get(focused)?.focus({ preventScroll: true })
+    if (focused && !arrived) buttons.get(focused)?.focus({ preventScroll: true })
+  }
+
+  /** In a new place the keyboard starts at the thing it came from, else where it was last time, else at the first thing. A mouse gets no focus at all. */
+  function land() {
+    if (!arrived || playing) return
+    arrived = false
+    if (!byKey || inHand) return
+    const spot = buttons.get(cameFrom ?? '') ?? buttons.get(lastSpot.get(place) ?? '') ?? [...buttons.values()][0]
+    ;(spot ?? (back.hidden ? plain : back)).focus({ preventScroll: true })
   }
 
   // Turning: one loop for held arrow keys and held buttons.
@@ -99,6 +111,13 @@ export const mountHud: MountHud = (root, stage) => {
   addEventListener('pointerdown', () => { byKey = false }, true)
   addEventListener('keydown', e => {
     byKey = true
+    if (playing || (e.repeat && e.key === spent)) {
+      if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return // the browser's own keys
+      e.preventDefault()
+      // A repeat is the press that started the intro, still held down.
+      if (playing && !e.repeat) { spent = e.key; stage.skip() }
+      return
+    }
     if (reading() || e.ctrlKey || e.metaKey || e.altKey) return
     // The press that picks something up must not go on to read it when the key repeats.
     if (e.repeat && !KEYS[e.key]) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); return }
@@ -110,11 +129,19 @@ export const mountHud: MountHud = (root, stage) => {
       e.preventDefault(); openText()
     }
   })
-  addEventListener('keyup', e => pressed.delete(e.key))
-  addEventListener('blur', release)
+  addEventListener('keyup', e => {
+    pressed.delete(e.key)
+    if (e.key === spent) { spent = ''; e.preventDefault() } // Space clicks on the way up
+  })
+  addEventListener('blur', () => { release(); spent = '' })
 
   return {
-    view(_id, canBack) { hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack; list(); show() },
+    view(id, canBack) {
+      const next = `${id} ${canBack}`
+      if (next !== place) { arrived = true; cameFrom = view; view = id; place = next }
+      hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack
+      list(); show(); land()
+    },
     highlight(spot) {
       if (spot && spot.id !== lit?.id) hush()
       lit = spot; show()
@@ -123,6 +150,7 @@ export const mountHud: MountHud = (root, stage) => {
       const was = inHand
       inHand = spot
       hush(); release()
+      if (!spot) document.querySelector<HTMLDialogElement>('dialog[open]')?.close() // browser Back while reading
       spots.hidden = !!spot; hold.hidden = !spot
       back.hidden = !!spot || !canGoBack // Put back does that job while something is held
       layer.classList.toggle('holding', !!spot)
@@ -132,6 +160,10 @@ export const mountHud: MountHud = (root, stage) => {
       show()
     },
     moved,
+    intro(on) {
+      playing = on; layer.hidden = on
+      if (on) { hush(); release(); arrived = true } else { moved(); show(); queueMicrotask(land) } // after the view the engine names next
+    },
     say(text) {
       hush()
       line = text; status.textContent = text; show()

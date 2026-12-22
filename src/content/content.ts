@@ -102,10 +102,15 @@ export const skills: SkillGroup[] = [
 ]
 
 /** Names of the things that light up, shown small at the bottom of the screen. */
-export const names = { cv: 'CV', slot: 'Letter slot', handle: 'Door handle', light: 'Light button', cereal: 'Cereal box' }
+export const names = {
+  cv: 'CV', slot: 'Letter slot', handle: 'Door handle', light: 'Light button',
+  pc: 'Computer', cereal: 'Cereal box', bookshelf: 'Bookcase', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window',
+}
 
 /** Dry lines for things that answer when clicked. */
-export const lines = { handle: 'It turns. The door stays shut.' }
+export const lines = {
+  loading: (percent: number) => `It rattles. ${Math.floor(percent)}% loaded.`,
+}
 
 export const cereal = {
   title: 'How to prepare a feature',

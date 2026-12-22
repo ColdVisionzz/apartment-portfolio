@@ -1,13 +1,16 @@
-import { BufferAttribute, Group, Mesh, Scene, type Material, type Object3D } from 'three'
+import { BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, type Material, type Object3D } from 'three'
 import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
 import { blob, block, decal, edge, panel } from './build'
+import { STAND_INS } from './placeholders'
 
-const SIZE = { w: 4.6, d: 3.2, h: 2.5 }
+/** Deep enough to reach the front door, so that `hub` can stand back far enough to see the TV. */
+const SIZE = { w: 4.6, d: s.doorway + .02, h: 2.5 }
+const STEP = 3.2 / 22 // floor grid. The approved cereal picture was made with it
 const DESK = { x: 1.4, w: 1.4, d: .65, h: .73 }
 
-/** The apartment room. Back wall at z = 0, x from -2.3 to 2.3, open towards +z. Desk corner only for now. */
-export async function buildRoom(a: Assets): Promise<Scene> {
+/** The apartment room. Back wall at z = 0, x from -2.3 to 2.3, open towards +z, up to the front door. */
+export async function buildRoom(a: Assets, day: boolean): Promise<Scene> {
   const scene = new Scene(), { w, d, h } = SIZE, ao = s.ao
   const deskL = DESK.x - DESK.w / 2, deskR = DESK.x + DESK.w / 2
   // The wall under the desk top sits in its shade.
@@ -23,12 +26,16 @@ export async function buildRoom(a: Assets): Promise<Scene> {
   const wall = panel(w, h, a.material('wallpaper'), back, false, .1); wall.position.set(0, h / 2, 0)
   const wear = decal(panel(w, h, a.material('wear-room'), back, true, .1)); wear.position.set(0, h / 2, .003)
   // Side walls, floor and ceiling run 2 cm past the back wall, so no crack shows in the corners.
-  const right = panel(d, h, a.material('wallpaper'), wallShade(d)); right.position.set(w / 2 - .001, h / 2, d / 2 - .02); right.rotation.y = -Math.PI / 2
-  const left = panel(d, h, a.material('wallpaper'), wallShade(d)); left.position.set(-w / 2 + .001, h / 2, d / 2 - .02); left.rotation.y = Math.PI / 2
-  const floor = panel(w + .02, d, a.material('lino'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(y, .4, ao)); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, d / 2 - .02)
+  const side = (far: (x: number) => number) => panel(d, h, a.material('wallpaper'), (x, y) => edge(y, .5, ao) * edge(h - y, .4, ao) * edge(far(x), .45, ao * .8))
+  const right = side(x => x); right.position.set(w / 2 - .001, h / 2, d / 2 - .02); right.rotation.y = -Math.PI / 2
+  const left = side(x => d - x); left.position.set(-w / 2 + .001, h / 2, d / 2 - .02); left.rotation.y = Math.PI / 2
+  const floor = panel(w + .02, d, a.material('lino'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(y, .4, ao), false, STEP + 1e-9, .15); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, d / 2 - .02)
   const ceil = panel(w + .02, d, a.material('ceiling'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(d - y, .4, ao)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h - .002, d / 2 - .02)
-  const skirt = block(w, .06, .012, a.material('plastic')); skirt.position.z = .006
-  scene.add(wall, wear, right, left, floor, ceil, skirt)
+  scene.add(wall, wear, right, left, floor, ceil)
+  for (const [len, x, z, turn] of [[w, 0, .006, 0], [d, -w / 2 + .006, d / 2 - .02, 90], [d, w / 2 - .006, d / 2 - .02, 90]]) {
+    const skirt = block(len, .06, .012, a.material('plastic')); skirt.position.set(x, 0, z); skirt.rotation.y = turn * Math.PI / 180; scene.add(skirt)
+  }
+  const strip = new Mesh(block(1.2, .05, .12, a.material('plastic')).geometry, new MeshBasicMaterial({ color: '#e9e6cf' })); strip.position.set(-.2, h - .055, 1.7); scene.add(strip)
 
   const place = (o: Object3D, p: Placed, y: number) => {
     o.position.set(p.x, y, p.z); o.rotation.y = p.turn * Math.PI / 180; scene.add(o)
@@ -38,7 +45,8 @@ export async function buildRoom(a: Assets): Promise<Scene> {
     return m
   }
 
-  const [desk, box, mug, chair] = await Promise.all([
+  const model = (name: keyof typeof STAND_INS) => a.model(name, () => STAND_INS[name](a, day))
+  const [desk, box, mug, chair, pc, tv, stand, bookcase, frames, window, radiator, shelf, figurines] = await Promise.all([
     a.model('desk', () => {
       const g = new Group(), top = block(DESK.w, .025, DESK.d, a.material('laminate')), rim = block(DESK.w, .025, .003, a.material('edging'))
       top.position.y = DESK.h - .025; rim.position.set(0, DESK.h - .025, DESK.d / 2 + .0015); g.add(top, rim)
@@ -52,6 +60,7 @@ export async function buildRoom(a: Assets): Promise<Scene> {
       seat.position.y = .44; rest.position.set(0, .46, -.2); g.add(seat, rest)
       return g
     }),
+    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'figurines'] as const).map(model),
   ])
   desk.position.set(DESK.x, 0, DESK.d / 2 + .01); scene.add(desk)
   const deskWear = decal(panel(DESK.w, DESK.d, a.material('wear-desk'), () => 1, true, .7))
@@ -72,12 +81,14 @@ export async function buildRoom(a: Assets): Promise<Scene> {
     o.geometry.setAttribute('color', col)
   })
   place(chair, c, 0); shade(c, .6, .6, 0)
-  // TEMPORARY monitor, until the prop-maker's `pc` exists.
-  const monitor = new Group(), beige = a.material('plastic')
-  const bar = (w: number, h: number, dd: number, x: number, y: number, z: number, m = beige, dark = 1) => { const b = block(w, h, dd, m, '', dark); b.position.set(x, y, z); monitor.add(b) }
-  bar(.36, .045, .12, 0, .315, .1); bar(.36, .07, .12, 0, .05, .1) // face, a frame around a recessed screen
-  bar(.045, .195, .12, -.1575, .12, .1); bar(.045, .195, .12, .1575, .12, .1)
-  bar(.27, .195, .01, 0, .12, .125, a.material('screen')); bar(.3, .25, .2, 0, .075, -.06, beige, .8); bar(.2, .05, .2, 0, 0, .02, beige, .65)
-  place(monitor, mo, DESK.h); shade(mo, .44, .46)
+  place(pc, mo, DESK.h); shade(mo, .44, .46)
+
+  const { tv: t, bookcase: k } = s.dressing
+  place(stand, t, 0); shade(t, .8, .62, 0); place(tv, t, .45)
+  place(bookcase, k, 0); shade(k, .98, .5, 0)
+  place(window, { x: -.35, z: 0, turn: 0 }, 1.35)
+  const r = { x: -.35, z: .09, turn: 0 }; place(radiator, r, 0); shade(r, 1.5, .3, 0)
+  for (const o of [shelf, figurines]) place(o, { x: w / 2 - .001, z: 1.3, turn: -90 }, 1.45)
+  place(frames, { x: -w / 2 + .001, z: 1.65, turn: 90 }, 1.55)
   return scene
 }

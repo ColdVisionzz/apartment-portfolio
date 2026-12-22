@@ -17,8 +17,10 @@ export interface Stage {
   turn(dx: number, dy: number): void
   resetTurn(): void
   putBack(): void
-  /** Leaves a close-up or a view. */
+  /** Leaves a close-up or a view: close-up to its view, room view to `hub`, `hub` to `door`. */
   back(): void
+  /** Ends the intro at once, in `hub`. */
+  skip(): void
 }
 
 /** What the UI offers the engine. The engine calls these; the UI never polls. */
@@ -29,6 +31,8 @@ export interface Hud {
   held(spot: Hotspot | null): void
   /** Boxes moved, after a lean or a resize. */
   moved(): void
+  /** The intro has started or ended. While it plays there are no controls, and any key calls `stage.skip()`. */
+  intro(on: boolean): void
   /** One dry line of text, shown briefly where the name is. */
   say(line: string): void
 }

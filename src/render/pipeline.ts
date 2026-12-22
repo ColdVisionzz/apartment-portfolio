@@ -10,7 +10,7 @@ const vertexShader = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec
 // Room at low resolution, then one pass at full resolution: whole-pixel upscale, exposure, soft shoulder,
 // sRGB, ordered dither, scanlines. Three skips its own sRGB step for render targets and raw ShaderMaterials.
 export function createPipeline(renderer: WebGLRenderer, plain: boolean) {
-  const room = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter })
+  const room = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, stencilBuffer: true })
   const mask = new WebGLRenderTarget(1, 1, { minFilter: LinearMipmapNearestFilter, magFilter: NearestFilter, generateMipmaps: true, samples: 4 })
   const size = new Vector2()
   let scale = 1
@@ -71,10 +71,15 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean) {
       room.setSize(w, h); mask.setSize(w * k, h * k)
       finish.uniforms.scale.value = k; line.uniforms.width.value = OUTLINE.width * dpr; line.uniforms.edge.value = OUTLINE.edge * dpr; line.uniforms.inset.value = k / 2; line.uniforms.lod.value = dpr > 1.4 ? 3 : 2
     },
-    room(scene: Scene, camera: PerspectiveCamera, fade: number, dim: number) {
+    /** `front` is a second scene in front of the first, seen from `back` metres nearer its origin: the stairwell, while the door is open. */
+    room(scene: Scene, camera: PerspectiveCamera, fade: number, dim: number, front?: Scene, back = 0) {
       renderer.info.reset()
       camera.layers.set(0); camera.layers.enable(DECAL)
       renderer.setRenderTarget(room); renderer.clear(); renderer.render(scene, camera)
+      if (front) {
+        renderer.clearDepth(); camera.position.z -= back; camera.updateMatrixWorld(); renderer.render(front, camera)
+        camera.position.z += back; camera.updateMatrixWorld()
+      }
       finish.uniforms.fade.value = plain ? 0 : fade; finish.uniforms.dim.value = dim
       quad.material = finish; renderer.setRenderTarget(null); quad.render(renderer)
     },

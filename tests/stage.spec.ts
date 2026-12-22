@@ -59,6 +59,7 @@ test('a drag is not a click, a click is', async ({ page }) => {
 })
 
 test('turns past 360 degrees every way without a stop, and a double click straightens it', async ({ page }) => {
+  test.setTimeout(60_000) // 200 mouse moves, each waiting for a frame drawn by the CPU: about 24 s
   await open(page, '/?still=1&hold=cereal#cereal')
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     // 0.45 degrees per px, so 8 drags of 100 px are a full turn. The angle must rise to 180, fall to 0 and rise again.
@@ -161,6 +162,207 @@ test('browser Back while holding puts everything in order', async ({ page }) => 
   expect((await state(page)).lit).toBe('cereal')
 })
 
+for (const slip of ['before the press', 'before the release']) test(`a quick click on the handle counts, though the view leans off it ${slip}`, async ({ page }) => {
+  await atDoor(page)
+  const x = () => page.evaluate(() => window.__STAGE!.box('handle')!.x)
+  await page.mouse.move(5, 700)
+  let was = NaN
+  await expect.poll(async () => { const b = was; was = await x(); return Math.abs(was - b) < .2 }, { intervals: [200] }).toBe(true)
+  // All inside the page, so the handle slides away exactly when it should.
+  const lit = await page.evaluate(async slip => {
+    const c = document.querySelector('canvas')!, b = window.__STAGE!.box('handle')!, x = b.x + b.width * .9, y = b.y + b.height / 2
+    const send = (type: string) => c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', bubbles: true }))
+    const gone = () => new Promise<void>(done => { const frame = () => { const n = window.__STAGE!.box('handle')!; if (x > n.x + n.width) done(); else requestAnimationFrame(frame) }; frame() })
+    c.setPointerCapture = () => {} // a made-up pointer can't be captured
+    send('pointermove')
+    const { lit } = window.__STAGE!.state()
+    if (slip === 'before the press') await gone()
+    send('pointerdown')
+    if (slip === 'before the release') await gone()
+    send('pointerup')
+    return lit
+  }, slip)
+  expect(lit).toBe('handle')
+  expect((await state(page)).intro).toBe(true)
+})
+
+// ---------- moving between views ----------
+const ROOMS = ['pc', 'cereal', 'bookshelf', 'figurines', 'tv', 'diplomas', 'window'] as const
+const settled = (page: Page, view: string) => expect.poll(async () => { const s = await state(page); return s.moving ? 'moving' : s.view }, { timeout: 15_000, intervals: [50] }).toBe(view)
+type Seen = { pos: number[]; intro: boolean; at: number }
+/** Notes the camera in every frame from now on. */
+const film = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { film: Seen[]; filming?: true }
+  w.film = []
+  if (w.filming) return
+  w.filming = true
+  const frame = () => { const { pos, intro } = window.__STAGE!.state(); w.film.push({ pos, intro, at: performance.now() }); requestAnimationFrame(frame) }
+  frame()
+})
+const filmed = (page: Page) => page.evaluate(() => (window as unknown as { film: Seen[] }).film)
+const camera = async (page: Page) => { const { pos, fov } = await state(page); return { pos, fov } }
+
+test('a click in hub glides to the object, and Back glides home', async ({ page }) => {
+  await open(page, '/?still=1#tv')
+  const there = await camera(page)
+  await open(page, '/?glide#hub') // another query, so the page really loads again
+  const start = await camera(page), p = await middle(page, 'tv')
+  await film(page)
+  await page.mouse.click(p.x, p.y)
+  await expect(page).toHaveURL(/#tv$/)
+  await settled(page, 'tv')
+  expect(await camera(page)).toEqual(there)
+  const seen = await filmed(page), xs = seen.map(f => f.pos[0])
+  expect(new Set(xs.filter(x => x > start.pos[0] + .02 && x < there.pos[0] - .02)).size).toBeGreaterThan(2)
+  expect(xs).toEqual([...xs].sort((a, b) => a - b)) // never backwards, never past
+  expect(Math.min(...seen.map(f => f.pos[1]))).toBeLessThan(there.pos[1] - .001) // it dips on the way, and settles
+  await page.getByRole('button', { name: 'Back' }).click()
+  await settled(page, 'hub')
+  expect(await camera(page)).toEqual(start)
+})
+
+test('changing your mind halfway goes on from where the camera is', async ({ page }) => {
+  await open(page, '/#hub')
+  const start = await camera(page)
+  // Turn round inside a frame, as soon as the glide is well on its way.
+  await page.evaluate(() => new Promise<void>(done => {
+    const z0 = window.__STAGE!.state().pos[2], frame = () => { const s = window.__STAGE!.state(); if (s.moving && s.pos[2] < z0 - .2) { window.__STAGE!.back(); done() } else requestAnimationFrame(frame) }
+    location.hash = '#diplomas'; frame()
+  }))
+  await expect(page).toHaveURL(/#hub$/)
+  await settled(page, 'hub')
+  expect(await camera(page)).toEqual(start)
+  // Two changes at once: the last one wins, and everything there works.
+  await page.evaluate(() => { location.hash = '#window'; location.hash = '#cereal' })
+  await settled(page, 'cereal')
+  await page.evaluate(() => window.__STAGE!.activate('cereal'))
+  expect((await state(page)).held).toBe('cereal')
+})
+
+for (const id of ROOMS) test(`${id}: Esc, Back and the browser all lead to hub, and on to the door`, async ({ page }) => {
+  await open(page, `/?still=1#${id}`)
+  await settled(page, id)
+  await page.keyboard.press('Escape'); await settled(page, 'hub')
+  await expect(page).toHaveURL(/#hub$/)
+  await page.goBack(); await settled(page, id)
+  await page.goForward(); await settled(page, 'hub')
+  await page.goBack(); await settled(page, id)
+  await page.getByRole('button', { name: 'Back' }).click(); await settled(page, 'hub')
+  await page.keyboard.press('Escape'); await settled(page, 'door')
+  await expect(page).toHaveURL(/#door$/)
+  await expect(page.getByRole('button', { name: 'Back' })).toBeHidden()
+})
+
+test('hub: mouse and keyboard light and name every object, and Enter goes there', async ({ page }) => {
+  await open(page, '/?still=1#hub')
+  const shot = () => page.locator('canvas').screenshot(), before = await shot()
+  for (const id of ROOMS) {
+    const b = (await page.evaluate(i => window.__STAGE!.box(i), id))!
+    // Boxes are bigger than what fills them, so walk across this one until the thing itself answers.
+    let hit = false
+    for (let i = 1; i < 10 && !hit; i++) for (let j = 1; j < 10 && !hit; j++) { await page.mouse.move(b.x + b.width * i / 10, b.y + b.height * j / 10); hit = (await state(page)).lit === id }
+    expect(hit, id).toBe(true)
+    await expect(word(page)).toHaveText(names[id])
+    await expect.poll(async () => (await shot()).equals(before)).toBe(false)
+    await page.mouse.move(640, 690) // the bare floor
+    expect((await state(page)).lit).toBeNull()
+    await page.getByRole('button', { name: names[id], exact: true }).focus()
+    expect((await state(page)).lit).toBe(id)
+    await expect(word(page)).toHaveText(names[id])
+  }
+  await page.getByRole('button', { name: names.window, exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await settled(page, 'window')
+})
+
+test('nothing is drawn while nothing moves', async ({ page }) => {
+  await open(page, '/#hub')
+  const calls = (move: boolean) => page.evaluate(async move => {
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!, own = gl.drawElements
+    let n = 0
+    gl.drawElements = function (...a) { n++; own.apply(this, a) }
+    if (move) location.hash = '#window'
+    await new Promise(r => setTimeout(r, 600))
+    gl.drawElements = own
+    return n
+  }, move)
+  expect(await calls(false)).toBe(0)
+  expect(await calls(true)).toBeGreaterThan(0) // the counter does count
+})
+
+// ---------- the way in ----------
+const atDoor = async (page: Page) => { await open(page, '/'); await expect.poll(async () => (await state(page)).home, { timeout: 20_000 }).toBe(true) }
+const press = (page: Page) => page.evaluate(() => { window.__STAGE!.activate('handle'); return window.__STAGE!.state() })
+
+test('the handle opens the door: a walk in, under five seconds, that ends exactly at hub, and shorter the next time', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 400 }) // enough frames for the CPU to show the walk
+  await open(page, '/?still=1#hub')
+  const there = await camera(page)
+  await atDoor(page)
+  const walk = async () => {
+    await film(page)
+    await press(page)
+    await settled(page, 'hub')
+    await expect(page).toHaveURL(/#hub$/)
+    const all = await filmed(page), first = all.findIndex(f => f.intro), last = all.findLastIndex(f => f.intro)
+    return { frames: all.slice(first, last + 1), time: all[last + 1].at - all[first].at }
+  }
+  const one = await walk()
+  expect(one.time).toBeGreaterThan(3000); expect(one.time).toBeLessThan(5000)
+  expect(new Set(one.frames.map(f => f.pos[2].toFixed(1))).size).toBeGreaterThan(5)
+  expect(await camera(page)).toEqual(there)
+  // The last frame of the walk is already there: no jump.
+  expect(Math.hypot(...one.frames.at(-1)!.pos.map((v, i) => v - there.pos[i]))).toBeLessThan(.05)
+  await page.getByRole('button', { name: 'Back' }).click()
+  await settled(page, 'door')
+  expect((await walk()).time).toBeLessThan(2500)
+})
+
+test('a click ends the intro at once and does nothing else, and later the door is shut again', async ({ page }) => {
+  await atDoor(page)
+  const door = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await door()
+  expect((await press(page)).intro).toBe(true)
+  await page.mouse.click(1000, 430) // the TV, once inside
+  expect(await state(page)).toMatchObject({ intro: false, view: 'hub', moving: false })
+  await expect(page).toHaveURL(/#hub$/)
+  await page.evaluate(() => window.__STAGE!.back())
+  await settled(page, 'door')
+  expect(await door() === before).toBe(true)
+})
+
+test('a key ends the intro at once', async ({ page }) => {
+  await atDoor(page)
+  expect((await press(page)).intro).toBe(true)
+  await page.keyboard.press('x')
+  expect(await state(page)).toMatchObject({ intro: false, view: 'hub', moving: false })
+  await expect(page).toHaveURL(/#hub$/)
+})
+
+test('before the room is in, the handle rattles and tells how far it is', async ({ page }) => {
+  let release = () => {}
+  const wait = new Promise<void>(r => { release = r })
+  await page.route('**/desk.glb', async r => { await wait; await r.continue() })
+  await open(page, '/')
+  expect(await press(page)).toMatchObject({ view: 'door', intro: false, home: false })
+  // The other files arrive, so the figure climbs, and stops short of 100.
+  await expect.poll(async () => { await press(page); return Number(/(\d+)%/.exec(await word(page).textContent() ?? '')?.[1]) }, { timeout: 15_000 }).toBeGreaterThan(80)
+  await expect(word(page)).not.toHaveText(/100%/)
+  release()
+  await expect.poll(async () => (await state(page)).home, { timeout: 15_000 }).toBe(true)
+  expect((await press(page)).intro).toBe(true)
+})
+
+test('with reduced motion everything cuts', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await atDoor(page)
+  expect(await press(page)).toMatchObject({ view: 'hub', intro: false, moving: false })
+  await expect(page).toHaveURL(/#hub$/)
+  await film(page)
+  await page.evaluate(() => { location.hash = '#bookshelf' })
+  await settled(page, 'bookshelf')
+  expect(new Set((await filmed(page)).map(f => f.pos.join())).size).toBeLessThanOrEqual(2)
+})
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
   const finger = async (page: Page) => {
@@ -184,7 +386,7 @@ test.describe('phone', () => {
   test('a finger just beside the paper still gets the paper, not the slot', async ({ page }) => {
     await open(page, '/?still=1')
     const b = (await page.evaluate(() => window.__STAGE!.box('cv')))!, touch = await finger(page)
-    await touch('touchStart', b.x + b.width / 2, b.y + b.height + 4)
+    await touch('touchStart', b.x + b.width * .15, b.y + b.height + 4) // under its drooping corner; elsewhere the box reaches lower than the paper
     expect((await state(page)).lit).toBe('cv')
     await touch('touchMove', 20, 200); await touch('touchEnd') // slide off, or it opens
     const slot = (await page.evaluate(() => window.__STAGE!.box('slot')))!
@@ -210,5 +412,63 @@ test.describe('phone', () => {
     await touch('touchStart', 200, 80)
     expect((await state(page)).lit).toBeNull()
     await touch('touchEnd')
+  })
+
+  test('hub: a sideways drag slides along the room, stops at both ends, and never opens anything', async ({ page }) => {
+    await open(page, '/#hub')
+    const touch = await finger(page), x = async () => (await state(page)).pos[0], start = await x()
+    const drag = async (from: number, to: number) => { await touch('touchStart', from, 500); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 500); await touch('touchEnd') }
+    const rests = async () => { let was = NaN; await expect.poll(async () => { const b = was; was = await x(); return Math.abs(was - b) < .001 }, { intervals: [150] }).toBe(true); return x() }
+    await drag(100, 250)
+    expect(await rests()).toBeLessThan(start - .3)
+    for (let i = 0; i < 4; i++) await drag(40, 380)
+    const left = await rests()
+    await drag(40, 380)
+    expect(Math.abs(await rests() - left)).toBeLessThan(.002)
+    expect((await page.evaluate(() => window.__STAGE!.box('diplomas')))!.x).toBeGreaterThanOrEqual(0) // the whole wall of frames
+    for (let i = 0; i < 6; i++) await drag(380, 40)
+    expect(await rests()).toBeGreaterThan(start)
+    const tv = (await page.evaluate(() => window.__STAGE!.box('tv')))!
+    expect(tv.x + tv.width).toBeLessThanOrEqual(412)
+    expect(await state(page)).toMatchObject({ view: 'hub', moving: false })
+  })
+
+  test('hub: a short drag lights what is under the finger, a tap goes there', async ({ page }) => {
+    await open(page, '/?still=1#hub')
+    const touch = await finger(page), p = await middle(page, 'cereal')
+    await touch('touchStart', p.x, p.y - 150)
+    expect((await state(page)).lit).toBeNull()
+    for (let i = 1; i <= 5; i++) await touch('touchMove', p.x, p.y - 150 + 30 * i)
+    expect((await state(page)).lit).toBe('cereal')
+    await touch('touchEnd')
+    expect(await state(page)).toMatchObject({ lit: null, view: 'hub' })
+    await page.touchscreen.tap(p.x, p.y)
+    await settled(page, 'cereal')
+  })
+
+  test('hub: focus on something out of the picture brings it in', async ({ page }) => {
+    await open(page, '/?still=1#hub')
+    expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).toBeNull()
+    await page.getByRole('button', { name: names.diplomas, exact: true }).focus()
+    expect((await state(page)).lit).toBe('diplomas')
+    expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
+  })
+
+  test('hub: idle, only things in the picture light up', async ({ page }) => {
+    await open(page, '/#hub')
+    const seen = new Set<string>()
+    await expect.poll(async () => { const { lit } = await state(page); if (lit) seen.add(lit); return seen.size }, { timeout: 20_000, intervals: [150] }).toBeGreaterThan(2)
+    expect(seen).not.toContain('diplomas')
+    await expect(word(page)).toBeEmpty()
+  })
+
+  test('in another view a sideways drag leans, and letting go straightens', async ({ page }) => {
+    await open(page, '/#bookshelf')
+    const touch = await finger(page), yaw = async () => (await state(page)).yaw, start = await yaw()
+    await touch('touchStart', 100, 600)
+    for (let i = 1; i <= 5; i++) await touch('touchMove', 100 + 40 * i, 600)
+    await expect.poll(yaw).toBeGreaterThan(start + 3)
+    await touch('touchEnd')
+    await expect.poll(async () => Math.abs(await yaw() - start)).toBeLessThan(.1)
   })
 })
