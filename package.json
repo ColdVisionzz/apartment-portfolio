@@ -6,13 +6,17 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4173 --strictPort",
+    "start": "tsx server/index.ts",
+    "preview": "tsx server/index.ts",
     "test": "npm run build && playwright test",
     "textures": "tsx scripts/textures.ts",
     "print": "tsx scripts/print.ts",
+    "clips": "tsx scripts/clips.ts",
     "shots": "tsx scripts/shots.ts"
   },
   "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "hono": "4.13.28",
     "three": "0.188.0"
   },
   "devDependencies": {

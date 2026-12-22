@@ -1,0 +1,32 @@
+/* A strip torn off a lined pad, written on against the door. Printed words are grey, the visitor's own are ballpoint blue. */
+.slip{--row:2rem;--rule:#8fa0a8;--ink:#20305f;
+ width:min(27rem,calc(100% - 1.5rem));max-width:none;height:fit-content;max-height:calc(var(--room,100dvh) - 1rem);margin:0 auto;inset:calc(var(--from,0px) + max(.5rem,(var(--room,100dvh) - 29rem)/2)) 0 auto;
+ padding:0;border:0;background:none;color:#5c5442;overflow:visible;filter:drop-shadow(0 1px 1px #0006) drop-shadow(0 12px 22px #0008);
+ font:600 1rem/1.25 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;user-select:text;touch-action:pan-y}
+.slip::backdrop{background:#0d0b0799}
+.slip *{box-sizing:border-box}
+.slip form{max-height:inherit;overflow:auto;overscroll-behavior:contain;padding:1.75rem 1.5rem .75rem;background:linear-gradient(174deg,#efe7ce,#e6dcbf 70%,#ddd2b3);
+ clip-path:polygon(0 9px,3% 5px,7% 8px,12% 3px,16% 6px,23% 4px,27% 9px,34% 6px,39% 7px,45% 2px,52% 6px,57% 4px,63% 8px,71% 5px,76% 7px,82% 2px,88% 6px,94% 4px,97% 8px,100% 5px,99.6% 40%,100% 99.6%,55% 100%,.3% 99.5%,0 60%)}
+.slip label{color:#5c5442}
+.slip :is(textarea,input){display:block;width:100%;margin:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:1.1875rem;letter-spacing:.015em;caret-color:var(--ink)}
+/* The rules belong to the writing, so they scroll with it. */
+.slip textarea{resize:none;height:calc(var(--row)*6);line-height:var(--row);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent;
+ background:repeating-linear-gradient(#0000 0 calc(var(--row) - 1px),var(--rule) calc(var(--row) - 1px) var(--row)) local}
+.slip .left{min-height:1.25rem;margin:.25rem 0 0;text-align:right;font-size:.9375rem}
+.slip .over{color:#96261b}
+.slip .line{display:flex;align-items:end;gap:.75rem;height:2.75rem;border-bottom:1px solid var(--rule)}
+.slip .line label{flex:none;padding:.9rem 0 .3rem}
+.slip .line input{flex:1;min-width:0;height:100%;padding-top:.7rem}
+/* What is being written on has darker rules. */
+.slip .line:focus-within{border-color:var(--ink);box-shadow:inset 0 -1px var(--ink)}
+.slip textarea:focus{--rule:#5b6b8c}
+.slip .trouble{margin:0;color:#96261b;line-height:1.35}
+.slip .trouble:not(:empty){padding-top:.75rem}
+.slip a{color:inherit;text-underline-offset:.2em}
+.slip .ends{display:flex;justify-content:space-between;margin:.5rem -.625rem 0}
+.slip button{min-width:44px;min-height:44px;padding:0 .625rem;border:0;background:none;color:#5c5442;font:inherit;letter-spacing:inherit;cursor:pointer;touch-action:manipulation}
+.slip button[type=submit]{color:var(--ink);font-size:1.1875rem;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.25em}
+.slip button:hover{text-decoration:underline;text-underline-offset:.25em}
+.slip button[aria-disabled]{opacity:.6;text-decoration:none;cursor:default}
+.slip :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+.slip a:focus-visible{outline-offset:2px}

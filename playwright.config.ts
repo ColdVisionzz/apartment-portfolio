@@ -6,5 +6,6 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
-  webServer: { command: 'npm run preview', url: 'http://localhost:4173', reuseExistingServer: false },
+  // The real server, with a pretend Open-Meteo and Discord. Tests never reach the network.
+  webServer: { command: 'npm run preview', url: 'http://localhost:4173', reuseExistingServer: false, env: { FAKE_UPSTREAM: '1', PORT: '4173' } },
 })
