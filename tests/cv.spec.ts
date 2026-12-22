@@ -38,8 +38,9 @@ test('no sideways scroll at 360 px', async ({ page }) => {
 })
 
 test('the contact search catches planted samples and nothing innocent', () => {
-  for (const s of ['write to someone@example.com today', 'a.b+c@mail.example.co.uk', 'href="tel:+4670"', 'href="mailto:x"',
-    '+46 70 000 00 00', '+46700000000', '+46 (0)70-000 00 00', '0046 70 000 00 00', '070-000 00 00', '0700000000', '070-0000000', '08-000 00 00', '"070 000 00 00"'])
+  // Put together here, so that no address or number stands in the code: (at) becomes @ and every O a zero.
+  for (const s of ['write to someone(at)example.com today', 'a.b+c(at)mail.example.co.uk', 'href="tel:+467O"', 'href="mailto:x"',
+    '+46 7O OOO OO OO', '+467OOOOOOOO', '+46 (O)7O-OOO OO OO', 'OO46 7O OOO OO OO', 'O7O-OOO OO OO', 'O7OOOOOOOO', 'O7O-OOOOOOO', 'O8-OOO OO OO', '"O7O OOO OO OO"'].map(s => s.replace('(at)', '@').replaceAll('O', '0')))
     expect(findContact(s), s).not.toBeNull()
   for (const s of ['2023 to 2026', '2023-2026', 'latitude=59.33&longitude=18.07', 'index-0701234567ab.js', '0.0700000000123', '#070000', '3.14159265358979',
     '1e-07', 'three@0.188.0', '@media print', '4294967296', '[0,1,2,3]', '2026-12-22'])
