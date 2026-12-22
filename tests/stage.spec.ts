@@ -704,6 +704,21 @@ test.describe('phone', () => {
     expect(await state(page)).toMatchObject({ view, held: null, close: false })
   })
 
+  test('phone pictures are whole: four job books at once, and no half figurine or diploma at either end', async ({ page }) => {
+    /** Things in the picture, and those the edge cuts. A box is a little wider than what it holds. */
+    const cut = (slide: number) => page.evaluate(slide => {
+      window.__STAGE!.look({ slide })
+      const all = window.__STAGE!.hotspots().map(s => ({ id: s.id, b: window.__STAGE!.box(s.id) })).filter(({ id, b }) => b && /_\d$/.test(id) && b.x < innerWidth - 4 && b.x + b.width > 4)
+      return { seen: all.map(a => a.id), cut: all.filter(({ b }) => b!.x < 0 || b!.x + b!.width > innerWidth).map(a => a.id) }
+    }, slide)
+    await open(page, '/?still=1#bookshelf')
+    expect(await cut(0)).toEqual({ seen: ['book_1', 'book_2', 'book_3', 'book_4'], cut: [] })
+    await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
+    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2'], cut: [] }); expect(await cut(9)).toEqual({ seen: ['figurine_3', 'figurine_4'], cut: [] })
+    await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
+    expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(9)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
+  })
+
   for (const [view, last, slide] of [['figurines', 'figurine_4', 9], ['diplomas', 'frame_7', -9]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
     await open(page, '/?still=1#hub')
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
@@ -744,7 +759,7 @@ test.describe('phone', () => {
   })
 
   test('in another view a sideways drag leans, and letting go straightens', async ({ page }) => {
-    await open(page, '/#bookshelf')
+    await open(page, '/#window')
     const touch = await finger(page), yaw = async () => (await state(page)).yaw, start = await yaw()
     await touch('touchStart', 100, 600)
     for (let i = 1; i <= 5; i++) await touch('touchMove', 100 + 40 * i, 600)

@@ -37,8 +37,8 @@ export const GLIDE = { time: .75, drop: .045, tilt: 1.6 }
 /** Seconds the walk through the door takes, the first time and after that. */
 export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
-/** Phone cameras along the figurine shelf and the wall of diplomas, by where they stand along it. */
-const shelf = (z: number) => pose(1.18, 1.52, z, { yaw: -90, fov: 40, shift: .12, lean: 5 }), wall = (z: number) => pose(-.23, 1.5, z, { yaw: 90, shift: .05 })
+/** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
+const shelf = (x: number, z: number) => pose(x, 1.5, z, { yaw: -90, fov: 28, shift: .01, lean: 5 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift }), books = (x: number) => pose(x, 1.3, 1.47, { shift: .08 })
 export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], ambient: .86, key: .22 } as const
 
 export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell lamp after it has clicked off. */ off: Light } = {
@@ -65,6 +65,10 @@ export const ROOM: SceneStyle & {
   /** Just inside the door, where the intro stops for a breath. */
   step: Framing
   cameras: Record<Exclude<ViewId, 'door' | 'pc'>, Framing>
+  /** How much brighter than painted the diplomas' paper and the figurines are, so they stand out from the dark wall. */
+  paper: number; toys: number
+  /** Where frames hang other than in the model, metres right and up. */
+  hang: Record<string, [x: number, y: number]>
   dressing: Record<'box' | 'mug' | 'chair' | 'monitor' | 'tv' | 'bookcase' | 'window' | 'shelf' | 'frames' | 'calendar', Placed>
 } = {
   ao: .5, shadow: .55, fade: .2,
@@ -82,14 +86,16 @@ export const ROOM: SceneStyle & {
       slide: [pose(-.95, 1.6, 4.3, { yaw: 21, pitch: -8, fov: 65 }), pose(1.1, 1.6, 4.3, { yaw: -17, pitch: -8, fov: 65 })], drag: 1.7,
     },
     cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },
-    bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), portrait: pose(-1.67, 1.4, 2.1, { pitch: -7, shift: .08 }) },
-    figurines: { // about two and a half of them on a phone, close enough to stay clear of the TV below
-      landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), portrait: shelf(1.44), slide: [shelf(1.44), shelf(1.66)], drag: .34,
+    bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), portrait: books(-1.775), slide: [books(-1.775), books(-1.5)], drag: .45 }, // four spines fill a phone; the end of the bookcase is a short slide away
+    figurines: { // two at a time on a phone, never half a one
+      landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), portrait: shelf(.975, 1.426), slide: [shelf(.975, 1.426), shelf(1.1, 1.687)], drag: .3,
     },
-    tv: { landscape: pose(1.12, .92, 2.51, { yaw: -39, fov: 57, shift: .003 }), portrait: pose(.42, 1.4, 3.22, { yaw: -44, shift: .36 }) },
-    diplomas: { landscape: pose(-1, 1.54, 1.68, { yaw: 88 }), portrait: wall(2.02), slide: [wall(2.02), wall(1.255)], drag: .87 }, // two columns at a time on a phone
+    tv: { landscape: pose(1.12, .92, 2.51, { yaw: -39, fov: 62, shift: .042 }), portrait: pose(.42, 1.4, 3.22, { yaw: -44, shift: .36 }) },
+    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), slide: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .8 }, // two columns at a time on a phone
     window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
   },
+  paper: 1.4, toys: 1.45,
+  hang: { frame_1: [0, .02], frame_2: [-.012, .02], frame_3: [0, .02], frame_4: [-.02, -.03], frame_5: [0, -.03], frame_6: [0, -.03], frame_7: [0, .02] },
   dressing: { box: { x: 1.08, z: .28, turn: 14 }, mug: { x: 1.235, z: .4, turn: -35 }, chair: { x: .3, z: .5, turn: 3 }, monitor: { x: 1.76, z: .25, turn: -20 },
     tv: { x: 1.86, z: 1.72, turn: -30 }, bookcase: { x: -1.75, z: .15, turn: 0 }, window: { x: -.5, z: 0, turn: 0 },
     shelf: { x: 2.299, z: 1.55, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: 2.299, z: .5, turn: -90 } },
@@ -101,8 +107,8 @@ export const FACE = {
   frame: { landscape: { fill: .86, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 } },
 }
 
-/** How much is left of the other diplomas while one is close. */
-export const NEIGHBOUR = .16
+/** The other diplomas while one is close: how much of their print is left, and the dull tone that covers it. Dark enough for the buttons on top, light enough to still be a frame. */
+export const NEIGHBOUR = { left: .03, cover: '#12110c' }
 
 /** Outside the window. `seen` is how clearly the blocks show through the haze, `lit` the share of lit windows. */
 export const OUTSIDE: Record<Time, { block: string; lit: number; haze: Record<Sky['weather'], [colour: string, seen: number]> }> = {

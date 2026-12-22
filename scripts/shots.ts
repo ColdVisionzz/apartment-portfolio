@@ -91,7 +91,7 @@ if (flag('edges')) {
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
     ...['slot', 'handle', 'light'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
     ...['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
-    ...[['hub', 'left', -9], ['hub', 'right', 9], ['figurines', 'right', 9], ['diplomas', 'right', 9]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // these two start at the left
+    ...[['hub', 'left', -9], ['hub', 'right', 9], ['bookshelf', 'right', 9], ['figurines', 'right', 9], ['diplomas', 'right', 9]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // these three start at the left
     ...sizes.flatMap(size => [.2, .4, .5, .75].map(intro => ({ name: `door-intro-${intro * 100}`, v: 'door', size, look: { intro } }))),
     ...held.flatMap(([side, x, y]) => (side === 'front' || side === 'back' ? [big, phone] : [big]).map(size => ({ name: `cereal-held-${side}`, v: 'cereal', query: `hold=cereal&turn=${x},${y}`, size }))),
     ...['hub', 'window'].flatMap(v => ['time=dusk', 'weather=cloud', 'weather=rain', 'weather=snow', 'weather=fog', 'time=dusk&weather=rain', 'time=night&weather=rain', 'time=night&weather=snow'].map(query => ({ name: `${v}-${query.replace(/time=|weather=/g, '').replace('&', '-')}`, v, query, size: big }))),

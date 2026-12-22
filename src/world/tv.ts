@@ -15,9 +15,12 @@ const picture = /* glsl */`
   /** uv from the top left of the 4:3 glass. The clip stands whole in the middle, between dark sides. */
   vec3 seen(vec2 uv){
     if (noise > .5) return vec3(pow(hash(floor(uv * vec2(120., 90.)) + mod(time, 977.) * vec2(13., 7.)), 1.6) * .42 + .05 * step(.8, fract(uv.y * 1.3 + time * .11)) + .02);
-    float x = (uv.x - .5) * 4. / 3. + .5;
-    if (x < 0. || x > 1.) return vec3(.0045, .005, .0045);
-    return pow(textureLod(map, vec2(x, uv.y), 0.).rgb, vec3(2.2)) * .92 + .004;
+    // The edges bow out with the tube, the corners are round, and the last few lines are dull. The middle stays square and true.
+    vec2 p = (uv * 2. - 1.) * vec2(4. / 3., 1.) * 1.02; p *= 1. + .05 * p.yx * p.yx;
+    vec2 q = abs(p) - .88; float in_ = .12 - length(max(q, 0.)) - min(max(q.x, q.y), 0.); // how far inside the edge, 1 = half the picture
+    vec3 glass = vec3(.0045, .005, .0045);
+    if (in_ < 0.) return glass;
+    return mix(glass, pow(textureLod(map, p * .5 + .5, 0.).rgb, vec3(2.2)) * .92 + .004, mix(.12, 1., smoothstep(0., .075, in_)));
   }`
 
 /** The TV: one <video>, one clip loaded at a time. Clips follow each other through static, round and round. */

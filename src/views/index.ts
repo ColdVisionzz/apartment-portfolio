@@ -81,11 +81,11 @@ function dimmer(all: Object3D[]) {
   return (id: string | null, step: number) => {
     let moved = false
     for (const f of own) {
-      const want = !id || f.id === id ? 1 : NEIGHBOUR
+      const want = !id || f.id === id ? 1 : 0
       if (f.level === want) continue
       if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push({ m, full: m.color.clone() }) } })
       f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
-      f.mats.forEach(({ m, full }) => m.color.copy(full).multiplyScalar(f.level))
+      f.mats.forEach(({ m, full }) => { m.color.copy(full).multiplyScalar(MathUtils.lerp(NEIGHBOUR.left, 1, f.level)); m.emissive.set(NEIGHBOUR.cover).multiplyScalar(1 - f.level) })
     }
     return moved
   }

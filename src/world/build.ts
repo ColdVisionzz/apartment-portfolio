@@ -1,5 +1,5 @@
 import { DECAL } from '../render/pipeline'
-import { BoxGeometry, BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, NearestFilter, PlaneGeometry, type Material, type Object3D } from 'three'
+import { BoxGeometry, BufferAttribute, CanvasTexture, Mesh, MeshBasicMaterial, MeshLambertMaterial, NearestFilter, PlaneGeometry, type Material, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 type Shade = (x: number, y: number) => number
@@ -52,6 +52,29 @@ export const edge = (d: number, reach: number, amount: number) => 1 - amount * M
 export const decal = <T extends Mesh>(m: T) => { m.layers.set(DECAL); return m }
 
 let blobMap: CanvasTexture | undefined
+/** Joins shadows that come and go together. They share the look of the first. */
+export function pool(all: Mesh[]) {
+  return decal(new Mesh(mergeGeometries(all.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix) })), all[0].material))
+}
+
+/** Dust on a board of w x d metres, with a clean ring round the foot of everything standing on it. `feet` are metres from the middle, and the radius. */
+export function dust(w: number, d: number, feet: [x: number, y: number, r: number][]) {
+  const k = 256, c = document.createElement('canvas'), g = c.getContext('2d')!
+  c.width = Math.round(w * k); c.height = Math.round(d * k)
+  const img = g.createImageData(c.width, c.height)
+  for (let i = 0; i < c.width * c.height; i++) {
+    const x = (i % c.width + .5) / k - w / 2, y = (Math.floor(i / c.width) + .5) / k - d / 2
+    const off = Math.min(...feet.map(([fx, fy, r]) => Math.hypot(x - fx, y - fy) - r)) // metres outside the nearest foot
+    const grain = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1
+    img.data.set([255, 255, 255, 255 * (off < .003 ? 0 : off < .011 ? .62 : .26 + .16 * grain)], i * 4)
+  }
+  g.putImageData(img, 0, 0)
+  const map = new CanvasTexture(c); map.magFilter = NearestFilter
+  const m = decal(new Mesh(new PlaneGeometry(w, d), new MeshLambertMaterial({ map, color: '#c9c0a8', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })))
+  m.rotation.x = -Math.PI / 2
+  return m
+}
+
 /** Blob shadow lying on a surface: a rounded box that fades at the rim. */
 export function blob(w: number, d: number, strength: number) {
   if (!blobMap) {

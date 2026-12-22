@@ -1,8 +1,8 @@
-import { BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, type Material, type Object3D } from 'three'
+import { BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, type Material, type MeshLambertMaterial, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
-import { blob, block, decal, edge, join, panel } from './build'
+import { blob, block, decal, dust, edge, join, panel, pool } from './build'
 import { createOutside, type Live, type Outside } from './outside'
 import { createTv, type Tv } from './tv'
 
@@ -88,7 +88,8 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     for (let i = 0; i < p.count; i++) { const k = 1 + 2 * Math.min(1, Math.max(0, (p.getY(i) - .755) / .03)); col.setXYZ(i, old.getX(i) * k, old.getY(i) * k, old.getZ(i) * k) }
     o.geometry.setAttribute('color', col)
   })
-  place(chair, c, 0); shade(c, .6, .6, 0)
+  place(chair, c, 0); shade(c, .7, .7, 0)
+  for (const x of [-.2, .2]) for (const z of [-.25, .22]) shade({ x: c.x + x, z: c.z + z, turn: 0 }, .13, .13, 0)
   place(pc, mo, DESK.h); shade(mo, .44, .46)
 
   const { tv: t, bookcase: k, window: w0, shelf: sh, frames: f, calendar: cal } = s.dressing
@@ -96,7 +97,12 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   place(bookcase, k, 0); shade(k, .98, .5, 0)
   place(window, w0, 1.35); window.scale.x = .95 // a little narrow, so its edge stays out of the `cereal` picture
   const r = { x: -.64, z: .09, turn: 0 }; place(radiator, r, 0); shade(r, 1.5, .3, 0)
-  place(shelf, sh, 1.45); place(frames, f, 1.55); place(calendar, cal, 1.5); scene.add(fittings)
+  place(shelf, sh, 1.45); place(frames, f, 1.55)
+  // Hung a little closer side by side and further apart up and down than they were modelled, so two columns fill a phone.
+  Object.entries(s.hang).forEach(([id, [x, y]]) => { const o = frames.getObjectByName(id); if (o) { o.position.x += x; o.position.y += y } })
+  frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
+  figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && (o.material as Material).name.startsWith('toy_') && (o.material as Material).name !== 'toy_lamp') (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
+  place(calendar, cal, 1.5); scene.add(fittings)
 
   // The same book four times, each with its own print, spine out.
   for (let i = 1; i <= 4; i++) {
@@ -105,13 +111,22 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     const slot = bookcase.getObjectByName(`slot_${i}`) // the gap left for it, with how it leans
     if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + i * .15, z: k.z, turn: 90 }, 1.27)
   }
+  const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = []
   figurines.forEach((o, i) => {
     const stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z - .2135 + [0, .155, .285, .4][i] // as close as their arms and papers allow, so all four fit in a near picture
     place(o, { x: sh.x - .08, z, turn: -90 }, 1.45 - stands)
-    const m = blob(.11, .11, s.shadow * .9); m.position.set(sh.x - .08, 1.4515, z); m.userData.under = `figurine_${i + 1}`; scene.add(m)
+    // On the board and, softer and a little lower, on the wall behind.
+    const m = blob(.12, .12, s.shadow * .9), on = blob(.2, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
+    const both = pool([m, on]); both.userData.under = `figurine_${i + 1}`; scene.add(both)
+    feet.push([z - sh.z, 0, .041])
   })
+  const film = dust(.7, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z); film.rotation.z = -Math.PI / 2; scene.add(film)
+  // Under the board and beside its brackets.
+  const board = blob(.8, .25, s.shadow * .9), under = [board]; onWall(board, sh.z + .01, 1.41)
+  for (const x of [-.235, .252]) { const m = blob(.075, .19, 0); onWall(m, sh.z + x + .012, 1.36); under.push(m) }
+  Object.assign(board.material, { polygonOffset: false }); scene.add(pool(under)) // or it creeps over the brackets
 
-  const shadows = decal(new Mesh(mergeGeometries(still.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix) })), still[0].material)); scene.add(shadows)
+  scene.add(pool(still))
 
   const outside = createOutside(1.3 * window.scale.x, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh)
   outside.box.setFromObject(outside.mesh)

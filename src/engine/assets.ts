@@ -65,6 +65,7 @@ export function createAssets(maxAnisotropy: number) {
     const hit = sharps.get(from.uuid)
     if (hit) return hit
     const m = (from as MeshLambertMaterial).clone(), file = SURFACES[from.name]?.sharp
+    if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy
       t.needsUpdate = true; m.map = t; m.needsUpdate = true
