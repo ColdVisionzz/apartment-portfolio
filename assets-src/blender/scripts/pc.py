@@ -1,7 +1,8 @@
 """Computer. Origin: on the desk, under the middle of the monitor, turned with it. Atlas: pc() in scripts/textures.ts.
 In the room the origin is at (1.76, .73, .25), turned -20 degrees, so place() takes room coordinates and squares the rest up with the desk."""
-W, H = .96, 1.06
+W, H = .96, 1.06*432/271; W0 = .96
 at = lambda x, y: (x/W, 1-y/H)
+fine = lambda x, y: (x*512/246, 1-(271+y*512)/432)      # the sheet under the rest, at twice the detail: front, note, darkness
 cl = lambda v, a, b: min(max(v,a),b)
 clear(); root = empty('pc_root')
 def place(x, y, z, turn=0):
@@ -9,12 +10,13 @@ def place(x, y, z, turn=0):
     a = math.radians(20); dx, dz = x-1.76, z-.25
     return V((dx*math.cos(a)+dz*math.sin(a), -(-dx*math.sin(a)+dz*math.cos(a)), y-.73)), (0,0,math.radians(20+turn))
 F = -.16; CZ = .205; OZ = .2175      # front plane, middle of the front, middle of the glass
+front = lambda p, n=None: fine(cl(p.x+.18,.001,.359), cl(.36-p.z,.001,.309))
 def shell(p, n):
-    if abs(n.y) >= max(abs(n.x),abs(n.z)) and n.y < 0: return at(p.x+.18, .36-p.z)
+    if abs(n.y) >= max(abs(n.x),abs(n.z)) and n.y < 0: return front(p)
     d = cl(p.y-F, 0, .36)
     if abs(n.y) > max(abs(n.x),abs(n.z)): return at(p.x*.9+.76, .30+(.30-p.z)*.2)
     return at(.58+cl(p.x+.18,0,.36), d) if abs(n.z) > abs(n.x) else at(.58+cl(p.z-.05,0,.36), d)
-dark = lambda p, n=None: at(.605+(p.x*.3)%.09, .91+(p.z*.3+p.y)%.10)
+dark = lambda p, n=None: fine(.37+(p.x*.3)%.09, .095+(p.z*.3+p.y)%.10)
 plain = lambda p, n=None: at(.73+(p.x*.7+p.y*.6)%.2, .45+(p.z+p.y*.5)%.30)
 M = Mesh(shell)
 R = [ring(.20,.17,.185,.200,10), ring(.225,.20,.19,.095,12), ring(.27,.235,.198,.085,14), ring(.325,.285,.203,-.030,24), ring(.352,.302,CZ,-.040,50), ring(.36,.31,CZ,F+.030,60), ring(.36,.31,CZ,F+.006,60), ring(.349,.299,CZ,F,60)]
@@ -25,11 +27,25 @@ loft(M, R[-1], lip[0], 'pc', False); loft(M, lip[0], lip[1], 'pc', False, .8)
 M.uv = dark; loft(M, lip[1], g0, 'pc', False, 1.5)
 S = Mesh(); glass(S, .264, .198, OZ, F+.024, .0045, 0, 'screen_pc', (-1,-.6,-.2,.2,.6,1))
 # monitor leans back 2 degrees on its foot
-M.uv = plain
+n0 = len(M.f); M.uv = plain
 M.lathe([(.108,.0),(.110,.010),(.100,.016),(.062,.020)], 14, (0,-.02,0), 'Z', 'pc', False, [.75,.9,.8])
-M.lathe([(.060,.018),(.075,.058)], 10, (0,-.02,0), 'Z', 'pc', True, [.55])
-for x,w,h,z,d in ((.1335,.022,.015,.081,.006),):    # its power button
-    M.uv = lambda p, n: at(.3145+(p.x-x), .279-(p.z-z)); M.box((w,d,h), (x,F-d/2+.001,z), .0015, 'pc')
+M.lathe([(.060,.018),(.075,.058)], 10, (0,-.02,0), 'Z', 'pc', True, [.55]); remap(M, n0, lambda u, v: at(u*W0, (1-v)*1.06))
+# What stands out of the front. Everything takes its picture straight from the front, where pc() draws it at the same place.
+M.uv = front; SQ = (-1,1)
+def raised(x, y, w, h, d, c):
+    """A cap with its top left corner at (x, y) of the drawn front, d proud of it, its edge taken off by c."""
+    cx, cz = x+w/2-.18, .36-y-h/2; w -= .0005; h -= .0005; q = [ring(w,h,cz,F+.001,0,cx,SQ), ring(w,h,cz,F-d+c*.8,0,cx,SQ), ring(w-2*c,h-2*c,cz,F-d,0,cx,SQ)]
+    loft(M, q[0], q[1], 'pc', False); loft(M, q[1], q[2], 'pc', False); M.face(q[2], None, 'pc')
+def surround(x, y, w, h, t, d):
+    """A frame t wide round something, d proud."""
+    cx, cz = x+w/2-.18, .36-y-h/2; q = [ring(w,h,cz,F+.001,0,cx,SQ), ring(w-.001,h-.001,cz,F-d,0,cx,SQ), ring(w-2*t-.0004,h-2*t-.0004,cz,F-d,0,cx,SQ), ring(w-2*t-.0014,h-2*t-.0014,cz,F-.0002,0,cx,SQ)]
+    for a, b in zip(q, q[1:]): loft(M, a, b, 'pc', False)
+px2 = 1/512
+raised(10*px2, 139*px2, 28*px2, 9*px2, .0018, .0006)                           # badge
+surround(103*px2, 138*px2, 43*px2, 12*px2, 2*px2, .0022)
+for i in range(4): raised((106+i*10)*px2, 141*px2, 7*px2, 6*px2, .0042, .0009)
+surround(153*px2, 135*px2, 18*px2, 15*px2, 2*px2, .0025)
+raised(156*px2, 138*px2, 12*px2, 9*px2, .0062, .0012)                          # power
 mon = M.make('monitor', root); scr = S.make('screen', root, (0,F,OZ))
 # tower, on the floor in the corner behind the desk leg
 T = Mesh(); tw, th, td = .176, .42, .44
@@ -47,7 +63,7 @@ loft(T, q[2], o, 'pc', False); loft(T, o, i_, 'pc', False, .6)
 T.face([p for p in i_], None, 'pc', shade=.9)
 T.box((.140,.006,.037), (-.002,f+.0025,.3765), .0015, 'pc')
 T.box((.096,.005,.004), (-.006,f-.001,.291), 0, 'pc', None, .55)
-T.uv = plain; T.lathe([(.017,-.001),(.0165,.006),(.0145,.0075),(.0,.0055)], 10, (.050,f,.262), 'Y', 'pc', False, [.75,1.1,.95])
+n0 = len(T.f); T.uv = plain; T.lathe([(.017,-.001),(.0165,.006),(.0145,.0075),(.0,.0055)], 10, (.050,f,.262), 'Y', 'pc', False, [.75,1.1,.95]); remap(T, n0, lambda u, v: at(u*W0, (1-v)*1.06))
 for x in (-.06,.06):
     for y in (-.16,.17): T.uv = dark; T.box((.03,.04,.014), (x,y,.005), 0, 'pc')
 p0, r0 = place(2.196, 0, .315, 1.2); tow = T.make('tower', root, (0,0,0)); tow.location = p0; tow.rotation_euler = r0
@@ -87,8 +103,8 @@ p2, r2 = place(2.056, .73, .535, 9); mou = O.make('mouse', root, (0,0,0)); mou.l
 N = Mesh(); nw = .076; us, vs_ = (0,.5,1), (0,.25,.55,1); t = math.radians(4)
 def npt(u, v, back=0):
     x, z = (u-.5)*nw, (v-1)*nw; y = -.0012-.014*(1-v)**2*(.6+.8*u)+back; return V((.176+x*math.cos(t)+z*math.sin(t), F+y, .335-x*math.sin(t)+z*math.cos(t)))
-N.grid([[npt(u,v) for u in us] for v in vs_], [[at(.4215+u*.077, .9885-v*.077) for u in us] for v in vs_], 'pc')
-N.grid([[npt(u,v,.0004) for u in us[::-1]] for v in vs_], [[at(.425+u*.06,.921-v*.008) for u in us] for v in vs_], 'pc', True, .8)
+N.grid([[npt(u,v) for u in us] for v in vs_], [[fine(.3668+u*.0764, .0782-v*.0764) for u in us] for v in vs_], 'pc')
+N.grid([[npt(u,v,.0004) for u in us[::-1]] for v in vs_], [[fine(.370+u*.06,.012-v*.008) for u in us] for v in vs_], 'pc', True, .8)
 note = N.make('note', root)
 lean = Matrix.Rotation(math.radians(-2), 4, 'X')
 for ob in (mon, scr, note):   # tips the head, not the foot

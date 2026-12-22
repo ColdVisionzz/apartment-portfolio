@@ -351,6 +351,8 @@ const GLYPHS: Record<string, string[]> = {
   V: ['10001', '10001', '10001', '11011', '01010', '01010', '01110', '00100'], I: ['1', '1', '1', '1', '1', '1', '1', '1'], S: ['01110', '11001', '10000', '11100', '00111', '00001', '10011', '01110'],
   n: ['00000', '11110', '10001', '10001', '10001'], e: ['0110', '1001', '1111', '1000', '0111'], j: ['001', '000', '001', '001', '001', '101', '010'],
 }
+/** Five texels high, for the 512 px per metre of the monitor's front. */
+const SMALL: Record<string, string[]> = { D: ['110', '101', '101', '101', '110'], A: ['010', '101', '111', '101', '101'], T: ['111', '010', '010', '010', '010'], O: ['010', '101', '101', '101', '010'], R: ['110', '101', '110', '101', '101'] }
 function write(img: Img, text: string, x: number, y: number, c: RGB, a: number, slope = 0, gap = 1) {
   let px = Math.round(x * img.ppm); const py = Math.round(y * img.ppm)
   for (const ch of text) {
@@ -366,7 +368,7 @@ function recolour(img: Img, x: number, y: number, w: number, h: number, from: st
 /** Corners and edges of a panel, rubbed or dirty. */
 const rim = (img: Img, x: number, y: number, w: number, h: number, wide: number, c: RGB, a: number, seed: number) =>
   img.paint(c, (px, py) => { const d = Math.min(px - x, x + w - px, py - y, y + h - py); return d < wide * mix(.4, 1.6, noise(px * 45, py * 45, seed)) ? a * mix(.4, 1, noise(px * 90, py * 90, seed + 1)) : 0 }, x, y, x + w, y + h)
-const atlas = (w: number, h: number, base: string, amt: number, dirt: number) => surface('plastic', Math.round(w * NEAR), Math.round(h * NEAR), NEAR, base, amt, dirt)
+const atlas = (w: number, h: number, base: string, amt: number, dirt: number, ppm = NEAR) => surface('plastic', Math.round(w * ppm), Math.round(h * ppm), ppm, base, amt, dirt)
 
 /** TV and its stand. */
 async function tv() {
@@ -430,15 +432,6 @@ async function screenTv() {
 async function pc() {
   const base = '#cbbf98', img = await atlas(.96, 1.06, base, 7, 6), r = rng(301), SUN = hex('#b3924f'), SEAM = hex('#5b5139'), LIGHT = hex('#e3dcc2')
   const seam = (x: number, y: number, w: number, h: number) => { img.rect(x, y, w, 1 / NEAR, SEAM, .8); img.rect(x, y + h, w, 1 / NEAR, SEAM, .8); img.rect(x, y, 1 / NEAR, h, SEAM, .8); img.rect(x + w, y, 1 / NEAR, h + 1 / NEAR, SEAM, .8) }
-  // Monitor front .36 x .31: glass opening .04-.32 by .035-.25. Yellowed from the top, dirty low down.
-  img.paint(SUN, (x, y) => mix(.34, .04, y / .31) * mix(.6, 1.2, fbm(x * 8, y * 8, 3)), 0, 0, .36, .31)
-  rim(img, 0, 0, .36, .31, .005, LIGHT, .5, 4)
-  img.rect(.0195, .2734, .0547, .0156, hex('#a9a083'), .9); img.rect(.0234, .2773, .0352, .0039, hex('#4f5a5c'), .85); img.rect(.0234, .2852, .0234, .0039, hex('#7a7763'), .7) // a badge from nobody
-  for (let i = 0; i < 4; i++) { img.rect(.207 + i * .0195, .2773, .0117, .0078, hex('#b0a47d'), 1); img.rect(.207 + i * .0195, .2852, .0117, .0039, SEAM, .8) }
-  img.rect(.3008, .2695, .0273, .0195, hex('#b9ad86'), 1); seam(.3008, .2695, .0273, .0195); img.rect(.2891, .2773, .0039, .0039, hex('#6fae55'), 1)
-  img.blotch(.31, .29, .05, .03, GRIME, .34, 5); img.blotch(.02, .16, .025, .07, GRIME, .24, 6); img.blotch(.345, .1, .02, .06, GRIME, .2, 7)
-  img.paint(GRIME, (x, y) => { const d = Math.max(.04 - x, x - .32, .035 - y, y - .25); return d > 0 && d < .012 ? .32 * (1 - d / .012) * noise(x * 60, y * 60, 9) : 0 }, 0, 0, .36, .31)
-  for (let i = 0; i < 4; i++) img.streak(r(.03, .33), r(.0, .25), r(.03, .08), .008, GRIME, .22, 310 + i)
   // Its shell, .36 x .36, y is depth from the front: joint, vents, dust.
   img.paint(SUN, (x, y) => .3 * fbm(x * 6, y * 6, 8), .58, 0, .94, .36); img.rect(.58, .117, .36, .0039, SEAM, .7)
   for (let i = 0; i < 26; i++) if (i % 9 < 8) img.rect(.63 + i * .0117, .18, .0039, .07, hex('#3d3626'), .85)
@@ -476,13 +469,46 @@ async function pc() {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) if (i < 3 || j === 0 || j === 1 || j === 3) key(15.4 + i, 1.4 + j, 1, i === 3 || j === 0, i === 3 && j ? 2 : 1)
   for (let i = 0; i < 3; i++) img.rect(x0 + (15.8 + i * 1.2) * k5, K + .0234, .0039, .0039, i ? hex('#4c4a35') : hex('#6fae55'), .9)
   for (let i = 0; i < 8; i++) img.blotch(r(.03, .36), K + r(.03, .13), r(.012, .03), r(.008, .016), GRIME, .28, 330 + i)
-  // Note, mouse, darkness, cable.
-  img.rect(.42, .91, .08, .08, hex('#cfc070'), 1, .06, 40); img.rect(.42, .91, .08, .0156, hex('#b5a557'), .5); write(img, 'nej', .4336, .9336, hex('#23283a'), .95)
-  img.blotch(.49, .98, .02, .02, hex('#9c8a48'), .5, 41)
+  // Mouse, cable.
   recolour(img, .52, .91, .07, .12, base, '#c2b58b'); img.rect(.5537, .91, .0039, .045, SEAM, .85); img.rect(.52, .953, .07, .0039, SEAM, .8); img.blotch(.555, .99, .034, .04, GRIME, .5, 42); img.blotch(.54, .93, .012, .015, GRIME, .35, 43); img.blotch(.57, .93, .012, .015, GRIME, .35, 44)
-  img.rect(.6, .9, .1, .12, hex('#2b271e'), 1, .1, 45); img.rect(.72, .78, .1, .24, hex('#8f866c'), 1, .1, 46)
+  img.rect(.72, .78, .1, .24, hex('#8f866c'), 1, .1, 46)
   img.paint(SUN, (x, y) => .2 * fbm(x * 9, y * 9, 47), .72, .44, .94, .76)
-  await save(img, 'pc', 64)
+  // Underneath, `front`: twice the detail, because the `pc` camera all but touches it.
+  const front = await monitorFront(base, SUN, SEAM, LIGHT), all = new Img(img.w, img.h + front.h, NEAR)
+  all.d.set(img.d); all.d.set(front.d, img.d.length)
+  await save(all, 'pc', 96)
+}
+/** Monitor front .36 x .31 at (0, 0), note .08 x .08 at (.365, 0), darkness .11 x .11 at (.365, .09). `t` counts texels: small parts are drawn on the grid, where pc.py has them standing out. */
+async function monitorFront(base: string, SUN: RGB, SEAM: RGB, LIGHT: RGB) {
+  const ppm = 2 * NEAR, img = await surface('plastic', 246, 161, ppm, base, 6, 4), r = rng(301)
+  const t = (x: number, y: number, w: number, h: number, c: RGB | string, a = 1) => img.rect(x / ppm, y / ppm, w / ppm, h / ppm, typeof c === 'string' ? hex(c) : c, a)
+  // Glass opening .04-.32 by .035-.25. Yellowed from the top, dirty low down.
+  img.paint(SUN, (x, y) => mix(.34, .04, y / .31) * mix(.6, 1.2, fbm(x * 8, y * 8, 3)), 0, 0, .36, .31)
+  rim(img, 0, 0, .36, .31, .004, LIGHT, .5, 4)
+  img.blotch(.31, .29, .05, .03, GRIME, .3, 5); img.blotch(.02, .16, .025, .07, GRIME, .24, 6); img.blotch(.345, .1, .02, .06, GRIME, .2, 7)
+  img.paint(GRIME, (x, y) => { const d = Math.max(.04 - x, x - .32, .035 - y, y - .25); return d > 0 && d < .012 ? .32 * (1 - d / .012) * noise(x * 60, y * 60, 9) : 0 }, 0, 0, .36, .31)
+  for (let i = 0; i < 4; i++) img.streak(r(.03, .33), r(.0, .25), r(.03, .08), .008, GRIME, .22, 310 + i)
+  /** Lit from above: light top edge, dark foot, and a shadow on whatever is behind. */
+  const cap = (x: number, y: number, w: number, h: number, c: string, shadow = 2) => {
+    t(x + 1, y + h, w, shadow, INK, .3); t(x, y + h, w, 1, INK, .45)
+    t(x, y, w, h, c); t(x, y, w, 1, LIGHT, .85); t(x, y + 1, 1, h - 2, LIGHT, .35); t(x + w - 1, y + 1, 1, h - 1, SEAM, .35); t(x, y + h - 1, w, 1, SEAM, .6)
+  }
+  const well = (x: number, y: number, w: number, h: number) => { // the frame round a group of buttons, and its dark floor
+    t(x, y + h, w + 1, 1, INK, .3); t(x, y, w, h, '#bdb189'); t(x, y, w, 1, LIGHT, .8); t(x, y + h - 1, w, 1, SEAM, .45); t(x + w - 1, y, 1, h, SEAM, .3)
+    t(x + 2, y + 2, w - 4, h - 4, '#5f563e'); t(x + 2, y + 2, w - 4, 1, INK, .5); t(x + 1, y + h - 2, w - 2, 1, LIGHT, .4)
+  }
+  cap(10, 139, 28, 9, '#aca281', 1); [...'DATOR'].forEach((ch, i) => SMALL[ch].forEach((row, y) => [...row].forEach((on, x) => { if (on === '1') t(14 + i * 4 + x, 141 + y, 1, 1, '#5d5540', hash(i * 9 + x, y, 8) > .12 ? .8 : .35) }))) // a badge from nobody
+  well(103, 138, 43, 12); for (let i = 0; i < 4; i++) { cap(106 + i * 10, 141, 7, 6, '#c3b78f', 1); t(108 + i * 10, 135, 3, 1, SEAM, .7); if (i % 2) t(109 + i * 10, 134, 1, 3, SEAM, .7) }
+  t(149, 143, 2, 3, '#5fae4c'); t(149, 143, 1, 1, '#c4eba0'); t(149, 146, 2, 1, INK, .4); t(149, 142, 2, 1, INK, .35)
+  well(153, 135, 18, 15); cap(156, 138, 12, 9, '#c3b78f', 1); img.blotch(162 / ppm, 143 / ppm, .009, .007, GRIME, .4, 45); t(162, 140, 1, 3, SEAM, .8); t(160, 141, 1, 3, SEAM, .7); t(164, 141, 1, 3, SEAM, .7); t(161, 144, 3, 1, SEAM, .7) // greasy, with the sign for power
+  // The note, in felt pen.
+  const N = .365, PEN = hex('#23283a'), pen = (...p: number[]) => { for (let i = 0; i + 3 < p.length; i += 2) img.line(N + p[i], p[i + 1], N + p[i + 2], p[i + 3], .0022, PEN, .92) }
+  img.rect(N, 0, .08, .08, hex('#cfc070'), 1, .05, 40); img.rect(N, 0, .08, .0156, hex('#b5a557'), .45); img.blotch(N + .07, .07, .02, .02, hex('#9c8a48'), .5, 41); img.line(N + .003, .052, N + .078, .047, .001, hex('#a8984e'), .6)
+  pen(.0145, .0255, .0155, .042); pen(.0155, .031, .020, .0265, .025, .027, .027, .031, .0275, .0425)
+  pen(.034, .0345, .0445, .0325, .043, .0275, .039, .026, .035, .029, .0335, .036, .036, .041, .041, .0425, .046, .040)
+  pen(.056, .0275, .0565, .046, .054, .0515, .050, .0525, .047, .050); pen(.0555, .0205, .0562, .0215)
+  img.rect(.363, .088, .12, .12, hex('#2b271e'), 1, .1, 45)
+  return img
 }
 
 /** Window, curtains, plant and radiator. */
@@ -500,7 +526,12 @@ async function windowSet() {
   for (const x of [.42, .51]) { // flaking from about a third up, worst at the sill
     img.paint(BARE, (px, py) => (fbm(px * 34, py * 14, 15) > 1.02 - .46 * clamp((py - .72) / .58) ? .9 : 0), x, .6, x + .08, 1.3); img.paint(INK, (px, py) => { const q = fbm(px * 34, py * 14, 15) - 1.02 + .46 * clamp((py - .72) / .58); return q < 0 && q > -.035 ? .5 : 0 }, x, .6, x + .08, 1.3)
   }
-  img.paint(BARE, (x, y) => (fbm(x * 55, y * 22, 17) > .56 ? .8 : 0), .69, 0, .77, 1.5); img.paint(hex('#5d5a45'), (x, y) => .5 * clamp(fbm(x * 16, y * 9, 18) * 2 - .8), .69, 0, .77, 1.5) // rot-grey below
+  // Bottom: whole paint, but for a few big chips at the edges and joints. [along, half length, across, half width]; the rail is .056 across from .694, the sash above it .036 and runs backwards.
+  for (const [cy, ly, cx, wx] of [[.13, .06, .696, .016], [.40, .075, .751, .020], [.50, .035, .696, .013], [.85, .06, .694, .026], [1.03, .05, .751, .017], [1.235, .05, .694, .017], [1.38, .06, .697, .018]]) {
+    const edge = (px: number, py: number) => Math.hypot((px - cx) / wx, (py - cy) / ly) + (noise(px * 90, py * 40, 17) - .5) * 1.1
+    img.paint(INK, (px, py) => (edge(px - .002, py) < 1.12 ? .5 : 0), .69, cy - .1, .77, cy + .1); img.paint(BARE, (px, py) => (edge(px, py) < 1 ? .92 : 0), .69, cy - .1, .77, cy + .1); img.paint(hex('#c7b286'), (px, py) => (edge(px + .003, py) < .55 ? .5 : 0), .69, cy - .1, .77, cy + .1)
+  }
+  img.paint(hex('#5d5a45'), (x, y) => .5 * clamp(fbm(x * 16, y * 9, 18) * 2 - .8) * .5, .69, 0, .77, 1.5) // rot-grey below
   // Sill .17 deep, y along it. Off-white, rings from pots, dead flies.
   recolour(img, .79, 0, .18, 1.5, base, '#c4bb9f'); img.rect(.79, 0, .012, 1.5, GRIME, .35, .6, 19); rim(img, .79, 0, .18, 1.5, .005, hex('#8a7452'), .5, 20)
   for (const y of [.4, 1.02, 1.07]) img.paint(hex('#7a5a36'), (px, py) => (Math.abs(Math.hypot(px - .885, py - y) - .045) < .004 && noise(px * 60, py * 60, 3) > .35 ? .5 : 0), .79, y - .08, .97, y + .08)
@@ -596,17 +627,19 @@ async function bookcase() {
 
 /** What hangs on the walls: the figurine shelf and the seven frames. */
 async function hangings() {
-  const base = '#bd9d6c', img = await atlas(.72, .5, base, 6, 6), r = rng(801), GRAIN = hex('#94683a'), PALE = hex('#e0c48c')
+  const base = '#bd9d6c', img = await atlas(.72, .5, base, 6, 6, 2 * NEAR), r = rng(801), GRAIN = hex('#94683a'), PALE = hex('#e0c48c')
   const grain = (y0: number, y1: number, seed: number, a: number) => img.paint(GRAIN, (x, y) => a * clamp(noise((y + .012 * noise(x * 5, y * 6, seed)) * 150, x * 3, seed) * 2.4 - 1.05), 0, y0, .72, y1)
-  grain(0, .2, 1, .7); grain(.2, .36, 2, .7); grain(.43, .455, 3, .8)
+  grain(0, .165, 1, .7); grain(.2, .36, 2, .7); grain(.43, .455, 3, .8)
   const knot = (x: number, y: number, s: number) => { img.paint(hex('#6d4422'), (px, py) => { const d = Math.hypot((px - x) / 1.6, py - y); return d < s ? .85 : d < s * 1.8 ? .3 : 0 }, x - .05, y - .05, x + .05, y + .05) }
-  knot(.22, .045, .006); knot(.58, .12, .005); knot(.1, .3, .007); knot(.47, .26, .005); knot(.37, .18, .004)
+  knot(.22, .045, .006); knot(.58, .12, .005); knot(.1, .3, .007); knot(.47, .26, .005)
   // Top .70 x .16 at (0, 0), front edge down. Dust, and a clean disc for every figurine, moved a little since last time.
   const feet = [.095, .265, .435, .605], DUSTY = hex('#a39a82')
   img.paint(DUSTY, (x, y) => mix(.6, .92, fbm(x * 16, y * 16, 5)) * mix(.8, 1, hash(x * 999 | 0, y * 999 | 0, 6)) * (feet.some((f, i) => Math.hypot(x - f, y - .08) < .042 || Math.hypot(x - f - [.007, -.004, .006, -.008][i], y - .08 - [.003, .006, -.004, .004][i]) < .04) ? .12 : 1), 0, 0, .7, .16)
   for (const f of feet) img.paint(hex('#c2baa2'), (x, y) => (Math.abs(Math.hypot(x - f, y - .08) - .0435) < .002 ? .55 * noise(x * 60, y * 60, 7) + .2 : 0), f - .05, .03, f + .05, .13)
   // Front edge .70 x .02 at (0, .17). Underside .70 x .16 at (0, .2).
-  img.rect(0, .17, .7, .0039, PALE, .6, .4, 3); img.rect(0, .186, .7, .004, GRIME, .35, .3, 4); img.blotch(.3, .28, .12, .05, GRIME, .16, 5); img.blotch(.62, .3, .06, .05, GRIME, .2, 6)
+  // The front is seen from half a metre: long thin year rings that hardly wander, a light arris, dirt along the bottom.
+  img.paint(GRAIN, (x, y) => .65 * clamp(noise(x * 2.2, (y + .0025 * noise(x * 4, 3, 21)) * 420, 22) * 2.6 - 1.2), 0, .165, .72, .195); img.paint(PALE, (x, y) => .3 * clamp(noise(x * 1.6, (y + .0025 * noise(x * 4, 3, 21)) * 260, 23) * 2 - 1), 0, .165, .72, .195)
+  img.rect(0, .168, .7, .0039, PALE, .55); img.rect(0, .1875, .7, .004, GRIME, .3, .3, 4); img.blotch(.3, .28, .12, .05, GRIME, .16, 5); img.blotch(.62, .3, .06, .05, GRIME, .2, 6)
   // Frame mouldings, .72 long: black at .37, gold at .40, pine at .43, outer edge up.
   recolour(img, 0, .37, .72, .025, base, '#2f2b25'); img.rect(0, .3711, .72, .0039, hex('#4e483d'), .6, .3, 7); img.rect(0, .3867, .72, .0039, INK, .6)
   recolour(img, 0, .4, .72, .025, base, '#a98b45'); img.rect(0, .4023, .72, .0039, hex('#d8bf78'), .75, .3, 8); img.rect(0, .4102, .72, .0039, hex('#6d5424'), .7, .2, 9); img.rect(0, .418, .72, .0039, hex('#d0b56c'), .55, .5, 10)

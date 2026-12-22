@@ -95,8 +95,8 @@ const pages = (x, y, w, h, across) => `<rect x="${x}" y="${y}" width="${w}" heig
   const t = rnd(), o = .12 + rnd() * .3, c = rnd() < .6 ? '#7d6536' : '#e6d8b0', wd = .6 + rnd() * 1.3
   return `<path d="${across ? `M${x},${y + t * h}h${w}` : `M${x + t * w},${y}v${h}`}" stroke="${c}" stroke-width="${wd}" opacity="${o}"/>`
 }).join('')
-$('#cloth').innerHTML = `<defs><pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,.75H1.5M1.5,2.25H3" stroke="#fff" stroke-width=".9" opacity=".1"/><path d="M2.25,0V1.5M.75,1.5V3" stroke="${look.shade}" stroke-width=".9" opacity=".22"/></pattern></defs>
-<rect width="1024" height="512" fill="${look.cloth}"/>`
+$('#cloth').innerHTML = `<defs><pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,.75H1.5M1.5,2.25H3" stroke="#fff" stroke-width=".9" opacity=".035"/><path d="M2.25,0V1.5M.75,1.5V3" stroke="${look.shade}" stroke-width=".9" opacity=".075"/></pattern></defs>
+<rect width="1024" height="512" fill="${look.cloth}"/><rect width="1024" height="512" fill="url(#weave)"/>` // under the print: over it, it read as a screen door
 
 const corners = [[0, 0], [0, 440], [670, 0], [670, 440]], folds = [300, 370]
 const extra = [
@@ -109,7 +109,6 @@ $('#wear').innerHTML = `<defs>${ragged('worn', n + 3, .5)}${ragged('faint', n + 
 <linearGradient id="joint"><stop offset="0" stop-color="${look.shade}" stop-opacity="0"/><stop offset=".5" stop-color="${look.shade}" stop-opacity=".5"/><stop offset=".68" stop-color="${look.shade}" stop-opacity=".12"/><stop offset=".8" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
 <g style="mix-blend-mode:multiply"><rect width="670" height="440" filter="url(#dirt)" opacity=".5"/></g><rect width="670" height="440" filter="url(#sun)" opacity=".28"/>
 <rect x="283" width="14" height="440" fill="url(#joint)"/><rect x="373" width="14" height="440" fill="url(#joint)"/>
-<rect width="1024" height="512" fill="url(#weave)"/>
 ${extra}
 <g filter="url(#faint)" opacity=".6" style="--rub:${look.rub}"><path d="M0,0H670M0,440H670M0,0V440M670,0V440" stroke="#000" stroke-width="6"/>${folds.map(x => `<path d="M${x},0V440" stroke="#000" stroke-width="4"/><path d="M${x},0V26M${x},414V440" stroke="#000" stroke-width="9"/>`).join('')}</g>
 <g filter="url(#worn)" style="--rub:#cbbd9c">${corners.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13"/>`).join('')}${folds.map(x => `<circle cx="${x}" cy="0" r="5"/><circle cx="${x}" cy="440" r="5"/>`).join('')}</g>
