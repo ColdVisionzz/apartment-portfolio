@@ -739,7 +739,7 @@ test.describe('phone', () => {
     expect(seen).not.toContain('figurine_4')
   })
 
-  test('diplomas: the others go dull while one is close, and Back shows the one last looked at', async ({ page }) => {
+  test('diplomas: the others fade away while one is close, and Back shows the one last looked at', async ({ page }) => {
     await open(page, '/?still=1#diplomas')
     /** Mean brightness of a patch of paper. */
     const paper = (x: number, y: number) => page.evaluate(([x, y]) => {
@@ -755,7 +755,7 @@ test.describe('phone', () => {
     await page.keyboard.press('Escape')
     const b = (await page.evaluate(() => window.__STAGE!.box('frame_7')))!
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
-    expect(await wall() === before).toBe(true) // bright again
+    expect(await wall() === before).toBe(true) // all back
   })
 
   test('in another view a sideways drag leans, and letting go straightens', async ({ page }) => {

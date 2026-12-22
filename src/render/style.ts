@@ -83,7 +83,7 @@ export const ROOM: SceneStyle & {
     hub: {
       landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }),
       portrait: pose(.45, 1.6, 4.3, { yaw: -9, pitch: -8, fov: 65 }),
-      slide: [pose(-.95, 1.6, 4.3, { yaw: 21, pitch: -8, fov: 65 }), pose(1.1, 1.6, 4.3, { yaw: -17, pitch: -8, fov: 65 })], drag: 1.7,
+      slide: [pose(-.95, 1.6, 4.3, { yaw: 21, pitch: -8, fov: 65 }), pose(.5, 1.6, 3.4, { yaw: -40, pitch: -8, fov: 65 })], drag: 1.7,
     },
     cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },
     bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), portrait: books(-1.775), slide: [books(-1.775), books(-1.5)], drag: .45 }, // four spines fill a phone; the end of the bookcase is a short slide away
@@ -104,11 +104,9 @@ export const ROOM: SceneStyle & {
 /** Cameras worked out from the model: how much of the picture the thing fills. `down` is degrees, `shift` puts it in the upper part. */
 export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 } },
-  frame: { landscape: { fill: .86, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 } },
+  frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 } },
 }
 
-/** The other diplomas while one is close: how much of their print is left, and the dull tone that covers it. Dark enough for the buttons on top, light enough to still be a frame. */
-export const NEIGHBOUR = { left: .03, cover: '#12110c' }
 
 /** Outside the window. `seen` is how clearly the blocks show through the haze, `lit` the share of lit windows. */
 export const OUTSIDE: Record<Time, { block: string; lit: number; haze: Record<Sky['weather'], [colour: string, seen: number]> }> = {

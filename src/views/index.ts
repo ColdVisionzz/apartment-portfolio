@@ -1,8 +1,8 @@
-import { AmbientLight, Box3, Color, DirectionalLight, MathUtils, Mesh, Vector3, type MeshLambertMaterial, type Object3D, type Scene } from 'three'
+import { AmbientLight, Box3, DirectionalLight, MathUtils, Mesh, Vector3, type MeshLambertMaterial, type Object3D, type Scene } from 'three'
 import { lines, names } from '../content/content'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
-import { DOOR, FACE, NEIGHBOUR, OVERCAST, ROOM, type Framing, type Light, type Pose, type SceneStyle } from '../render/style'
+import { DOOR, FACE, OVERCAST, ROOM, type Framing, type Light, type Pose, type SceneStyle } from '../render/style'
 import type { Hotspot, ViewId } from '../types'
 import type { Live } from '../world/outside'
 import { buildRoom } from '../world/room'
@@ -75,17 +75,17 @@ function facingFrame(o: Object3D): Framing {
   return facing(centre, new Vector3(1, 0, 0), size.z, size.y, FACE.frame)
 }
 
-/** Turns the light down on all diplomas but one. Each gets its own copy of its materials, the first time, when their pictures are in. */
+/** Fades away all diplomas but one, so no other print lies behind it or the buttons. Each gets its own copy of its materials, the first time, when their pictures are in. */
 function dimmer(all: Object3D[]) {
-  const own = all.map(o => ({ id: o.name, o, level: 1, mats: [] as { m: MeshLambertMaterial; full: Color }[] }))
+  const own = all.map(o => ({ id: o.name, o, level: 1, mats: [] as MeshLambertMaterial[] }))
   return (id: string | null, step: number) => {
     let moved = false
     for (const f of own) {
       const want = !id || f.id === id ? 1 : 0
       if (f.level === want) continue
-      if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push({ m, full: m.color.clone() }) } })
+      if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push(m) } })
       f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
-      f.mats.forEach(({ m, full }) => { m.color.copy(full).multiplyScalar(MathUtils.lerp(NEIGHBOUR.left, 1, f.level)); m.emissive.set(NEIGHBOUR.cover).multiplyScalar(1 - f.level) })
+      f.o.visible = f.level > 0; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
     }
     return moved
   }
