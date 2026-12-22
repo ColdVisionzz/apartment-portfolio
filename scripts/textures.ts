@@ -135,9 +135,7 @@ async function wallpaper() {
     a = Math.round(a * 3) / 3 * 1.15 * mix(.8, 1, hash(x, y, 3)) // one flat ink that didn't take everywhere
     const n = (hash(x, y, 9) - .5) * 6 + (strip ? 2.5 : -1), i = (y * size + x) * 4
     for (let k = 0; k < 3; k++) img.d[i + k] = mix(g[k], p[k], a) + n
-    const s = x % (size / 2) // the joint: a dark gap, then a pale paper edge
-    if (s === 0) for (let k = 0; k < 3; k++) img.d[i + k] *= .6
-    if (s === 1) for (let k = 0; k < 3; k++) img.d[i + k] = mix(img.d[i + k], [116, 124, 92][k], .32)
+    if (x % (size / 2) === 0) for (let k = 0; k < 3; k++) img.d[i + k] *= .77 // the joint: a hairline, one texel
   }
   await save(img, 'wallpaper', COLOURS)
 }
@@ -230,7 +228,6 @@ async function wearRoom() {
   img.blotch(3.72, 1.52, .42, .24, GRIME, .4, 17); img.blotch(4.1, 1.42, .2, .26, GRIME, .28, 18); img.blotch(2.72, 1.62, .2, .16, GRIME, .36, 19)
   for (let i = 0; i < 26; i++) img.blotch(r(.2, 4.5), r(.2, 2.2), r(.05, .22), r(.05, .2), [GRIME, pale, wet][Math.floor(r(0, 3))], r(.2, .42) * STAINS, 100 + i)
   for (let i = 0; i < 34; i++) img.streak(r(.1, 4.5), r(0, 1.2), r(.3, 1.1), r(.01, .03), GRIME, r(.25, .5) * STAINS, 140 + i)
-  for (const x of [2.65, 3.18, 3.71]) img.rect(x - .004, 0, .012, 2.5, hex('#8d9470'), .4, .6, x * 10) // joints lifting
   await save(img, 'wear-room', 64, 15)
 }
 
@@ -277,6 +274,18 @@ const ribs = (img: Img) => {
   img.paint(hex('#3f3d36'), x => (Math.floor(x * img.ppm + .01) % 4 === 0 ? .62 : 0))
   for (let i = 0; i < 90; i++) img.d.set(hex('#7d786a'), Math.floor(hash(i, 2, 3) * img.w * img.h) * 4) // grit
 }
+/** Cheap white mug. The picture is the lathe of mug.py unrolled: x runs once around it, y goes from the inside bottom up over the rim and down to the foot. */
+const glaze = (img: Img) => {
+  const TEA = hex('#a08a55'), CLAY = hex('#7d6248')
+  img.rect(0, 0, .25, .034, hex('#3a2416'), .93, .15, 4) // dried coffee
+  img.paint(hex('#3a2416'), (x, y) => (y < .034 + noise(x * 40, 0, 8, 10) * .014 ? .8 : 0), 0, .034, .25, .05)
+  img.paint(TEA, (x, y) => mix(.5, .2, (y - .034) / .084) * mix(.6, 1, noise(x * 60, y * 60, 5, 15)), 0, .034, .25, .118)
+  img.paint(TEA, (x, y) => (y < .121 + noise(x * 32, 0, 6, 8) * .009 ? .3 : 0), 0, .117, .25, .131) // rim, and where the lips went
+  img.rect(0, .211, .25, .039, hex('#b9a27c'), .9, .1, 7) // foot without glaze
+  img.rect(CHIP - .004, .1165, .008, .0075, CLAY, .95); img.rect(CHIP, .124, .004, .004, CLAY, .8)
+}
+/** Around the rim, metres. Faces the visitor. */
+const CHIP = .182
 
 const flat = { src: 'plastic' }
 const jobs: Record<string, () => Promise<void>> = {
@@ -295,7 +304,7 @@ const jobs: Record<string, () => Promise<void>> = {
   chair: tiling('chair', .5, '#5e4632', 14, 5, { ...flat, extra: smudge }),
   frame: tiling('frame', .5, '#cfc8b4', 4, 5, flat),
   screen: tiling('screen', .5, '#23271f', 6, 5, flat),
-  mug: tiling('mug', .25, '#b7a986', 12, 5, { ...flat, extra: smudge }),
+  mug: tiling('mug', .25, '#e9e6da', 1.5, 1.5, { ...flat, extra: glaze }),
 }
 for (const [name, run] of Object.entries(jobs)) {
   if (only.length && !only.includes(name)) continue

@@ -69,38 +69,40 @@ for i in range(4): k = (i+1)%4; s.face([sp(a[i],yf),sp(a[k],yf),sp(a[k],yf-ft),s
 s.tube([(-fw/2+.004,yf+.0005,tz+.001),(fw/2-.004,yf+.0005,tz+.001)], .0036, 6)
 flap = s.make('flap_slot', door, (0, yf, tz), (math.radians(-TILT), 0, 0))
 
-# CV: ONE sheet folded in three. A flat packet, level for two thirds, bent down for the last, its rounded fold in front.
-cv = Mesh(); CW, IN, OUT, BEND = .19, .035, .130, 37; nx = 3
-ts = [(-IN,0), (.030,0), (.072,.0), (.086,.35), (.097,.9), (.112,1), (OUT-.004,1.05)]      # length outside the slot, share of the bend
-us_ = [0,.34,.68,1]; p = V((0,IN,oz0+.0040)); spine = []
-for k,(l,b) in enumerate(ts):
-    an = math.radians(BEND*b + .8)
-    if k: d = l-ts[k-1][0]; am = (an+spine[-1][1])/2; p = p + V((0,-math.cos(am)*d,-math.sin(am)*d))
-    spine.append((p.copy(), an, l))
-def cvp(k, u, s, ahead=0.):
-    """Point on the packet: k along the spine, u across, s -1..1 through the thickness, ahead past the end."""
-    q, an, l = spine[k]; t = max(0,l)/OUT; e = 2*u-1
-    h = .0031 + (.0008+.0007*e)*t**2                                                        # it springs open a little, more on the right
-    d, n = V((0,-math.cos(an),-math.sin(an))), V((0,-math.sin(an),math.cos(an)))
-    r = q + n*h*s + d*h*ahead
-    return V((e*CW/2 - .003 + .022*(l+IN) - .004*t, r.y + e*.0022*t, r.z + .0014*t*(1-e*e) + .0022*e*t))
-K = len(ts); vv = lambda k: 1-(ts[k][0]+IN)/(OUT+IN)*.97
+# CV: ONE sheet folded in three, pushed in crooked. The packet slopes out of the slot, its left corner droops and its right corner curls up.
+cv = Mesh(); CW, IN, OUT = .19, .035, .150
+ls = [-IN, .028, .065, .095, .115, .134, OUT]; us_ = [0,.22,.42,.60,.75,.86,.94,1]; K, nx = len(ls), len(us_)-1    # length outside the slot, places across
+YAW, ROLL = math.radians(7), math.radians(2)
+def pitch(l, u):
+    """Degrees below level: droops more and more on the left, turns up on the right."""
+    t = max(0, l-.03)/(OUT-.03)
+    return 7.5 + 3*t - 26*t**3*u**1.5 - 44*t**2.5*u**10
+def spine(k, u):
+    y, z = IN, oz0+.0118
+    for i in range(1, k+1):
+        d = ls[i]-ls[i-1]; a = math.radians((pitch(ls[i-1],u)+pitch(ls[i],u))/2); y -= math.cos(a)*d; z -= math.sin(a)*d
+    x = (u-.5)*CW
+    return V((x*math.cos(ROLL) + y*math.sin(YAW) + .009, y + x*math.sin(YAW)*min(1,max(0,-y)/.05), z + x*math.sin(ROLL)))
+SP = [[spine(k,u) for u in us_] for k in range(K)]
+def cvp(k, j, s, ahead=0.):
+    """Point on the packet: k along, j across, s -1..1 through the thickness, ahead past the end."""
+    along = (SP[min(k+1,K-1)][j]-SP[max(k-1,0)][j]).normalized(); across = (SP[k][min(j+1,nx)]-SP[k][max(j-1,0)]).normalized()
+    n = across.cross(-along).normalized(); n = n if n.z > 0 or k == K-1 and n.y > 0 else -n
+    h = .0016 + .0008*max(0,ls[k])/OUT
+    return SP[k][j] + n*h*s + along*h*ahead
+vv = lambda k: 1-(ls[k]+IN)/(OUT+IN)*.97
 blank = lambda n, m: [[(.10+.8*i/n, .018+.03*q/m) for i in range(n+1)] for q in range(m+1)]
-for k in range(K-1):                                                                         # upper face, light
-    cv.grid([[cvp(k+1,u,1) for u in us_],[cvp(k,u,1) for u in us_]], [[(u,vv(k+1)) for u in us_],[(u,vv(k)) for u in us_]], 'print_cv', True, 1.0 if k < 3 else .93)
-arc = [math.radians(a) for a in (90,40,-10,-50,-90)]                                         # the fold
-fold = [[cvp(K-1,u,math.sin(a),1.15*math.cos(a)) for u in us_] for a in arc]
-for q,sh in enumerate((.70,.55,.46,.42)): cv.grid([fold[q+1],fold[q]], blank(nx,1), 'print_cv', False, sh)
-cv.grid([[cvp(k,u,-1) for u in us_[::-1]] for k in range(K)][::-1], blank(nx,K-1), 'print_cv', True, .45)
-for u, right in ((0,False),(1,True)):                                                        # three plies seen from the side
-    for (a,b,sh) in ((1,.66,.85),(.66,.16,.3),(.16,-.16,.7),(-.16,-.66,.3),(-.66,-1,.6)):
-        lo, hi = [cvp(k,u,b) for k in range(K)], [cvp(k,u,a) for k in range(K)]
-        if right: lo, hi = lo[::-1], hi[::-1]
-        cv.grid([lo,hi], blank(K-1,1), 'print_cv', False, sh)
-    ring = [cvp(K-1,u,math.sin(a),1.15*math.cos(a)) for a in arc]
-    cv.face(ring if not right else ring[::-1], [(.1+.01*i,.02+.004*(i%2)) for i in range(5)], 'print_cv', False, .6)
+J = range(nx+1)
+cv.grid([[cvp(k,j,1) for j in J] for k in range(K)][::-1], [[(us_[j],vv(k)) for j in J] for k in range(K)][::-1], 'print_cv', True, 1.0)     # upper face, light
+cv.grid([[cvp(k,j,-1) for j in J[::-1]] for k in range(K)][::-1], blank(nx,K-1), 'print_cv', True, .4)                                    # underside
+fold = [[cvp(K-1,j,s,a) for j in J] for s,a in ((1,0),(0,1),(-1,0))]                         # the fold in front
+for q,sh in enumerate((.62,.45)): cv.grid([fold[q+1],fold[q]], blank(nx,1), 'print_cv', False, sh)
+for j in (0,nx):
+    lo, hi = [cvp(k,j,-1) for k in range(K)], [cvp(k,j,1) for k in range(K)]
+    cv.grid([lo,hi] if not j else [lo[::-1],hi[::-1]], blank(K-1,1), 'print_cv', False, .6)
+    end = [fold[q][j] for q in range(3)]; cv.face(end if j else end[::-1], [(.1,.02),(.11,.024),(.12,.02)], 'print_cv', False, .6)
 cvo = cv.make('cv', door, (0, 0, oz0))
-tip = fold[3][1]
+tip = [[round(c,4) for c in SP[K-1][j]] for j in J]; clear_ = [round(cvp(1,j,1).z,4) for j in J]
 
 # worn sticker, low enough to clear the paper as seen from standing height
 stk = Mesh(); KZ, KW, KH, rot = .570, .25, .06, math.radians(-1.3); us, vs_ = [0,.3,.72,.88,1], [0,.35,.7,1]
@@ -130,6 +132,6 @@ frame = fr.make('door_frame', root, (0,0,0), (0, math.radians(.0), 0))
 objs = [door, slot, handle, flap, cvo, sticker, frame]
 ao(objs, dist=.10, low=.35, lows=dict(cv=.8))
 soften(door, ('door_front',), .5); soften(frame, ('frame',), .3); soften(sticker, ('print_sticker',), .4)
-result = dict(tris=tris(), total=sum(tris().values()), tip=list(tip), cv=openness(cvo), frame_volume=openness(frame))
+result = dict(tris=tris(), total=sum(tris().values()), tip=tip, clear=clear_, cv=openness(cvo), frame_volume=openness(frame))
 assert result['frame_volume'][1] > 0 and result['total'] <= 900, result
 export('door')
