@@ -17,7 +17,7 @@ const SURFACES: Record<string, Surface> = {
   // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine swaps the two screens.
   tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, screen_pc: { file: 'desktop', print: true }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
   'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
-  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy: { file: 'toy', tile: .125 }, toy_lamp: { file: 'toy_lamp' },
+  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_1: { file: 'toy_1', sharp: 'toy_1.webp' }, toy_2: { file: 'toy_2', sharp: 'toy_2.webp' }, toy_3: { file: 'toy_3', sharp: 'toy_3.webp' }, toy_4: { file: 'toy_4', sharp: 'toy_4.webp' }, toy_lamp: { file: 'toy_lamp' },
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
   book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
   print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true }, print_calendar: { file: 'calendar', print: true },
@@ -34,7 +34,7 @@ export function createAssets(maxAnisotropy: number) {
   const job = <T>(p: Promise<T>) => { jobs.push(p.then(() => { done++ })); return p }
 
   async function texture(file: string, print?: boolean) {
-    const t = await new TextureLoader().loadAsync(`/textures/${print ? 'print/' : ''}${file}.png`)
+    const t = await new TextureLoader().loadAsync(`/textures/${print ? 'print/' : ''}${file.includes('.') ? file : file + '.png'}`)
     t.flipY = false; t.colorSpace = SRGBColorSpace
     return t
   }

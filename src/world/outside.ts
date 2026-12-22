@@ -10,22 +10,21 @@ const RATE = 12 // pictures a second for rain and snow
 /** The pane and all that is behind it: three rows of slab blocks in the haze, found by following the eye through the glass, so they shift as the view leans. */
 export function createOutside(w: number, h: number, calm: boolean) {
   const uniforms = {
-    haze: { value: new Color() }, block: { value: new Color() }, ground: { value: new Color() },
+    haze: { value: new Color() }, block: { value: new Color() },
     seen: { value: 0 }, lit: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },
   }
   const pane = new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec3 at; void main(){ vec4 p = modelMatrix * vec4(position, 1.); at = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */`
-      varying vec3 at; uniform vec3 haze, block, ground; uniform float seen, lit, rain, snow, time;
+      varying vec3 at; uniform vec3 haze, block; uniform float seen, lit, rain, snow, time;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      const float DOWN = -13.; // the street: this is the fifth floor
+      const float DOWN = -13.; // the street: this is the fifth floor. No camera can see that far down, so the blocks have no foot
       vec3 row(vec3 c, vec3 dir, float far, float clear, float seed){
         vec2 p = at.xy + dir.xy / -dir.z * far;
         float wide = 47., n = floor(p.x / wide + seed), kind = floor(hash(vec2(n, seed)) * 3.), x = p.x - (n + .5 - seed) * wide, y = p.y - DOWN;
         vec2 size = kind < 1. ? vec2(20., 21.6) : kind < 2. ? vec2(11., 29.7) : vec2(21., 13.5);
         float k = seen * clear;
-        if (y < 0.) return mix(c, ground, k);
         if (abs(x) > size.x || y > size.y + .7) return c;
         vec2 cell = floor(vec2(x / 3.1, y / 2.7)), f = fract(vec2(x / 3.1, y / 2.7));
         bool roof = y > size.y, pane = !roof && f.x > .24 && f.x < .72 && f.y > .34 && f.y < .84;
@@ -49,10 +48,10 @@ export function createOutside(w: number, h: number, calm: boolean) {
           if (g < .34) c = y < .02 ? c * .72 : y < .3 ? mix(c, haze * 1.12 + .02, .5 * (1. - y / .3)) : c;
         }
         if (snow > 0.) for (float i = 0.; i < 3.; i++) {
-          float s = 9. + i * 5.; vec2 q = px + vec2(3. * sin(time * .7 + i * 2.), time * (16. + i * 11.)), cell = floor(q / s);
-          vec2 spot = floor(vec2(hash(cell + i * 9.), hash(cell.yx + i * 5. + 40.)) * (s - 2.)), d = mod(q, s) - spot;
-          float big = 1. + step(1., i);
-          if (hash(cell + 70. + i) < .6 && d.x >= 0. && d.y >= 0. && d.x < big && d.y < big) c = mix(c, haze * .45 + vec3(.42, .43, .42), .85);
+          float s = 17. + i * 8.; vec2 q = px + vec2(3. * sin(time * .7 + i * 2.), time * (16. + i * 11.)), cell = floor(q / s);
+          vec2 spot = floor(vec2(hash(cell + i * 9.), hash(cell.yx + i * 5. + 40.)) * (s - 5.)) + 2., d = mod(q, s) - spot;
+          // Soft at the rim and never brighter than a lit window, or they are stars.
+          if (hash(cell + 70. + i) < .6) c = mix(c, haze * .9 + .16, .7 * smoothstep(1.6 + i * .5, .3, length(d - .5)));
         }
         gl_FragColor = vec4(c, 1.);
       }`,
@@ -63,7 +62,7 @@ export function createOutside(w: number, h: number, calm: boolean) {
     mesh: pane, box: new Box3(),
     set({ time, weather }: Sky) {
       const o = OUTSIDE[time], [colour, seen] = o.haze[weather]
-      uniforms.haze.value.set(colour); uniforms.block.value.set(o.block); uniforms.ground.value.set(o.ground)
+      uniforms.haze.value.set(colour); uniforms.block.value.set(o.block);
       uniforms.seen.value = seen; uniforms.lit.value = o.lit
       uniforms.rain.value = Number(weather === 'rain'); uniforms.snow.value = Number(weather === 'snow')
       falling = weather === 'rain' || weather === 'snow'

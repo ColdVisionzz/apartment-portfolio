@@ -84,8 +84,8 @@ $('.art').innerHTML = [
     const x = 42 + c * 54, y = 226 + r * 48
     return [27, 18, 9].map((q, i) => `<path d="M${x + 27 - q},${y}a${q},${q} 0 0 1 ${2 * q},0z" fill="${i === 1 ? 'var(--cloth)' : 'var(--ink)'}"/>`).join('')
   }).join('')).join(''),
-  // a bunch: four, three, two, one
-  () => [4, 3, 2, 1].map((k, r) => Array.from({ length: k }, (_, i) => `<circle cx="${150 + (i - (k - 1) / 2) * 52}" cy="${76 + r * 45}" r="24" fill="var(--ink)"/>`).join('')).join('') + line('M150,16V56', 5),
+  // a bunch: four, three, two, one. It hangs clear of the publisher's name
+  () => '<g transform="translate(15 24) scale(.9)">' + [4, 3, 2, 1].map((k, r) => Array.from({ length: k }, (_, i) => `<circle cx="${150 + (i - (k - 1) / 2) * 52}" cy="${76 + r * 45}" r="24" fill="var(--ink)"/>`).join('')).join('') + line('M150,56V34L166,26', 5) + '</g>',
   // five lanes that turn once
   () => Array.from({ length: 5 }, (_, i) => line(`M-10,${372 - i * 26}H${100 - i * 10.8}L${250 - i * 10.8},${222 - i * 26}H310`, 13)).join('') + line('M24,388H276', 3),
 ][n - 1]()

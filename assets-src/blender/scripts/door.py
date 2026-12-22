@@ -69,14 +69,14 @@ for i in range(4): k = (i+1)%4; s.face([sp(a[i],yf),sp(a[k],yf),sp(a[k],yf-ft),s
 s.tube([(-fw/2+.004,yf+.0005,tz+.001),(fw/2-.004,yf+.0005,tz+.001)], .0036, 6)
 flap = s.make('flap_slot', door, (0, yf, tz), (math.radians(-TILT), 0, 0))
 
-# CV: ONE sheet folded in three, pushed in crooked. The packet slopes out of the slot, its left corner droops and its right corner curls up.
+# CV: ONE sheet folded in three, pushed in crooked. The packet slopes out of the slot, its left corner droops and its right corner curls up, below the name on the flap.
 cv = Mesh(); CW, IN, OUT = .19, .035, .150
 ls = [-IN, .028, .065, .095, .115, .134, OUT]; us_ = [0,.22,.42,.60,.75,.86,.94,1]; K, nx = len(ls), len(us_)-1    # length outside the slot, places across
 YAW, ROLL = math.radians(7), math.radians(2)
 def pitch(l, u):
-    """Degrees below level: droops more and more on the left, turns up on the right."""
+    """Degrees below level: slopes down all the way across, then the right corner turns up."""
     t = max(0, l-.03)/(OUT-.03)
-    return 7.5 + 3*t - 26*t**3*u**1.5 - 44*t**2.5*u**10
+    return 9 + 3*u + 3*t - 14*t**3*u**1.5 - 34*t**4*u**8
 def spine(k, u):
     y, z = IN, oz0+.0118
     for i in range(1, k+1):
@@ -88,7 +88,7 @@ def cvp(k, j, s, ahead=0.):
     """Point on the packet: k along, j across, s -1..1 through the thickness, ahead past the end."""
     along = (SP[min(k+1,K-1)][j]-SP[max(k-1,0)][j]).normalized(); across = (SP[k][min(j+1,nx)]-SP[k][max(j-1,0)]).normalized()
     n = across.cross(-along).normalized(); n = n if n.z > 0 or k == K-1 and n.y > 0 else -n
-    h = .0016 + .0008*max(0,ls[k])/OUT
+    h = .00035 + .00015*max(0,ls[k])/OUT
     return SP[k][j] + n*h*s + along*h*ahead
 vv = lambda k: 1-(ls[k]+IN)/(OUT+IN)*.97
 blank = lambda n, m: [[(.10+.8*i/n, .018+.03*q/m) for i in range(n+1)] for q in range(m+1)]

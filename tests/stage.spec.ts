@@ -690,6 +690,59 @@ test.describe('phone', () => {
     await expect(word(page)).toBeEmpty()
   })
 
+  for (const [view, first, last] of [['figurines', 'figurine_1', 'figurine_4'], ['diplomas', 'frame_1', 'frame_7']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
+    await open(page, `/#${view}`)
+    const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
+    const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd') }
+    expect(await whole(first)).toBe(true); expect(await whole(last)).toBe(false)
+    const start = (await camera(page)).pos, yaw = (await state(page)).yaw
+    await drag(380, 40); await drag(380, 40)
+    await expect.poll(() => whole(last)).toBe(true)
+    expect(await whole(first)).toBe(false); expect((await state(page)).yaw).toBeCloseTo(yaw, 3) // slides, and doesn't lean
+    for (let i = 0; i < 3; i++) await drag(40, 380)
+    await expect.poll(async () => Math.abs((await camera(page)).pos[2] - start[2])).toBeLessThan(.002)
+    expect(await state(page)).toMatchObject({ view, held: null, close: false })
+  })
+
+  for (const [view, last, slide] of [['figurines', 'figurine_4', 9], ['diplomas', 'frame_7', -9]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
+    await open(page, '/?still=1#hub')
+    await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
+    const hub = await camera(page)
+    await page.evaluate(v => { location.hash = `#${v}` }, view); await settled(page, view)
+    await page.getByRole('button', { name: names[last], exact: true }).focus()
+    expect((await state(page)).lit).toBe(last)
+    const b = (await page.evaluate(id => window.__STAGE!.box(id), last))!
+    expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
+    await page.keyboard.press('Escape'); await settled(page, 'hub')
+    expect(await camera(page)).toEqual(hub)
+  })
+
+  test('figurines: idle, only those in the picture light up', async ({ page }) => {
+    await open(page, '/#figurines')
+    const seen: string[] = []
+    await expect.poll(async () => { const { lit } = await state(page); if (lit && seen.at(-1) !== lit) seen.push(lit); return seen.length }, { timeout: 25_000, intervals: [100] }).toBeGreaterThan(3) // a full round and one more
+    expect(seen).not.toContain('figurine_4')
+  })
+
+  test('diplomas: the others go dull while one is close, and Back shows the one last looked at', async ({ page }) => {
+    await open(page, '/?still=1#diplomas')
+    /** Mean brightness of a patch of paper. */
+    const paper = (x: number, y: number) => page.evaluate(([x, y]) => {
+      const src = document.querySelector('canvas')!, c = document.createElement('canvas'), k = src.width / innerWidth, n = 20; c.width = c.height = n
+      const g = c.getContext('2d')!; window.__STAGE!.look({}); g.drawImage(src, x * k, y * k, n * k, n * k, 0, 0, n, n)
+      return g.getImageData(0, 0, n, n).data.reduce((a, v, i) => a + (i % 4 < 3 ? v : 0), 0) / n / n / 3
+    }, [x, y])
+    const wall = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await wall()
+    await page.evaluate(() => window.__STAGE!.activate('frame_2'))
+    expect(await paper(340, 480)).toBeGreaterThan(2 * await paper(300, 720)) // frame_4, below it
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__STAGE!.step(1) })
+    expect((await state(page)).at).toBe('frame_7')
+    await page.keyboard.press('Escape')
+    const b = (await page.evaluate(() => window.__STAGE!.box('frame_7')))!
+    expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
+    expect(await wall() === before).toBe(true) // bright again
+  })
+
   test('in another view a sideways drag leans, and letting go straightens', async ({ page }) => {
     await open(page, '/#bookshelf')
     const touch = await finger(page), yaw = async () => (await state(page)).yaw, start = await yaw()

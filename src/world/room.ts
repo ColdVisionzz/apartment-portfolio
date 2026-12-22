@@ -94,7 +94,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   const { tv: t, bookcase: k, window: w0, shelf: sh, frames: f, calendar: cal } = s.dressing
   place(stand, t, 0); shade(t, .8, .62, 0); place(tv, t, .45)
   place(bookcase, k, 0); shade(k, .98, .5, 0)
-  place(window, w0, 1.35)
+  place(window, w0, 1.35); window.scale.x = .95 // a little narrow, so its edge stays out of the `cereal` picture
   const r = { x: -.64, z: .09, turn: 0 }; place(radiator, r, 0); shade(r, 1.5, .3, 0)
   place(shelf, sh, 1.45); place(frames, f, 1.55); place(calendar, cal, 1.5); scene.add(fittings)
 
@@ -113,7 +113,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
 
   const shadows = decal(new Mesh(mergeGeometries(still.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix) })), still[0].material)); scene.add(shadows)
 
-  const outside = createOutside(1.3, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh)
+  const outside = createOutside(1.3 * window.scale.x, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh)
   outside.box.setFromObject(outside.mesh)
   // Both glasses are called `screen` in their models. A model that didn't load gets a bare one, so the rest still works.
   const glassOf = (o: Object3D, name: string, w: number, h: number, y: number) => {

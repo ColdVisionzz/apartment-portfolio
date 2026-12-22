@@ -1,8 +1,8 @@
-import { AmbientLight, Box3, DirectionalLight, Vector3, type Mesh, type Object3D, type Scene } from 'three'
+import { AmbientLight, Box3, Color, DirectionalLight, MathUtils, Mesh, Vector3, type MeshLambertMaterial, type Object3D, type Scene } from 'three'
 import { lines, names } from '../content/content'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
-import { DOOR, FACE, OVERCAST, ROOM, type Framing, type Light, type Pose, type SceneStyle } from '../render/style'
+import { DOOR, FACE, NEIGHBOUR, OVERCAST, ROOM, type Framing, type Light, type Pose, type SceneStyle } from '../render/style'
 import type { Hotspot, ViewId } from '../types'
 import type { Live } from '../world/outside'
 import { buildRoom } from '../world/room'
@@ -15,7 +15,7 @@ import type { Tv } from '../world/tv'
 export type Spot = Hotspot & { /** Meshes to draw the line round, when not all of them. */ outline?: string[]; /** Only there while something is close. */ near?: true } & (
   { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' } | { does: 'say'; line: string } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
 /** Room views share one scene. */
-export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv }
+export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }
 
 /** The light for a sky. Clouds take some of the daylight. */
 const at = (s: SceneStyle, { time, weather }: Sky, inside: boolean): Light => {
@@ -75,6 +75,22 @@ function facingFrame(o: Object3D): Framing {
   return facing(centre, new Vector3(1, 0, 0), size.z, size.y, FACE.frame)
 }
 
+/** Turns the light down on all diplomas but one. Each gets its own copy of its materials, the first time, when their pictures are in. */
+function dimmer(all: Object3D[]) {
+  const own = all.map(o => ({ id: o.name, o, level: 1, mats: [] as { m: MeshLambertMaterial; full: Color }[] }))
+  return (id: string | null, step: number) => {
+    let moved = false
+    for (const f of own) {
+      const want = !id || f.id === id ? 1 : NEIGHBOUR
+      if (f.level === want) continue
+      if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push({ m, full: m.color.clone() }) } })
+      f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
+      f.mats.forEach(({ m, full }) => m.color.copy(full).multiplyScalar(f.level))
+    }
+    return moved
+  }
+}
+
 /** Builds the stairwell and the room when first asked for. `sky` changes the light and what is outside, at any time. */
 export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean }) {
   let door: Promise<StageView> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
@@ -99,8 +115,9 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     outside.set(now); scene.updateMatrixWorld()
     const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!) }
     const frames = count(7, 'frame').map((id): Spot => ({ id, name: name(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
+    const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!))
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {
-      id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv,
+      id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single,
       spots: spots.filter(s => meshes(scene, s).length && (s.does !== 'say' || s.line)), // a model may not have the part yet
     }])
     follow.push(() => { const l = at(ROOM, now, true); for (const [, v] of views) v.light = l; lights(l); outside.set(now) })

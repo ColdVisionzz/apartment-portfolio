@@ -12,7 +12,6 @@ const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
 const QUICK = 300 // ms after the last mouse move in which a press still means what was lit then
 const LAMP = 60 // seconds the stairwell light stays on
-const SLIDE = 1.7 // metres along the room for a drag right across the screen
 const FLING = .12 // seconds a slide runs on after the finger lets go
 const RATTLE = .5 // seconds the locked handle shakes
 const BEEN = 'been-home'
@@ -48,7 +47,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
-  let slid = 0, wantSlid = 0 // metres along the room from where `hub` starts, in portrait
+  let slid = 0, wantSlid = 0 // metres to the right of where the view starts, in portrait
+  const kept = new Map<StageView, number>() // where each view was left
   let home: StageView | null = null // `hub`, once the room behind the door is ready
   let intro: { from: Pose; start: number; /** Seconds. 0 stands still, for looking at one moment. */ time: number; t: number } | null = null, rattle = 0
   let mouse: { x: number; y: number } | null = null, glimpsed = false // where a resting mouse is; lit by itself, not by the visitor
@@ -60,17 +60,34 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   const goal = (c = framing()): Pose => {
     if (!portrait()) return c.landscape
     if (!c.slide || !slid) return c.portrait
-    const end = c.slide[slid < 0 ? 0 : 1]
-    return mix(c.portrait, end, slid / (end.pos[0] - c.portrait.pos[0]))
+    const end = c.slide[slid < 0 ? 0 : 1], all = along(c, end.pos)
+    return all ? mix(c.portrait, end, slid / all) : c.portrait
   }
-  /** Moves along the room. False where the view has nowhere to slide. */
+  /** Metres from where the view starts to beside `p`, positive to the right. */
+  const along = (c: Framing, p: number[]) => {
+    const [l, r] = c.slide!.map(e => new Vector3(...e.pos))
+    return new Vector3(...p).sub(new Vector3(...c.portrait.pos)).dot(r.sub(l).normalize())
+  }
+  /** Moves along the room or the wall. False where the view has nowhere to slide. */
   function slideTo(x: number) {
     const c = view && framing()
     if (!c?.slide || !portrait()) return false
-    const [l, r] = c.slide.map(e => e.pos[0] - c.portrait.pos[0])
+    const [l, r] = c.slide.map(e => along(c, e.pos))
     wantSlid = clamp(x, l, r)
     if (calm && still()) { slid = wantSlid; pose = goal(); draw(); hud.moved() }
     return true
+  }
+  /** The same, for a drag of so many px. */
+  const drag = (px: number) => !!view && slideTo(wantSlid - px / innerWidth * (framing().drag ?? 0))
+  /** How much of a thing's width is in the picture, 0 to 1. */
+  function seen(s: Spot) {
+    const b = stage.box(s.id)
+    return b ? (Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x)) / b.width : 0
+  }
+  /** Slides until a thing is in the picture, where the view can. */
+  function bring(s: Spot) {
+    const c = framing()
+    if (c.slide && seen(s) < 1) slideTo(along(c, new Box3().setFromObject(meshes(view!.scene, s)[0]).getCenter(new Vector3()).toArray()))
   }
   const spots = () => (!view ? [] : view.spots.filter(s => (close ? close.keeps.includes(s.id) : !s.near)))
   const spot = (id: string | null) => spots().find(s => s.id === id) ?? null
@@ -129,7 +146,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   }
 
   function settle() {
-    glide = 1; pose = goal(); draw()
+    glide = 1; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -139,7 +156,12 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   function moveTo(next: StageView, up: typeof close) {
     light(null); under = null
     if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
+    const was = close
+    kept.set(view!, wantSlid)
     from = pose; view = next; close = up
+    slid = wantSlid = kept.get(next) ?? 0
+    // Next and Previous may have gone to a diploma out of the picture. Back on the wall it is in sight.
+    if (was && !up && next.spots.includes(was)) { pose = goal(); bring(was); slid = wantSlid; pose = from }
     if (calm) settle(); else glide = 0
   }
 
@@ -158,7 +180,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const i = intro!, walk = walked(t)
     i.t = t
     hinge(108 * ease(t, .07, .36), 38 * (ease(t, 0, .07) - ease(t, .16, .24)))
-    pose = sunk(mix(mix(i.from, ROOM.step, walk), goal(home!.camera), ease(t, .76, 1)), .009 * (1 - Math.cos(walk * Math.PI * 8)) + .03 * bump(t, .62, .84), 1.2 * bump(t, .62, .84))
+    pose = sunk(mix(mix(i.from, portrait() ? ROOM.step.portrait : ROOM.step.landscape, walk), goal(home!.camera), ease(t, .76, 1)), .009 * (1 - Math.cos(walk * Math.PI * 8)) + .03 * bump(t, .62, .84), 1.2 * bump(t, .62, .84))
   }
   function startIntro(time: number) {
     light(null); under = null; rattle = 0
@@ -197,9 +219,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     highlight(id) {
       endGlimpse()
       if (held || !still()) return
-      const s = spot(id), b = s && stage.box(s.id)
-      // Focus on something out of the picture brings it in, where the view can slide.
-      if (s && (!b || b.x + b.width / 2 < 0 || b.x + b.width / 2 > innerWidth)) slideTo(new Box3().setFromObject(meshes(view!.scene, s)[0]).getCenter(new Vector3()).x - framing().portrait.pos[0])
+      const s = spot(id)
+      if (s) bring(s) // focus on something out of the picture
       light(s)
     },
     activate(id) {
@@ -247,7 +268,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
         if (!cut) return moveTo(next, null)
         view = next; close = null; from = null; lit = under = null; glide = 1
         canvas.style.cursor = ''; hud.highlight(null)
-        if (next.id === 'door') { slid = wantSlid = 0; hinge(0, 0); lamp(false) }
+        slid = wantSlid = 0; kept.clear()
+        if (next.id === 'door') { hinge(0, 0); lamp(false) }
         resize(); settle()
       })
     },
@@ -302,7 +324,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       return
     }
     // A sideways drag moves along the room, or leans where it can't. It lights things on the way.
-    const slides = !!p?.far && slideTo(wantSlid - dx / innerWidth * SLIDE)
+    const slides = !!p?.far && drag(dx)
     if (e.pointerType === 'mouse') {
       wantYaw = -(e.clientX / innerWidth * 2 - 1) * LEAN.mouse; wantPitch = -(e.clientY / innerHeight * 2 - 1) * LEAN.pitch
       if (!p?.far) { const on = find(e); aimed = { on, x: e.clientX, y: e.clientY, t: performance.now() }; over(on) }
@@ -322,7 +344,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     }
     // The view leans between press and release, so what counts is where the press began.
     const s = p?.on && !p.far && e.type === 'pointerup' && spots().includes(p.on) ? p.on : null
-    if (p?.far && e.timeStamp - p.t < 60) slideTo(wantSlid - p.vx / TURN * FLING / innerWidth * SLIDE)
+    if (p?.far && e.timeStamp - p.t < 60) drag(p.vx / TURN * FLING)
     if (e.pointerType !== 'mouse') { over(null); wantYaw = 0 }
     if (!s) return
     if (s.href && (e.ctrlKey || e.metaKey)) window.open(s.href, '_blank', 'noopener'); else stage.activate(s.id)
@@ -338,15 +360,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const v = intro ? home! : view
     if (!v || !pose) return
     aim(); frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    const seen = v.moving ?? home?.moving ?? []
-    for (const m of seen) if (m.tick(now, !!v.moving && !held && !document.hidden && frustum.intersectsBox(m.box))) dirty = true
+    for (const m of v.moving ?? home?.moving ?? []) if (m.tick(now, !!v.moving && !held && !document.hidden && frustum.intersectsBox(m.box))) dirty = true
   }
 
   function glimpse(now: number) {
     if (!touched || opts.still || held || !still() || !view || down.size) return
     const t = (now - lastTouch) / 1000 - IDLE
     if (t < 0 || (lit && under)) return
-    const all = spots().filter(s => s.does !== 'say' && stage.box(s.id))
+    const all = spots().filter(s => s.does !== 'say' && seen(s) > .3)
     if (!all.length) return
     const round = all.length * (GLIMPSE + PAUSE) + IDLE, at = (t % round) / (GLIMPSE + PAUSE), i = Math.floor(at)
     light(i < all.length && at - i < GLIMPSE / (GLIMPSE + PAUSE) ? all[i] : null, true)
@@ -363,6 +384,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       pose = sunk(mix(from, goal(), ease(glide)), GLIDE.drop * dip, GLIDE.tilt * dip); dirty = true
       if (glide === 1) settle()
     }
+    if (view?.single?.(close?.id ?? null, dt / GLIDE.time)) dirty = true
     if (rattle) {
       const t = (now - rattle) / 1000 / RATTLE, k = t < 1 ? Math.sin(t * Math.PI * 7) * (1 - t) : 0
       hinge(.5 * k, 16 * Math.abs(k))

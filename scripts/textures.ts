@@ -347,15 +347,15 @@ const CHIP = .182
 const INK = hex('#14110d'), DUST = hex('#8f8772'), RUST = hex('#7a4526')
 /** Letters on the texel grid: nothing else survives at 256 px per metre. */
 const GLYPHS: Record<string, string[]> = {
-  N: ['1001', '1101', '1011', '1001', '1001'], O: ['0110', '1001', '1001', '1001', '0110'], R: ['1110', '1001', '1110', '1010', '1001'], D: ['1110', '1001', '1001', '1001', '1110'],
-  V: ['10001', '10001', '01010', '01010', '00100'], I: ['1', '1', '1', '1', '1'], S: ['0111', '1000', '0110', '0001', '1110'],
+  N: ['1000001', '1100001', '1110001', '1011001', '1001101', '1000111', '1000011', '1000001'], O: ['01110', '11011', '10001', '10001', '10001', '10001', '11011', '01110'], R: ['11110', '10011', '10001', '10011', '11110', '10110', '10011', '10001'], D: ['11110', '10011', '10001', '10001', '10001', '10001', '10011', '11110'],
+  V: ['10001', '10001', '10001', '11011', '01010', '01010', '01110', '00100'], I: ['1', '1', '1', '1', '1', '1', '1', '1'], S: ['01110', '11001', '10000', '11100', '00111', '00001', '10011', '01110'],
   n: ['00000', '11110', '10001', '10001', '10001'], e: ['0110', '1001', '1111', '1000', '0111'], j: ['001', '000', '001', '001', '001', '101', '010'],
 }
-function write(img: Img, text: string, x: number, y: number, c: RGB, a: number, slope = 0) {
+function write(img: Img, text: string, x: number, y: number, c: RGB, a: number, slope = 0, gap = 1) {
   let px = Math.round(x * img.ppm); const py = Math.round(y * img.ppm)
   for (const ch of text) {
     GLYPHS[ch].forEach((row, j) => [...row].forEach((on, i) => { if (on === '1') img.rect((px + i) / img.ppm, (py + j + Math.round((px + i - x * img.ppm) * slope)) / img.ppm, .9 / img.ppm, .9 / img.ppm, c, a) }))
-    px += GLYPHS[ch][0].length + 1
+    px += GLYPHS[ch][0].length + gap
   }
 }
 /** Gives part of an atlas another base colour and keeps its grain. */
@@ -375,7 +375,7 @@ async function tv() {
   img.paint(INK, (_, y) => clamp((y - .44) / .12) * .22, 0, 0, .68, .56)
   for (const x of [.0195, .6328]) for (let i = 0; i < 24; i++) { const y = .055 + i * 3 / NEAR; img.rect(x, y, .0275, 1 / NEAR, INK, .85); img.rect(x, y + 1 / NEAR, .0275, 1 / NEAR, hex('#5d5145'), .35) } // speaker slits
   img.rect(0, .4688, .68, 1 / NEAR, INK, .7); img.rect(0, .4727, .68, 1 / NEAR, hex('#6a5d50'), .5) // the joint above the strip
-  write(img, 'NORDVISION', .035, .495, hex('#b5ab93'), .9)
+  write(img, 'NORDVISION', .035, .4805, hex('#bdb39a'), .9, 0, 2)
   img.rect(.335, .49, .155, .048, INK, .92); for (let i = 0; i < 4; i++) img.rect(.352 + i * .034, .503, .016, .012, hex('#4c4238'), .9) // behind the flap
   for (const [i, x] of [.513, .5475].entries()) { img.rect(x + .007, .4766, .0117, .0039, hex('#a39a84'), .75); if (!i) img.rect(x + .011, .4727, .0039, .0117, hex('#a39a84'), .75) }
   img.blotch(.634, .508, .05, .045, hex('#8a7b68'), .5, 3); img.rect(.5938, .5039, .0078, .0078, hex('#e2452c'), 1) // rubbed round the power button, and the standby light
@@ -618,11 +618,13 @@ async function hangings() {
   await save(img, 'hangings', 48)
 }
 
-/** Almost white, a little uneven, like cheap moulded plastic. The colour comes from the model. */
+/** The figurines' paint, baked by assets-src/blender/scripts/figurines.py: small for the shelf, big in print/ for the hand. */
 async function toy() {
-  const img = new Img(128, 128, 1, hex('#f1eee6'))
-  for (let i = 0; i < 128 * 128; i++) { const x = i % 128, y = i >> 7, k = 1 + (fbm(x / 16, y / 16, 51, 8) - .5) * .12 + (hash(x, y, 52) - .5) * .05 - (hash(x >> 1, y >> 1, 53) > .985 ? .12 : 0); for (let c = 0; c < 3; c++) img.d[i * 4 + c] *= k }
-  await save(img, 'toy', 16)
+  for (const n of [1, 2, 3, 4]) {
+    const from = `assets-src/textures/toy_${n}.jpg`, png = { palette: true, dither: .4, effort: 10 }
+    await sharp(from).resize(512).png({ ...png, colours: 64 }).toFile(`public/textures/toy_${n}.png`)
+    await sharp(from).webp({ quality: 88, effort: 6 }).toFile(`public/textures/print/toy_${n}.webp`) // brushwork: a quarter of the size of a PNG
+  }
 }
 /** The one lamp that is lit: 0..1 over the lens, brightest in the middle. */
 async function toyLamp() {

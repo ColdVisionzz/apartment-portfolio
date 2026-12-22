@@ -4,8 +4,9 @@
 /* Four rows of 256: the name for the front edge of the base, and its round underside. */
 body{width:1024px;height:1024px;font:700 20px Barlow}
 .row{position:relative;height:256px;background:var(--base);overflow:hidden}
-.name{position:absolute;left:0;top:0;width:640px;height:80px;padding:0 60px;font:700 44px/76px Barlow;letter-spacing:.03em;text-align:center;white-space:nowrap;color:var(--paint)}
-.name::before{content:"";position:absolute;inset:7px 26px 9px;border:3px solid;border-radius:36px;opacity:.55}
+.name{position:absolute;left:0;top:0;width:640px;height:80px;padding:0 152px;font:700 38px/76px Barlow;letter-spacing:.03em;text-align:center;white-space:nowrap;color:var(--paint)}
+.two{padding:4px 180px 12px;font-size:35px;line-height:32px;white-space:normal}
+.name::before{content:"";position:absolute;inset:3px 92px 4px;border:3px solid;border-radius:36px;opacity:.55}
 svg{position:absolute;left:704px;top:0}
 .rub{left:0;mix-blend-mode:soft-light}
 </style>
@@ -19,7 +20,9 @@ const look = [ // dull factory paint; the price somebody asked for it
 projects.forEach((p, i) => {
   const [base, paint, price, sticker] = look[i], row = document.createElement('div')
   row.className = 'row'; row.style.cssText = `--base:${base};--paint:${paint}`
-  row.innerHTML = `<div class="name" data-shrink data-fit="name ${i + 1}">${esc(p.name)}</div>
+  // The base shows 150 degrees of this strip, but only the middle 80 face you. The long names take two lines.
+  row.innerHTML = `<div class="name${p.name.length > 16 ? ' two' : ''}" data-shrink data-fit="name ${i + 1}">${esc(p.name)}</div>
+  <svg class="rub" width="640" height="256"><defs><filter id="hair${i}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".008 .16" numOctaves="3" seed="${i + 5}"/><feColorMatrix values="1.6 0 0 0 -.3  1.6 0 0 0 -.3  1.6 0 0 0 -.3  0 0 0 0 1"/></filter></defs><rect width="640" height="256" filter="url(#hair${i})" opacity=".2"/></svg>
   <svg width="256" height="256"><defs><path id="ring${i}" d="M128,128m-100,0a100,100 0 1 1 200,0a100,100 0 1 1 -200,0"/>${uneven('u', i + 2, .3, 3.9)}</defs>
   <circle cx="128" cy="128" r="118" fill="none" stroke="#0004" stroke-width="7"/><circle cx="128" cy="128" r="112" fill="none" stroke="#fff2" stroke-width="3"/>
   <text fill="#fff6" style="font:700 20px Barlow;letter-spacing:.14em"><textPath href="#ring${i}" startOffset="25%" text-anchor="middle">MADE IN INSTITUTET</textPath></text>
