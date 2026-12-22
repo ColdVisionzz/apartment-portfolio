@@ -12,8 +12,46 @@ const sheets: Record<string, { size: [number, number]; scale: number }> = {
   cv: { size: [320, 256], scale: 1.6 },
 }
 const SMALL = 512 // cereal-small.png, for the box standing on the desk
+const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey
 const out = 'public/textures/print'
 const only = process.argv.slice(2)
+
+/**
+ * Uncoated carton: short fibres pressed in every direction, a tone off the ink they carry. Letters, lines and a rim round them stay clean.
+ * Colours are reduced first and the grain only uses colours that are already there: reducing them afterwards turned a fibre here and there olive.
+ */
+async function carton(shot: Buffer) {
+  const flat = () => sharp(shot).removeAlpha(), raw = (s: Sharp) => s.raw().toBuffer()
+  const [ink, low, high, { width: w }] = await Promise.all([raw(flat()), raw(flat().erode(GRAIN.rim)), raw(flat().dilate(GRAIN.rim)), flat().metadata()])
+  const h = ink.length / w / 3, board = 867 * w / 1024, grain = new Int8Array(w * board)
+  // Below `board` lie the grey card and the bag, which have their own grain. Each half gets its own colours, or the greys would eat them all.
+  const reduce = async (top: number, height: number, colours: object) =>
+    raw(sharp(await sharp(await flat().extract({ left: 0, top, width: w, height }).png().toBuffer()).png({ palette: true, dither: 0, ...colours }).toBuffer()).removeAlpha())
+  const data = Buffer.concat([await reduce(0, board, { quality: GRAIN.quality }), await reduce(board, h - board, { colours: 16 })])
+  let seed = 11
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (let i = 0; i < GRAIN.fibres; i++) {
+    let x = rnd() * w, y = rnd() * board, a = rnd() * Math.PI
+    const tone = rnd() < .5 ? -1 : 1, bend = (rnd() - .5) * .12
+    for (let n = 5 + rnd() * 9; n > 0; n--) {
+      for (const [px, py] of [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]) if (px >= 0 && px < w && py >= 0 && py < board) grain[(py | 0) * w + (px | 0)] = tone
+      x += Math.cos(a); y += Math.sin(a); a += bend
+    }
+  }
+  const colours = [...new Set(Array.from({ length: data.length / 3 }, (_, i) => data.readUIntBE(i * 3, 3)))].map(c => [c >> 16, c >> 8 & 255, c & 255])
+  const nearest = new Map<string, number[] | null>()
+  grain.forEach((tone, i) => {
+    const rgb = [i * 3, i * 3 + 1, i * 3 + 2]
+    if (!tone || rgb.some(p => high[p] - low[p] > 40)) return
+    const want = rgb.map((p, c) => Math.min(255, Math.round(ink[p] * (1 + tone * GRAIN.depth * GRAIN.warm[c])))), key = want.join()
+    if (!nearest.has(key)) {
+      const off = (c: number[]) => c.reduce((sum, v, k) => sum + Math.abs(v - want[k]), 0), best = colours.reduce((a, b) => (off(b) < off(a) ? b : a))
+      nearest.set(key, off(best) < 20 ? best : null)
+    }
+    nearest.get(key)?.forEach((v, c) => { data[rgb[c]] = v })
+  })
+  return sharp(data, { raw: { width: w, height: h, channels: 3 } })
+}
 
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()
@@ -35,12 +73,14 @@ try {
     problems.push(...bad)
     if (problems.length) throw new Error(`${name}: ${problems.join('; ')}`)
     const shot = await page.screenshot(), palette = { palette: true, colours: 256, effort: 10 }
-    const save = async (file: string, image: Sharp) => {
-      const { width: w, height: h, size } = await image.png(palette).toFile(`${out}/${file}.png`)
+    const save = async (file: string, image: Sharp, options = {}) => {
+      const { width: w, height: h, size } = await image.png({ ...palette, ...options }).toFile(`${out}/${file}.png`)
       console.log(`${out}/${file}.png ${w}x${h} ${Math.round(size / 1024)} KB`)
     }
-    await save(name, sharp(shot))
-    if (name === 'cereal') await save('cereal-small', sharp(shot).resize(SMALL))
+    if (name === 'cereal') {
+      await save(name, await carton(shot), { dither: 0 })
+      await save('cereal-small', sharp(shot).resize(SMALL)) // no grain: too small to see
+    } else await save(name, sharp(shot))
     await page.close()
   }
 } finally {
