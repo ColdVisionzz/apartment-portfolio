@@ -1,51 +1,43 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Figurine bases</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Figurine labels</title>
 <link rel="stylesheet" href="print.css">
 <style>
-/* Four rows of 256: the name for the front edge of the base, and its round underside. */
-body{width:1024px;height:1024px;font:700 20px Barlow}
-.row{position:relative;height:256px;background:var(--base);overflow:hidden}
-.name{position:absolute;left:0;top:0;width:640px;height:80px;padding:0 152px;font:700 38px/76px Barlow;letter-spacing:.03em;text-align:center;white-space:nowrap;color:var(--paint)}
-.two{padding:4px 180px 12px;font-size:35px;line-height:32px;white-space:normal}
-.name::before{content:"";position:absolute;inset:3px 92px 4px;border:3px solid;border-radius:36px;opacity:.55}
-svg{position:absolute;left:704px;top:0}
-.rub{left:0;mix-blend-mode:soft-light}
+/* Four rows of 256, new and clean. In each row: the name label (0,0 560x106), the price sticker for the underside (0,116 190x130), blank paper round (220,150), and what the figurine holds from x 570. */
+body{width:1024px;height:1024px;background:#f8f6ee}
+.row{position:relative;height:256px;overflow:hidden}
+.name{position:absolute;left:0;top:0;width:560px;height:106px;padding:0 24px;font:700 78px/104px Barlow;letter-spacing:.01em;text-align:center;white-space:nowrap;color:#1b1d22;background:#f8f6ee}
+.two{display:grid;align-content:center;padding:0 24px;font-size:54px;line-height:48px;white-space:normal;text-wrap:balance}
+svg{position:absolute;left:0;top:0}
 </style>
 <body>
 <script type="module">
 import { projects } from '/src/content/content.ts'
-import { esc, shrink, stains, uneven } from './kit.js'
-const look = [ // dull factory paint; the price somebody asked for it
-  ['#5b3b2b', '#e0d3ac', '39:50', '#c9702f'], ['#3b4440', '#dbd0b0', '24:90', '#b9a03c'], ['#6b6442', '#ece2c2', '15:-', '#b05335'], ['#4b4a45', '#d9d2b8', '19:90', '#8b9a5a'],
+import { esc, shrink } from './kit.js'
+// What each one cost, and the colour of its sticker.
+const look = [['39:50', '#d9202a'], ['24:90', '#1d56c9'], ['15:-', '#0f8f96'], ['19:90', '#ee7a12']]
+const ink = '#23262d', lines = (x, y, w, n, gap = 15, thick = 5) => Array.from({ length: n }, (_, i) => `<path d="M${x},${y + i * gap}h${w * [1, .86, .95, .6, .9, .74, 1][i % 7]}" stroke="#8b919c" stroke-width="${thick}" stroke-linecap="round"/>`).join('')
+// Airmail stripes round three sides of a letter whose fourth side is inside the suitcase.
+const mail = id => `<pattern id="${id}" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)"><rect width="40" height="40" fill="#fff"/><rect width="13" height="40" fill="#d9202a"/><rect x="20" width="13" height="40" fill="#1d56c9"/></pattern>`
+const cover = (x, y, ground, art) => `<svg x="${x}" y="${y}" width="120" height="120" viewBox="0 0 80 80"><rect width="80" height="80" fill="${ground}"/>${art}</svg>`
+const props = [
+  // The letter from the front and from behind, where the stamp is; the finished sheet; handle like glass.
+  `<defs>${mail('m')}</defs><rect x="570" y="4" width="130" height="180" fill="url(#m)"/><rect x="582" y="16" width="118" height="156" fill="#fdfcf6"/><path d="M582,16L716,112M582,172L664,82" fill="none" stroke="#aeb2ba" stroke-width="4"/>
+   <rect x="710" y="4" width="130" height="180" fill="url(#m)"/><rect x="710" y="16" width="118" height="156" fill="#fdfcf6"/><rect x="780" y="26" width="38" height="46" fill="#d9202a"/><circle cx="799" cy="47" r="11" fill="#ffd21f"/>${lines(716, 112, 76, 3, 18)}
+   <rect x="850" y="4" width="140" height="240" fill="#fff"/><rect x="864" y="20" width="108" height="17" rx="4" fill="${ink}"/>${lines(866, 60, 104, 5, 17, 6)}<path d="M878,186l28,30l56,-66" fill="none" stroke="#18a24a" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+   <rect x="250" y="116" width="130" height="130" fill="#ffd21f"/><path d="M291,134h48c2,38,-8,52,-24,54c-16,-2,-26,-16,-24,-54z" fill="${ink}"/><path d="M315,186v36M296,226h38" fill="none" stroke="${ink}" stroke-width="9" stroke-linecap="round"/>`,
+  // Four invented records.
+  cover(570, 4, '#e8412f', '<circle cx="40" cy="38" r="24" fill="#ffd21f"/><path d="M0,54h80v26h-80z" fill="#2a1a3a"/>') + cover(696, 4, '#ffd21f', '<path d="M8,72L40,10L72,72z" fill="#1c1f26"/><path d="M28,72L40,48L52,72z" fill="#ffd21f"/>') + cover(570, 130, '#17a08c', '<g stroke="#fff" stroke-width="6"><path d="M12,18h56M12,32h56M12,46h56M12,60h56"/></g>') + cover(696, 130, '#f6f2e6', '<circle cx="29" cy="34" r="19" fill="#e2468a"/><circle cx="51" cy="48" r="19" fill="#1d56c9" fill-opacity=".85"/>'),
+  // The exam: what lies on the desk, and what hangs over its edge.
+  `<rect x="570" y="4" width="200" height="248" fill="#fff"/>${lines(590, 24, 160, 4, 17)}<g stroke="${ink}" stroke-width="10" stroke-linecap="round">${[0, 1, 2, 3].map(i => `<g transform="translate(${601 + i * 46} 134)"><path d="M0,-18V18M-15.600,-9L15.600,9M-15.600,9L15.600,-9"/></g>`).join('')}</g>`,
+  // A page with one heading.
+  `<rect x="570" y="4" width="190" height="247" fill="#fff"/><g fill="none" stroke="${ink}" stroke-width="19" stroke-linecap="round"><path d="M645,32L622,144M709,32L686,144M606,66H730M600,110H724"/></g>${lines(596, 180, 138, 4, 17, 6)}`,
 ]
 projects.forEach((p, i) => {
-  const [base, paint, price, sticker] = look[i], row = document.createElement('div')
-  row.className = 'row'; row.style.cssText = `--base:${base};--paint:${paint}`
-  // The base shows 150 degrees of this strip, but only the middle 80 face you. The long names take two lines.
+  const [price, colour] = look[i], row = document.createElement('div'); row.className = 'row'
   row.innerHTML = `<div class="name${p.name.length > 16 ? ' two' : ''}" data-shrink data-fit="name ${i + 1}">${esc(p.name)}</div>
-  <svg class="rub" width="640" height="256"><defs><filter id="hair${i}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".008 .16" numOctaves="3" seed="${i + 5}"/><feColorMatrix values="1.6 0 0 0 -.3  1.6 0 0 0 -.3  1.6 0 0 0 -.3  0 0 0 0 1"/></filter></defs><rect width="640" height="256" filter="url(#hair${i})" opacity=".2"/></svg>
-  <svg width="256" height="256"><defs><path id="ring${i}" d="M128,128m-100,0a100,100 0 1 1 200,0a100,100 0 1 1 -200,0"/>${uneven('u', i + 2, .3, 3.9)}</defs>
-  <circle cx="128" cy="128" r="118" fill="none" stroke="#0004" stroke-width="7"/><circle cx="128" cy="128" r="112" fill="none" stroke="#fff2" stroke-width="3"/>
-  <text fill="#fff6" style="font:700 20px Barlow;letter-spacing:.14em"><textPath href="#ring${i}" startOffset="25%" text-anchor="middle">MADE IN INSTITUTET</textPath></text>
-  <g transform="translate(128 140) rotate(${[-8, 5, -3, 11][i]})"><rect x="-62" y="-40" width="124" height="80" rx="5" fill="#e4dabc"/><path d="M-62,-35a5,5 0 0 1 5,-5h114a5,5 0 0 1 5,5v21h-124z" fill="${sticker}"/>
-  <text y="-20" text-anchor="middle" style="font:700 18px Barlow;letter-spacing:.05em" fill="#241c12">DIVERSE LEK</text><text y="25" text-anchor="middle" style="font:700 39px Type" fill="#2a2119" filter="url(#u)">${price}</text></g></svg>`
+  <svg width="1024" height="256"><rect x="0" y="116" width="190" height="130" fill="#fff"/><rect x="0" y="116" width="190" height="34" fill="${colour}"/>
+  <text x="95" y="141" text-anchor="middle" style="font:700 25px Barlow;letter-spacing:.05em" fill="#fff">DIVERSE LEK</text><text x="95" y="206" text-anchor="middle" style="font:700 60px Barlow" fill="#1b1d22">${price}</text><text x="95" y="234" text-anchor="middle" style="font:700 18px Barlow;letter-spacing:.08em" fill="#1b1d22">MADE IN INSTITUTET</text>${props[i]}</svg>`
   document.body.append(row)
 })
-// What the figurines hold: x 310-640, y 84-252 of each row. Plain paint to the left of it. The model reads the places in assets-src/blender/scripts/figurines.py.
-const paper = '#e2d8ba', pen = '#2b241b', lines = (x, y, w, n, gap = 13) => Array.from({ length: n }, (_, i) => `<path d="M${x},${y + i * gap}h${w * [1, .86, .95, .6, .9, .74, 1][i % 7]}" stroke="${pen}" stroke-opacity=".62" stroke-width="4"/>`).join('')
-const cover = (x, ground, art) => `<svg x="${x}" y="84" width="80" height="80"><rect width="80" height="80" fill="${ground}"/>${art}<rect width="80" height="80" fill="none" stroke="#efe6cb66" stroke-width="3"/></svg>`
-const props = [
-  // a letter, address and stamp; the finished sheet
-  `<rect x="310" y="84" width="130" height="84" fill="${paper}"/><path d="M310,84l65,46l65,-46" fill="none" stroke="#a3956f" stroke-width="3"/><rect x="310" y="172" width="130" height="80" fill="${paper}"/>${lines(352, 212, 60, 3)}<rect x="408" y="180" width="24" height="28" fill="#9a4a35"/><rect x="450" y="84" width="126" height="168" fill="${paper}"/><rect x="464" y="98" width="98" height="16" fill="#7b3f2f"/>${lines(464, 130, 98, 6)}<path d="M514,226l12,12l26,-30" fill="none" stroke="#4f6844" stroke-width="8"/>`,
-  // four invented records
-  cover(310, '#9c4a34', '<circle cx="40" cy="40" r="25" fill="#d9c58f"/><path d="M0,52h80v28h-80z" fill="#3a2b22"/>') + cover(394, '#c1a85c', '<path d="M10,70L40,12L70,70z" fill="#4a4437"/><path d="M28,70L40,46L52,70z" fill="#c1a85c"/>') + cover(478, '#4d5c4b', '<g stroke="#d9c58f" stroke-width="6"><path d="M12,20h56M12,34h56M12,48h56M12,62h56"/></g>') + cover(562, '#d3c7a4', '<circle cx="28" cy="34" r="17" fill="#7a3a2a"/><circle cx="52" cy="48" r="17" fill="#3b4440" fill-opacity=".85"/>')
-    + `<rect x="310" y="170" width="160" height="80" fill="#26241f"/><g stroke="#55503f" stroke-width="2"><path d="M310,182h160M310,194h160M310,206h160M310,218h160M310,230h160"/></g>`,
-  // the exam: what hangs over the edge, and what lies on the desk
-  `<rect x="310" y="84" width="200" height="168" fill="${paper}"/><path d="M310,166h200" stroke="#b3a57d" stroke-width="3"/>${lines(330, 100, 160, 5)}<g stroke="${pen}" stroke-width="7" stroke-linecap="round">${[0, 1, 2, 3].map(i => `<g transform="translate(${340 + i * 40} 208)"><path d="M0,-15V15M-13,-7.500L13,7.500M-13,7.500L13,-7.500"/></g>`).join('')}</g>`,
-  // a page with one heading
-  `<rect x="310" y="84" width="130" height="168" fill="${paper}"/><g fill="none" stroke="${pen}" stroke-width="13" stroke-linecap="round"><path d="M360,102L346,176M402,102L388,176M333,124H418M328,154H413"/></g>${lines(330, 200, 90, 4, 12)}`,
-]
-props.forEach((art, i) => document.querySelectorAll('.row')[i].insertAdjacentHTML('beforeend', `<svg style="left:0" width="640" height="256">${art}</svg>`))
-document.body.insertAdjacentHTML('beforeend', `<svg class="rub" width="1024" height="1024">${stains('s', 3, [.9, .85, .7], .03, 1.1, -.4)}<rect width="1024" height="1024" filter="url(#s)" opacity=".5"/></svg>`)
 await document.fonts.ready
 shrink()
 </script>

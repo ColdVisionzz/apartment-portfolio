@@ -18,7 +18,7 @@ const SURFACES: Record<string, Surface> = {
   // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine swaps the two screens.
   tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
   'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
-  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_1: { file: 'toy_1', sharp: 'toy_1.webp' }, toy_2: { file: 'toy_2', sharp: 'toy_2.webp' }, toy_3: { file: 'toy_3', sharp: 'toy_3.webp' }, toy_4: { file: 'toy_4', sharp: 'toy_4.webp' }, toy_lamp: { file: 'toy_lamp' }, bed: { file: 'bed' },
+  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_lamp: { file: 'toy_lamp' }, bed: { file: 'bed' },
   print_logo: { file: 'logo', print: true, sharp: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
   book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
@@ -40,6 +40,8 @@ function mirror(renderer: WebGLRenderer): Texture {
   renderer.autoClear = was; pm.dispose()
   return t
 }
+/** Three lets the even light of the room shine back from smooth plastic as a haze, which turns black into grey. Only the picture in `mirror` may. */
+const clear: Material['onBeforeCompile'] = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>') }
 /** Clean colours that come from the model, or one print, under a hard shine. */
 const SHINY = ['gloss', 'print_logo']
 
@@ -62,6 +64,7 @@ export function createAssets(renderer: WebGLRenderer) {
     if (hit) return hit
     const s = SURFACES[name], wear = name.startsWith('wear-')
     const m: Lit = SHINY.includes(name) ? new MeshStandardMaterial({ name, vertexColors, roughness: GLOSS.roughness, envMap: reflection ??= mirror(renderer), envMapIntensity: GLOSS.shine }) : new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border'].includes(name) ? DoubleSide : 0 })
+    if (m instanceof MeshStandardMaterial) m.onBeforeCompile = clear
     if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     if (GLOWS[name]) m.color.set('#0c0e0b')
     cache.set(key, m)
@@ -84,6 +87,7 @@ export function createAssets(renderer: WebGLRenderer) {
     const hit = sharps.get(from.uuid)
     if (hit) return hit
     const m = (from as Lit).clone(), file = SURFACES[from.name]?.sharp
+    m.onBeforeCompile = from.onBeforeCompile // a clone leaves it out
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy

@@ -1,5 +1,5 @@
-import { Box3, Color, Mesh, PlaneGeometry, ShaderMaterial } from 'three'
-import { OUTSIDE } from '../render/style'
+import { Box3, Color, Mesh, MirroredRepeatWrapping, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader, type Texture } from 'three'
+import { OUTLOOK, OUTSIDE } from '../render/style'
 import type { Sky } from './sky'
 
 /** Something in the room that moves by itself. The stage asks it on every frame, and draws only if it says so. */
@@ -7,45 +7,41 @@ export type Live = { box: Box3; tick(now: number, on: boolean): boolean }
 
 const RATE = 12 // pictures a second for rain and snow
 
-/** The pane and all that is behind it: three rows of slab blocks in the haze, found by following the eye through the glass, so they shift as the view leans. */
+/** A picture from `scripts/outside.ts`. The view turns over at its sides, so it never ends. */
+async function picture(file: string, colour: boolean) {
+  const t = await new TextureLoader().loadAsync(`/textures/${file}.png`)
+  t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.wrapS = MirroredRepeatWrapping; t.anisotropy = 4
+  return t
+}
+
+/** The pane and all that is behind it: a painted yard, looked up along the eye's line through the glass, so it shifts behind the frame as the view leans. */
 export function createOutside(w: number, h: number, calm: boolean) {
+  const { left, right, top, bottom } = OUTLOOK
   const uniforms = {
-    haze: { value: new Color() }, block: { value: new Color() },
-    seen: { value: 0 }, lit: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },
+    paint: { value: null as Texture | null }, lights: { value: null as Texture | null }, data: { value: null as Texture | null },
+    haze: { value: new Color() }, light: { value: new Color() }, thick: { value: 1 }, lamps: { value: 0 }, few: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },
   }
   const pane = new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec3 at; void main(){ vec4 p = modelMatrix * vec4(position, 1.); at = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */`
-      varying vec3 at; uniform vec3 haze, block; uniform float seen, lit, rain, snow, time;
+      varying vec3 at; uniform sampler2D paint, lights, data; uniform vec3 haze, light; uniform float thick, lamps, few, rain, snow, time;
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      const float DOWN = -13.; // the street: this is the fifth floor. No camera can see that far down, so the blocks have no foot
-      vec3 row(vec3 c, vec3 dir, float far, float clear, float seed){
-        vec2 p = at.xy + dir.xy / -dir.z * far;
-        float wide = 47., n = floor(p.x / wide + seed), kind = floor(hash(vec2(n, seed)) * 3.), x = p.x - (n + .5 - seed) * wide, y = p.y - DOWN;
-        vec2 size = kind < 1. ? vec2(20., 21.6) : kind < 2. ? vec2(11., 29.7) : vec2(21., 13.5);
-        float k = seen * clear;
-        if (abs(x) > size.x || y > size.y + .7) return c;
-        vec2 cell = floor(vec2(x / 3.1, y / 2.7)), f = fract(vec2(x / 3.1, y / 2.7));
-        bool roof = y > size.y, pane = !roof && f.x > .24 && f.x < .72 && f.y > .34 && f.y < .84;
-        vec3 wall = block * (roof ? .7 : f.x < .07 || f.y < .08 ? .86 : 1.);
-        if (!pane) return mix(c, wall, k);
-        float h = hash(cell + n * 31. + seed * 77.), stairs = mod(cell.x + n, 7.) == 2. ? .55 : 0.;
-        if (h > lit + stairs * step(.01, lit)) return mix(c, block * .55, k);
-        float tone = hash(cell.yx + n * 17.);
-        vec3 lamp = (tone < .6 ? vec3(.62, .44, .19) : tone < .85 ? vec3(.5, .46, .33) : vec3(.28, .36, .4)) * (.55 + .45 * hash(cell * 3. + n));
-        return mix(c, lamp, mix(.35, 1., clear) * min(1., k * 1.6));
-      }
       void main(){
-        vec3 dir = at - cameraPosition, c = haze;
-        c = row(c, dir, 170., .4, .37); c = row(c, dir, 105., .68, .81); c = row(c, dir, 58., 1., .12);
+        vec3 dir = at - cameraPosition;
+        vec2 uv = (dir.xy / -dir.z - vec2(${left.toFixed(3)}, ${bottom.toFixed(3)})) / vec2(${(right - left).toFixed(3)}, ${(top - bottom).toFixed(3)});
+        vec3 c = texture2D(paint, uv).rgb, d = texture2D(data, uv).rgb; // d: distance (1 is the sky), snow, lit early
+        float clear = exp(-thick * d.r) * min(1., (1. - d.r) * 10.);
+        vec3 sky = haze * (1. + .22 * (c.g - .5) * smoothstep(.9, 1., d.r));
+        c = mix(sky, mix(c * light, vec3(.8, .82, .83) * light + .03, d.g * snow), clear); // snow keeps a little light of its own at night
+        c += texture2D(lights, uv).rgb * lamps * clear * mix(1., d.b, few);
         vec2 px = floor(gl_FragCoord.xy); // pixels of the room picture
         if (rain > 0.) {
           float h = hash(vec2(px.x, 3.)), len = 38. + 40. * h;
-          if (h < .4 && fract(px.y / len + time * (2.6 + h * 2.) + h * 91.) < .2) c = mix(c, haze * 1.25 + .035, .4);
+          if (h < .4 && fract(px.y / len + time * (2.6 + h * 2.) + h * 91.) < .2) c = mix(c, haze + .035, .2);
           // Drops that crawl down the glass, each with a wet trail above it.
           float col = floor(at.x / .011), g = hash(vec2(col, 8.)), y = fract(at.y * .8 + time * (.02 + .05 * g) + g * 57.);
-          if (g < .34) c = y < .02 ? c * .72 : y < .3 ? mix(c, haze * 1.12 + .02, .5 * (1. - y / .3)) : c;
+          if (g < .34) c = y < .02 ? c * .8 : y < .3 ? mix(c, haze + .02, .22 * (1. - y / .3)) : c;
         }
         if (snow > 0.) for (float i = 0.; i < 3.; i++) {
           float s = 17. + i * 8.; vec2 q = px + vec2(3. * sin(time * .7 + i * 2.), time * (16. + i * 11.)), cell = floor(q / s);
@@ -57,13 +53,17 @@ export function createOutside(w: number, h: number, calm: boolean) {
       }`,
   }))
   pane.name = 'pane'
+  const ready = Promise.all(([['paint', 'outside', true], ['lights', 'outside-lights', true], ['data', 'outside-data', false]] as const).map(async ([to, file, colour]) => { uniforms[to].value = await picture(file, colour) }))
+    .then(() => {}, () => console.warn('Missing pictures of the view outside'))
   let falling = false
   return {
     mesh: pane, box: new Box3(),
+    /** The pictures are in, or can't be had and the window is one dull grey. */
+    ready,
     set({ time, weather }: Sky) {
-      const o = OUTSIDE[time], [colour, seen] = o.haze[weather]
-      uniforms.haze.value.set(colour); uniforms.block.value.set(o.block);
-      uniforms.seen.value = seen; uniforms.lit.value = o.lit
+      const o = OUTSIDE[time], [colour, thick] = o.haze[weather]
+      uniforms.haze.value.set(colour); uniforms.light.value.set(o.light)
+      uniforms.thick.value = thick; uniforms.lamps.value = o.lamps; uniforms.few.value = Number(o.few)
       uniforms.rain.value = Number(weather === 'rain'); uniforms.snow.value = Number(weather === 'snow')
       falling = weather === 'rain' || weather === 'snow'
     },

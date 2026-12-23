@@ -12,8 +12,13 @@ export type Light = {
 }
 /** Angles in degrees. `yaw` is positive to the left. */
 export type Pose = { pos: [number, number, number]; yaw: number; pitch: number; /** Vertical field of view. */ fov: number; /** Lens shift: looks lower while lines stay upright. */ shift: number; /** Lean limit. */ lean: number }
-/** `slide`: in portrait a sideways drag moves from the left end, through `portrait`, to the right end. `drag` is how many metres for one right across the screen. */
-export type Framing = { landscape: Pose; portrait: Pose; slide?: [left: Pose, right: Pose]; drag?: number }
+/** Standing screen, lying screen, and a lying phone: short and wide. */
+export type Shape = 'portrait' | 'landscape' | 'low'
+/** `rests`: on a standing phone, the places a swipe goes between, left to right. `portrait` is the one the view starts at.
+ *  `drag` is how many of them a finger passes right across the screen. `fit` works the pose out for the exact shape of the window. */
+export type Framing = { landscape: Pose; portrait: Pose; low?: Pose; rests?: Pose[]; drag?: number; fit?: (shape: Shape, aspect: number) => Pose }
+/** Lying screens up to this many CSS px high count as a lying phone. */
+export const LOW = 500
 export type Placed = { x: number; z: number; turn: number }
 
 export type SceneStyle = {
@@ -26,19 +31,31 @@ export type SceneStyle = {
 }
 
 /** Room render height. The engine picks the nearest whole pixel scale, so pixels stay square. */
-export const HEIGHT = { landscape: 450, portrait: 480 }
+export const HEIGHT = { landscape: 450, portrait: 480, low: 450 }
 export const PIXELS = { bits: 5, dither: .9, scanlines: .05 }
 /** Degrees; `finger` is degrees per px of a sideways drag. */
 export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
 /** Outline in CSS pixels. The thin dark edge keeps it visible on the pale wall. */
-export const OUTLINE = { width: 2.5, colour: '#fff6e2', edge: 1, edgeColour: '#1d170e', edgeAlpha: .55 }
+export const OUTLINE = { width: 3.2, edge: 1, edgeColour: '#1d170e', edgeAlpha: .55 }
+/** The colour of each thing's line. Side by side they are never alike. */
+export const GLOWS: Record<string, string> = {
+  bookshelf: '#f4b47c', cereal: '#a3d3f0', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#f3e09a', window: '#c2ebea',
+  book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#f3e09a', book_4: '#f5aaa4',
+  figurine_1: '#f5aaa4', figurine_2: '#aee6c4', figurine_3: '#f3e09a', figurine_4: '#cbb6f2',
+  frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea',
+  handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
+}
+/** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
+export const HINT = { after: 5, between: .4, come: .35, go: .25 }
+/** Walking in with a standing phone: seconds from the first resting place to the last, and back to the desk. */
+export const SWEEP = { out: 2.8, home: 1.5 }
 /** Seconds. The camera drops and tilts a little on the way, lowest at about two thirds, and settles. */
 export const GLIDE = { time: .75, drop: .045, tilt: 1.6 }
 /** Seconds the walk through the door takes, the first time and after that. */
 export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
 /** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
-const shelf = (x: number, z: number) => pose(x, 1.5, z, { yaw: -90, fov: 28, shift: .01, lean: 5 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift }), books = (x: number) => pose(x, 1.3, 1.47, { shift: .08 })
+const shelf = (x: number, z: number) => pose(x, 1.5, z, { yaw: -90, fov: 28, shift: .01, lean: 5 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
 export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
@@ -58,26 +75,29 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
   },
   off: { ambient: ['#9ba08c', .3], key: ['#a9ac98', .07], keyFrom: [2.5, 2, 2], strip: ['#a9ac98', .02] },
   camera: {
-    landscape: pose(0, 1.6, 3.2, { shift: .19 }),
+    landscape: pose(0, 1.6, 3.2, { shift: .19 }), low: pose(0, 1.3, 2.35, { shift: .12 }),
     portrait: pose(0, 1.6, 3.1, { shift: .22, lean: 3 }),
   },
   close: {
-    landscape: pose(0, .69, .54, { pitch: -5, lean: 4 }),
+    landscape: pose(0, .69, .54, { pitch: -5, lean: 4 }), low: pose(0, .67, .36, { pitch: -5, lean: 4 }),
     portrait: pose(0, .7, .74, { pitch: -5, lean: 3 }),
   },
 }
+
+/** A standing phone's three resting places in the room: bed and bookshelf, window and desk, TV and figurines. */
+const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(.42, 1.6, 4.65, { pitch: -8, fov: 83 }), pose(.3, 1.6, 4.4, { yaw: -30, pitch: -8, fov: 80 })]
 
 export const ROOM: SceneStyle & {
   /** Where the front door stands, z in the room. */
   doorway: number
   /** Just inside the door, where the intro stops for a breath. */
   step: Framing
-  cameras: Record<Exclude<ViewId, 'door' | 'pc'>, Framing>
+  cameras: Record<Exclude<ViewId, 'door' | 'pc' | 'tv'>, Framing>
   /** How much brighter than painted the diplomas' paper and the figurines are, so they stand out from the dark wall. */
   paper: number; toys: number
   /** Where frames hang other than in the model, metres right and up. */
   hang: Record<string, [x: number, y: number]>
-  dressing: Record<'box' | 'mug' | 'chair' | 'monitor' | 'tv' | 'bookcase' | 'window' | 'shelf' | 'frames' | 'calendar', Placed>
+  dressing: Record<'box' | 'mug' | 'chair' | 'monitor' | 'tv' | 'bookcase' | 'window' | 'shelf' | 'frames' | 'calendar' | 'bed', Placed>
 } = {
   ao: .5, shadow: .55, fade: .2,
   light: {
@@ -89,38 +109,39 @@ export const ROOM: SceneStyle & {
   step: { landscape: pose(0, 1.6, 4.7, { pitch: -4, fov: 60 }), portrait: pose(0, 1.6, 4.7, { yaw: -9, pitch: 1, fov: 52 }) },
   cameras: {
     hub: {
-      landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }),
-      portrait: pose(.5, 1.6, 4.3, { yaw: -17, pitch: -8, fov: 65 }),
-      slide: [pose(-.95, 1.6, 4.3, { yaw: 21, pitch: -8, fov: 65 }), pose(.5, 1.6, 3.4, { yaw: -40, pitch: -8, fov: 65 })], drag: 1.7,
+      landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }), low: pose(0, 1.45, 4.35, { pitch: -7, fov: 55 }),
+      portrait: HUB[1], rests: HUB, drag: 1.2,
     },
-    cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },
-    bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), portrait: books(-1.775), slide: [books(-1.775), books(-1.5)], drag: .45 }, // four spines fill a phone; the end of the bookcase is a short slide away
+    cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), low: pose(1.08, 1.04, .88, { pitch: -14 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },
+    bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), low: pose(-1.72, 1.37, .92, { pitch: -3 }), portrait: pose(-1.775, 1.3, 1.47, { shift: .08 }) }, // four spines fill a phone
     figurines: { // two at a time on a phone, never half a one
-      landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), portrait: shelf(.975, 1.426), slide: [shelf(.975, 1.426), shelf(1.1, 1.687)], drag: .3,
+      landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), low: pose(1.8, 1.51, 1.55, { yaw: -90, fov: 38, lean: 5 }), portrait: shelf(.975, 1.426), rests: [shelf(.975, 1.426), shelf(1.1, 1.687)], drag: 1.15,
     },
-    tv: { landscape: pose(1.12, .92, 2.51, { yaw: -39, fov: 62, shift: .042 }), portrait: pose(.42, 1.4, 3.22, { yaw: -44, shift: .36 }) },
-    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), slide: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .8 }, // two columns at a time on a phone
-    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
+    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), rests: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
+    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.45, 1.62, 2), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
   },
-  paper: 1.4, toys: 1.45,
+  paper: 1.4, toys: 1,
   hang: { frame_1: [0, .02], frame_2: [-.012, .02], frame_3: [0, .02], frame_4: [-.02, -.03], frame_5: [0, -.03], frame_6: [0, -.03], frame_7: [0, .02] },
   dressing: { box: { x: 1.08, z: .28, turn: 14 }, mug: { x: 1.235, z: .4, turn: -35 }, chair: { x: .3, z: .5, turn: 3 }, monitor: { x: 1.76, z: .25, turn: -20 },
     tv: { x: 1.86, z: 1.72, turn: -30 }, bookcase: { x: -1.75, z: .15, turn: 0 }, window: { x: -.5, z: 0, turn: 0 },
-    shelf: { x: 2.299, z: 1.55, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: 2.299, z: .5, turn: -90 } },
+    shelf: { x: 2.299, z: 1.55, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: 2.299, z: .5, turn: -90 }, bed: { x: -1.8, z: 2.5, turn: 0 } },
 }
 
-/** Cameras worked out from the model: how much of the picture the thing fills. `down` is degrees, `shift` puts it in the upper part. */
+/** Cameras worked out from the model: how much of the picture the thing fills, of the height and at most of the width. `down` is degrees, `shift` puts it in the upper part. */
 export const FACE = {
-  pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 } },
-  frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 } },
+  pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
+  frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
+  tv: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .8, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }
 
 
-/** Outside the window. `seen` is how clearly the blocks show through the haze, `lit` the share of lit windows. */
-export const OUTSIDE: Record<Time, { block: string; lit: number; haze: Record<Sky['weather'], [colour: string, seen: number]> }> = {
-  day: { block: '#8f9088', lit: 0, haze: { clear: ['#e6e6e3', .16], cloud: ['#d2d5d2', .24], rain: ['#bcc2c1', .3], snow: ['#b7bdbe', .2], fog: ['#dcdcd7', .045] } },
-  dusk: { block: '#39424b', lit: .14, haze: { clear: ['#8493a1', .55], cloud: ['#74808b', .6], rain: ['#626e78', .6], snow: ['#7e8993', .4], fog: ['#838c93', .13] } },
-  night: { block: '#1d2224', lit: .3, haze: { clear: ['#0d1217', 1], cloud: ['#14191c', 1], rain: ['#12171a', 1], snow: ['#1e2427', .8], fog: ['#2c3031', .35] } },
+/** The painted view from the window: how far it reaches, in metres sideways or up per metre away, and dots per such unit. After a change run `npx tsx scripts/outside.ts`. */
+export const OUTLOOK = { left: -.7, right: .5, top: .3, bottom: -.42, dots: 640 }
+/** Outside the window. `light` tints the painted yard, `lamps` is how strongly windows and lamp posts glow (`few`: only those that are on early), `haze` the sky and how thick the air is. */
+export const OUTSIDE: Record<Time, { light: string; lamps: number; few: boolean; haze: Record<Sky['weather'], [colour: string, thick: number]> }> = {
+  day: { light: '#e2e3df', lamps: 0, few: true, haze: { clear: ['#e6e6e3', .6], cloud: ['#d2d5d2', .75], rain: ['#bcc2c1', 1.3], snow: ['#c3c8c8', 1.4], fog: ['#d6d6d1', 3.2] } },
+  dusk: { light: '#7d8792', lamps: .6, few: true, haze: { clear: ['#8493a1', .9], cloud: ['#74808b', 1], rain: ['#626e78', 1.5], snow: ['#7e8993', 1.7], fog: ['#7c858c', 4.5] } },
+  night: { light: '#3a4042', lamps: .75, few: false, haze: { clear: ['#151a1e', .6], cloud: ['#1d2224', .8], rain: ['#1a2023', 1.2], snow: ['#2a3032', 1.5], fog: ['#2c3031', 4] } },
 }
 /** Daylight that gets through when the sky isn't clear. */
 export const OVERCAST = .75

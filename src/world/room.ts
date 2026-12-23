@@ -34,7 +34,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   const side = (mat: string, far: (x: number) => number, unit = false) => panel(d, h, a.material(mat), (x, y) => edge(y, .5, ao) * edge(h - y, .4, ao) * edge(far(x), .45, ao * .8), unit)
   const right = side('wallpaper', x => x); right.position.set(w / 2 - .001, h / 2, d / 2 - .02); right.rotation.y = -Math.PI / 2
   const left = side('wallpaper', x => d - x); left.position.set(-w / 2 + .001, h / 2, d / 2 - .02); left.rotation.y = Math.PI / 2
-  const floor = panel(w + .02, d, a.material('lino'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(y, .4, ao), false, STEP + 1e-9, .15); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, d / 2 - .02)
+  const floor = panel(w + .02, d, a.material('lino'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(y, .4, ao), false, STEP + 1e-9, .15); floor.name = 'floor'; floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, d / 2 - .02)
   const ceil = panel(w + .02, d, a.material('ceiling'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(d - y, .4, ao)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h - .002, d / 2 - .02)
   scene.add(join(new Group().add(wall, right, left)), wear, floor, ceil)
   // Stains cover each surface from edge to edge, left to right as the visitor sees it. For the floor the top edge is the back wall.
@@ -54,7 +54,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   }
 
   const model = (name: string) => a.model(name, () => new Group())
-  const [desk, box, mug, chair, pc, tv, stand, bookcase, frames, window, radiator, shelf, calendar, fittings, bookModel, ...figurines] = await Promise.all([
+  const [desk, box, mug, chair, pc, tv, stand, bookcase, frames, window, radiator, shelf, calendar, fittings, bookModel, bed, ...figurines] = await Promise.all([
     a.model('desk', () => {
       const g = new Group(), top = block(DESK.w, .025, DESK.d, a.material('laminate')), rim = block(DESK.w, .025, .003, a.material('edging'))
       top.position.y = DESK.h - .025; rim.position.set(0, DESK.h - .025, DESK.d / 2 + .0015); g.add(top, rim)
@@ -68,7 +68,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
       seat.position.y = .44; rest.position.set(0, .46, -.2); g.add(seat, rest)
       return g
     }),
-    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'calendar', 'fittings', 'job_book', 'figurine_1', 'figurine_2', 'figurine_3', 'figurine_4'] as const).map(model),
+    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'calendar', 'fittings', 'job_book', 'bed', 'figurine_1', 'figurine_2', 'figurine_3', 'figurine_4'] as const).map(model),
   ])
   desk.position.set(DESK.x, 0, DESK.d / 2 + .01); scene.add(desk)
   const deskWear = decal(panel(DESK.w, DESK.d, a.material('wear-desk'), () => 1, true, .7))
@@ -108,8 +108,9 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     m.position.set(-w / 2 + .0025, at.y - .02, at.z + .008); m.rotation.set(0, Math.PI / 2, 0); m.name = `under:${o.name}`; scene.add(m)
   }
   frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
-  figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && (o.material as Material).name.startsWith('toy_') && (o.material as Material).name !== 'toy_lamp') (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
+  figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && ['gloss', 'print_logo'].includes((o.material as Material).name)) (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
   place(calendar, cal, 1.5); scene.add(fittings)
+  place(bed, s.dressing.bed, 0); shade({ x: s.dressing.bed.x, z: s.dressing.bed.z + 1, turn: 0 }, 1.3, 2.5, 0)
 
   // The same book four times, each with its own print, spine out.
   for (let i = 1; i <= 4; i++) {
@@ -135,7 +136,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
 
   scene.add(pool(still))
 
-  const outside = createOutside(1.3 * window.scale.x, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh)
+  const outside = createOutside(1.3 * window.scale.x, 1.2, opts.calm); outside.mesh.position.set(w0.x, 1.35, .012); scene.add(outside.mesh); await outside.ready
   outside.box.setFromObject(outside.mesh)
   // Both glasses are called `screen` in their models. A model that didn't load gets a bare one, so the rest still works.
   const glassOf = (o: Object3D, name: string, w: number, h: number, y: number) => {
@@ -146,8 +147,8 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   }
   const monitor = glassOf(pc, 'screen_pc', .26, .2, .22); monitor.material = opts.screen.material
   const glass = glassOf(tv, 'screen_tv', .52, .39, .31); scene.updateMatrixWorld()
-  const set = createTv(host, glass, opts), turn = t.turn * Math.PI / 180
   const cursor = opts.screen.live(monitor, new Box3())
+  const set = createTv(host, glass, opts), turn = t.turn * Math.PI / 180
   set.glow.position.set(t.x + Math.sin(turn) * .42, .003, t.z + Math.cos(turn) * .42); set.glow.rotation.z = turn; scene.add(set.glow)
   return { scene, tv: set, outside, moving: [set, outside, cursor] }
 }

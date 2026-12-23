@@ -50,7 +50,7 @@ function book(n: number) {
 
 // The four of the series, as the factory drew them. 40 x 52, one ink.
 const TOYS = [
-  '<path d="M9 4h22v15H9zM13 23h14l4 19H9z"/><path class="cut" d="M13 9h14"/><path d="M29 28l8-3v9h-8zM4 43h32v5H4z"/>',
+  '<path class="line wide" d="M14 12V6h12v6"/><path d="M5 12h30v29H5z"/><path class="cut" d="M12 27h15M22 22l5 5-5 5"/><path d="M3 43h34v5H3z"/>',
   '<circle cx="20" cy="10" r="7"/><path d="M12 10a8 8 0 0 1 16 0" class="line"/><path d="M4 20h32l-3 24H7z"/><path class="cut" d="M8 29h24M10 33h20"/>',
   '<path class="line wide" d="M13 20v-7a7 7 0 0 1 14 0v7"/><path d="M9 19h22v17H9z"/><path class="cut" d="M20 25v5"/><path d="M4 38h32v4H4zM7 42h3v6H7zM30 42h3v6h-3z"/>',
   '<path d="M12 2h16v31H12z"/><g class="hole"><circle cx="20" cy="8" r="3.4"/><circle cx="20" cy="17.5" r="3.4"/></g><path class="line" d="M12 22l-7 7M28 22l7 8M17 33v14M23 33v14"/>',

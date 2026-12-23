@@ -511,7 +511,7 @@ async function monitorFront(base: string, SUN: RGB, SEAM: RGB, LIGHT: RGB) {
   return img
 }
 
-/** Window, curtains, plant and radiator. */
+/** Window, curtains, fern and radiator. */
 async function windowSet() {
   const base = '#b8ad8c', W = 1.3, H = 2.14, img = await atlas(W, H, base, 6, 5), r = rng(401), BARE = hex('#a98d62'), PAINT = '#4c3625'
   // Curtain .40 x 1.45, laid out flat. Thin cotton: the weave, sun along one edge, a damp hem.
@@ -524,22 +524,19 @@ async function windowSet() {
   recolour(img, .42, 0, .35, 1.5, base, PAINT)
   img.paint(INK, (x, y) => .35 * clamp(noise(x * 120, y * 6, 12) * 2 - .8), .42, 0, .77, 1.5); img.paint(hex('#8a6a50'), (x, y) => .3 * clamp(noise(x * 90, y * 4, 14) * 2 - 1.1), .42, 0, .77, 1.5)
   for (const x of [.42, .51]) { // flaking from about a third up, worst at the sill
-    img.paint(BARE, (px, py) => (fbm(px * 34, py * 14, 15) > 1.02 - .46 * clamp((py - .72) / .58) ? .9 : 0), x, .6, x + .08, 1.3); img.paint(INK, (px, py) => { const q = fbm(px * 34, py * 14, 15) - 1.02 + .46 * clamp((py - .72) / .58); return q < 0 && q > -.035 ? .5 : 0 }, x, .6, x + .08, 1.3)
+    img.paint(BARE, (px, py) => (fbm(px * 34, py * 14, 15) > 1.12 - .46 * clamp((py - .72) / .58) ? .6 : 0), x, .6, x + .08, 1.3); img.paint(INK, (px, py) => { const q = fbm(px * 34, py * 14, 15) - 1.12 + .46 * clamp((py - .72) / .58); return q < 0 && q > -.035 ? .5 : 0 }, x, .6, x + .08, 1.3)
   }
-  // Bottom: whole paint, but for a few big chips at the edges and joints. [along, half length, across, half width]; the rail is .056 across from .694, the sash above it .036 and runs backwards.
-  for (const [cy, ly, cx, wx] of [[.13, .06, .696, .016], [.40, .075, .751, .020], [.50, .035, .696, .013], [.85, .06, .694, .026], [1.03, .05, .751, .017], [1.235, .05, .694, .017], [1.38, .06, .697, .018]]) {
-    const edge = (px: number, py: number) => Math.hypot((px - cx) / wx, (py - cy) / ly) + (noise(px * 90, py * 40, 17) - .5) * 1.1
-    img.paint(INK, (px, py) => (edge(px - .002, py) < 1.12 ? .5 : 0), .69, cy - .1, .77, cy + .1); img.paint(BARE, (px, py) => (edge(px, py) < 1 ? .92 : 0), .69, cy - .1, .77, cy + .1); img.paint(hex('#c7b286'), (px, py) => (edge(px + .003, py) < .55 ? .5 : 0), .69, cy - .1, .77, cy + .1)
-  }
+  // Bottom: whole paint, a little thinner where a hand opens the window. Pale chips here looked like spilled bleach.
+  img.paint(hex('#6a4d35'), (x, y) => .5 * clamp(1 - Math.hypot((x - .75) / .03, (y - .5) / .16)), .69, .3, .77, .7)
   img.paint(hex('#5d5a45'), (x, y) => .5 * clamp(fbm(x * 16, y * 9, 18) * 2 - .8) * .5, .69, 0, .77, 1.5) // rot-grey below
-  // Sill .17 deep, y along it. Off-white, rings from pots, dead flies.
-  recolour(img, .79, 0, .18, 1.5, base, '#c4bb9f'); img.rect(.79, 0, .012, 1.5, GRIME, .35, .6, 19); rim(img, .79, 0, .18, 1.5, .005, hex('#8a7452'), .5, 20)
-  for (const y of [.4, 1.02, 1.07]) img.paint(hex('#7a5a36'), (px, py) => (Math.abs(Math.hypot(px - .885, py - y) - .045) < .004 && noise(px * 60, py * 60, 3) > .35 ? .5 : 0), .79, y - .08, .97, y + .08)
-  for (let i = 0; i < 7; i++) img.rect(r(.82, .95), r(.2, 1.4), .0078, .0039, hex('#2a241b'), .8)
-  // Pot, soil, stem and leaf.
-  img.rect(.99, 0, .31, .14, hex('#8a5a40'), 1, .1, 21); img.rect(.99, .0, .31, .02, hex('#a97a5c'), .7); for (let i = 0; i < 9; i++) img.blotch(r(1, 1.28), r(.05, .13), .03, .02, hex('#c6bca4'), .5, 420 + i); img.rect(.99, .125, .31, .015, hex('#d0c8b2'), .5, .7, 5)
-  img.rect(.99, .16, .12, .12, hex('#3b2f22'), 1, .2, 22); img.rect(1.13, .16, .06, .12, hex('#5e4a2c'), 1, .2, 23)
-  img.rect(1.21, .16, .09, .16, hex('#84643a'), 1, .25, 24); img.rect(1.253, .16, .0039, .16, hex('#4f3a20'), .8); img.blotch(1.23, .22, .02, .04, hex('#a88a52'), .8, 25); img.blotch(1.28, .29, .02, .04, hex('#54401f'), .8, 26)
+  // Sill .17 deep, y along it. Plain paint, gone a little yellow, with dust thin on top and thicker by the frame.
+  img.rect(.785, 0, .19, 1.51, hex('#d8d0b3'), 1); img.paint(hex('#c9be98'), (x, y) => .4 * fbm(x * 5, y * 2.5, 20), .785, 0, .975, 1.51)
+  img.paint(hex('#b0a78c'), (x, y) => clamp((.09 - x + .79) / .09) * .3 + .1 * hash(x * 256 | 0, y * 256 | 0, 19), .785, 0, .975, 1.51)
+  for (let i = 0; i < 32; i++) r() // the radiator's chips stay where they were
+  // Pot, soil, stem, and two fronds: from the rib outwards, darker to lighter.
+  img.rect(.985, 0, .315, .145, hex('#a5674a'), 1); img.paint(hex('#8b5239'), (x, y) => .35 * noise(x * 30, y * 40, 21), .985, 0, 1.3, .145); img.rect(.985, 0, .315, .027, hex('#b87a5a'), .8)
+  img.rect(.985, .155, .125, .125, hex('#33291d'), 1, .2, 22); img.rect(1.125, .155, .07, .125, hex('#4f6b2c'), 1)
+  for (const [x, dark, light] of [[1.205, '#2f6b2a', '#62a53c'], [1.255, '#3a7d2e', '#83bd4a']] as const) { img.rect(x, .155, .05, .17, hex(dark), 1); img.paint(hex(light), px => clamp((px - x - .008) / .034) * .9, x, .155, x + .05, .325) }
   img.rect(.99, .34, .1, .2, hex('#8b8778'), 1, .1, 27); img.rect(1.12, .34, .1, .2, hex('#1b1712'), 1, .1, 28) // curtain rail, darkness
   // Radiator front 1.30 x .60 at y 1.53. Thick old paint: runs, chips down to earlier colours, rust near the valve on the right.
   const Y = 1.53
@@ -651,27 +648,34 @@ async function hangings() {
   await save(img, 'hangings', 48)
 }
 
-/** The figurines' paint, baked by assets-src/blender/scripts/figurines.py: small for the shelf, big in print/ for the hand. */
-async function toy() {
-  for (const n of [1, 2, 3, 4]) {
-    const from = `assets-src/textures/toy_${n}.jpg`, png = { palette: true, dither: .4, effort: 10 }
-    await sharp(from).resize(512).png({ ...png, colours: 64 }).toFile(`public/textures/toy_${n}.png`)
-    await sharp(from).webp({ quality: 88, effort: 6 }).toFile(`public/textures/print/toy_${n}.webp`) // brushwork: a quarter of the size of a PNG
-  }
+/** The foot of the bed: the cover laid flat, and pine. */
+async function bed() {
+  const base = '#738190', img = await atlas(1.9, 2.15, base, 4, 4), PALE = hex('#98a3ab')
+  // Washed too often: paler on top of the mattress and along its edges, no pattern. Small creases, lit from the window.
+  img.paint(PALE, (x, y) => .42 * clamp(1 - Math.abs(x - .75) / .55) * mix(.4, 1, fbm(x * 4, y * 3, 41)), 0, 0, 1.5, 2.15)
+  const fold = (x: number, y: number) => 1 - Math.abs(fbm(x * 3 + y * 1.4, y * 2.6 - x * 1.2, 42) - .5) * 5 + .5 * (1 - Math.abs(fbm(x * 7 - y * 2, y * 6 + x, 48) - .5) * 5)
+  const lit = (x: number, y: number) => (fold(x, y) - fold(x + .014, y + .01)) * 1.5
+  img.paint(hex('#a9b3ba'), (x, y) => clamp(lit(x, y), 0, .6), 0, 0, 1.5, 2.15); img.paint(hex('#46525f'), (x, y) => clamp(-lit(x, y), 0, .6), 0, 0, 1.5, 2.15)
+  img.paint(hex('#8a8672'), (x, y) => .22 * clamp(fbm(x * 3, y * 3, 44) * 2.4 - 1.3), 0, 0, 1.5, 2.15)
+  // Pine boards, y along them: three lanes of .12.
+  recolour(img, 1.51, 0, .39, 2.15, base, '#a88b62')
+  img.paint(hex('#866340'), (x, y) => .55 * clamp(noise((x + .006 * noise(x * 6, y * 4, 45)) * 150, y * 2.4, 46) * 2.4 - 1.05), 1.51, 0, 1.9, 2.15)
+  for (const [x, y] of [[1.58, .3], [1.72, .62], [1.83, .25], [1.81, .7]]) img.paint(hex('#6d4422'), (px, py) => { const d = Math.hypot(px - x, (py - y) / 1.7); return d < .006 ? .8 : d < .011 ? .3 : 0 }, x - .03, y - .03, x + .03, y + .03)
+  await save(img, 'bed', COLOURS)
 }
-/** The one lamp that is lit: 0..1 over the lens, brightest in the middle. */
+
+/** The one lamp that is lit: 0..1 over the lens, brightest in the middle. Smooth, because it is held. */
 async function toyLamp() {
-  const img = new Img(32, 32, 32, hex('#3f7a45'))
-  img.paint(hex('#a9e08a'), (x, y) => clamp(1 - Math.hypot(x - .5, y - .5) * 1.7)); img.paint(hex('#e6f5c0'), (x, y) => .8 * clamp(1 - Math.hypot(x - .42, y - .4) * 4.5))
-  for (let i = 0; i < 8; i++) img.rect(0, i / 8, 1, 1 / 32, hex('#2f6238'), .3)
-  await save(img, 'toy_lamp', COLOURS)
+  const img = new Img(128, 128, 128, hex('#1fae3f'))
+  img.paint(hex('#c9ffb0'), (x, y) => clamp(1.05 - Math.hypot(x - .5, y - .5) * 2.1) ** 1.3)
+  await save(img, 'toy_lamp', 64)
 }
 
 const flat = { src: 'plastic' }
 const jobs: Record<string, () => Promise<void>> = {
   wallpaper, door, 'wear-frame': wearFrame, 'stairwell-wall': stairwellWall, 'wear-room': wearRoom, 'wear-desk': wearDesk, 'wear-stairwell': wearStairwell,
   'wear-left': wearLeft, 'wear-right': wearRight, 'wear-floor': wearFloor,
-  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, toy, toy_lamp: toyLamp,
+  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, bed, toy_lamp: toyLamp,
   'stairwell-floor': tiling('stairwell-floor', .5, '#a59b85', 6, 4, { ppm: FAR, extra: chips }),
   lino: tiling('lino', 1, '#b5a37c', 5, 5, { ppm: FAR }),
   ceiling: tiling('ceiling', 1.2, '#a8a28a', 5, 5, { ppm: FAR, extra: grid }),
