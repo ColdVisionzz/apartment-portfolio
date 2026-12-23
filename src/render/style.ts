@@ -39,8 +39,9 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
  *  `dark` and `light` are how bright that colour is where the thing is black and where it is white, so its print and shading show through.
  *  `glass` is the share of all this that a lit screen or a window pane takes. */
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
-/** Where the usual strength isn't right: the calendar's page is read while the mouse rests on it, the diplomas in the room are brown, and the suitcase is black. */
-export const STRENGTH: Record<string, number> = { page: .35, diplomas: 1.3, figurine_1: 1.5 }
+/** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The calendar's page and the flyer are read while they are lit.
+ *  The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
+export const STRENGTH: Record<string, [much: number, bright: number]> = { page: [.35, 1], print_flyer: [.35, 1], diplomas: [1.3, 1.7], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',

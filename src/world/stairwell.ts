@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene } from 'three'
+import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene, type Material } from 'three'
 import type { Assets } from '../engine/assets'
 import { DOOR as s } from '../render/style'
 import { blob, block, decal, edge, panel } from './build'
@@ -32,6 +32,13 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
     a.model('light_button', () => block(.08, .08, .012, a.material('plastic'), 'plate')),
     a.model('noticeboard', () => block(.62, .8, .016, a.material('noticeboard'), 'board')),
   ])
+  // The plate and the lock are one piece with the ring of the peephole in the model, and light up with the handle. The ring sits higher up and doesn't.
+  for (const o of [...door.getObjectByName('door')?.children ?? []]) {
+    if (!(o instanceof Mesh) || (o.material as Material).name !== 'steel' || o.name === 'handle') continue
+    const all = [...o.geometry.index!.array], y = o.geometry.attributes.position, low = (i: number) => y.getY(all[i - i % 3]) < 1.3, plate = o.clone()
+    plate.name = 'handle_plate'; plate.geometry = o.geometry.clone().setIndex(all.filter((_, i) => low(i))); o.geometry.setIndex(all.filter((_, i) => !low(i)))
+    o.parent!.add(plate)
+  }
   door.position.z = .016 // the frame stands just proud of the wall
   const worn = decal(panel(1.024, 2.114, a.material('wear-frame'), () => 1, true, 3)); worn.position.set(0, 1.057, .046)
   mat.position.set(.02, 0, .36); mat.rotation.y = -.05

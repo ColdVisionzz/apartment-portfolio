@@ -2,7 +2,7 @@ import { Box3, Frustum, MathUtils, Matrix4, PerspectiveCamera, Vector3, WebGLRen
 import { lines } from '../content/content'
 import { createPipeline } from '../render/pipeline'
 import { GLIDE, HEIGHT, HELD, HINT, INTRO, LEAN, LOW, ROOM, STRENGTH, SWEEP, type Framing, type Pose, type Shape } from '../render/style'
-import type { Hud, MountHud, Stage } from '../types'
+import type { Hud, MountHud, Stage, ViewId } from '../types'
 import type { Spot, StageView } from '../views'
 import { createLeaf } from '../world/leaf'
 import { createScreen } from '../world/screen'
@@ -12,6 +12,7 @@ import { RATTLES } from '../render/sound-style'
 import { bounds, corners, flat, meshes, pick, screenBox, under as names } from './pick'
 import { createSound } from './sound'
 
+const FINE: Partial<Record<ViewId, string>> = { calendar: 'prop:calendar', noticeboard: 'prop:noticeboard' } // what is read there, drawn in the screen's own pixels
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
 const QUICK = 300 // ms after the last mouse move in which a press still means what was lit then
@@ -58,7 +59,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let reading = false // the computer fills the picture, or is about to, or did a moment ago
-  let leafing = false // the same for the calendar
+  let fine: string | undefined // the same for the paper on a wall: the calendar, or the noticeboard
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
   let slid = 0, wantSlid = 0, swaying = false, lookAt = 0 // which resting place, in portrait; parts of one on the way
   let sweep = 0, wished: string | null = null // when the look round the room began, and what the keyboard asked for meanwhile
@@ -123,10 +124,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   /** Puts the colours on what glows and takes them off the rest. */
   function paint() {
-    const now = new Map<Object3D, [string, number]>()
-    if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s.colour, level * (STRENGTH[s.id] ?? 1)])
+    const now = new Map<Object3D, [Spot, number]>()
+    if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s, level])
     for (const o of tinted) if (!now.has(o)) { assets.tint(o, '#000', 0); tinted.delete(o) }
-    for (const [o, [colour, level]] of now) { assets.tint(o, colour, level); tinted.add(o) }
+    for (const [o, [s, level]] of now) { assets.tint(o, s.colour, level, STRENGTH[s.id]); tinted.add(o) }
   }
   function draw() {
     if (!view || !pose) return
@@ -134,7 +135,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
-    if (leafing) leaf.sharp(view.scene, camera)
+    if (fine) leaf.sharp(view.scene, camera, fine)
     inspect.render(W / H)
     window.__STATS = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
     dirty = false
@@ -175,7 +176,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** On the way from a pose to where the view wants to be. */
   const glided = (a: Pose, t: number) => { const dip = bump(t ** 1.6); return sunk(mix(a, goal(), ease(t)), GLIDE.drop * dip, GLIDE.tilt * dip) }
   function settle() {
-    glide = 1; input = performance.now(); reading = view!.id === 'pc'; leafing = view!.id === 'calendar'; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
+    glide = 1; input = performance.now(); reading = view!.id === 'pc'; fine = FINE[view!.id]; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -187,7 +188,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
     const was = close
     kept.set(view!, wantSlid)
-    reading = next.id === 'pc' || view!.id === 'pc'; leafing = next.id === 'calendar' || view!.id === 'calendar'
+    reading = next.id === 'pc' || view!.id === 'pc'; fine = FINE[next.id] ?? FINE[view!.id]
     from = pose; view = next; close = up
     slid = wantSlid = kept.get(next) ?? start(next.camera)
     // Next and Previous may have gone to a diploma out of the picture. Back on the wall it is in sight.

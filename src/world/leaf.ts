@@ -60,9 +60,9 @@ export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
     },
     /** For tests: what hangs there, and whether its page is on the move. */
     picture: () => sheet.map.image as HTMLCanvasElement, turning: () => !!turning,
-    /** Draws the calendar again over the room picture, in the screen's own pixels. Nothing ever stands in front of it. */
-    sharp(scene: Scene, camera: PerspectiveCamera) {
-      hung?.traverse(o => o.layers.enable(FINE)); scene.traverse(o => { if ('isLight' in o) o.layers.enable(FINE) }); camera.layers.set(FINE)
+    /** Draws the calendar, or another paper thing on a wall, again over the room picture, in the screen's own pixels. Nothing ever stands in front of it. */
+    sharp(scene: Scene, camera: PerspectiveCamera, name: string) {
+      scene.getObjectByName(name)?.traverse(o => o.layers.enable(FINE)); scene.traverse(o => { if ('isLight' in o) o.layers.enable(FINE) }); camera.layers.set(FINE)
       renderer.toneMapping = CustomToneMapping
       renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
       renderer.toneMapping = NoToneMapping

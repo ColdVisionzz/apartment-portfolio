@@ -2,7 +2,7 @@ import {
   Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NearestMipmapLinearFilter,
   PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from 'three'
-import { GLOSS, HIGHLIGHT } from '../render/style'
+import { GLOSS, HIGHLIGHT, STRENGTH } from '../render/style'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Material name -> texture. `tile` is metres per repeat (1 UV unit = 1 m). No tile = unique 0..1 UVs.
@@ -107,11 +107,11 @@ export function createAssets(renderer: WebGLRenderer) {
     o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material)
   })
   /** Lights a thing in a colour, 0 to 1. */
-  function tint(o: Object3D, colour: string, level: number) {
+  function tint(o: Object3D, colour: string, level: number, usual: [much: number, bright: number] = [1, 1]) {
     own(o)
     o.traverse(o => { if (o instanceof Mesh) for (const m of [o.material].flat() as Material[]) {
       const t = tints.get(m) ?? (m instanceof ShaderMaterial ? m.uniforms.tint as { value: Vector4 } | undefined : undefined)
-      if (t) { hue.set(colour); t.value.set(hue.r, hue.g, hue.b, level) }
+      if (t) { const [much, bright] = STRENGTH[m.name] ?? usual; hue.set(colour).multiplyScalar(bright); t.value.set(hue.r, hue.g, hue.b, level * much) }
     } })
   }
   const hue = new Color()

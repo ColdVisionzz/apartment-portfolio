@@ -17,7 +17,7 @@ const sheets: Record<string, Sheet> = {
   diplomas: { size: [2048, 2048], scale: 1 },
   figurines: { size: [1024, 1304], scale: 2, small: 512, quality: 92 },
   flyer: { size: [390, 400], scale: 1.6, quality: 80 },
-  noticeboard: { size: [512, 524], scale: 1, quality: 55 },
+  noticeboard: { size: [512, 524], scale: 2, quality: 55 },
 }
 const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey
 const out = 'public/textures/print'

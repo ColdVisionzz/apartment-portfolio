@@ -44,6 +44,6 @@ projects.forEach((p, i) => {
   document.body.append(name); names.push([name, w])
 })
 await document.fonts.load('820 80px Archivo'); await document.fonts.ready
-for (const [e, w] of names) for (let s = 116; s >= 62; s -= 2) { e.style.fontStretch = `${s}%`; if ([...e.querySelectorAll('span')].every(l => l.offsetWidth <= w)) break }
+for (const [e, w] of names) for (let s = e.children.length > 1 ? 84 : 116; s >= 62; s -= 2) { e.style.fontStretch = `${s}%`; if ([...e.querySelectorAll('span')].every(l => l.offsetWidth <= w)) break }
 </script>
 </body></html>

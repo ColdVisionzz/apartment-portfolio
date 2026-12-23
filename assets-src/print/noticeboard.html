@@ -23,13 +23,13 @@ const recycling = `<path d="${Array.from({ length: 9 }, (_, i) => `M0,${32 + i *
   + hand('/ EN SOM SORTERAR', 38, 183, 13, { pen: 1.6, fit: 184, colour: '#23262d', seed: 51 }) + hand('VILKEN PIZZA?', 22, 240, 15, { pen: 1.6, fit: 150, colour: blue, seed: 61, shake: 1.8 })
 
 // He sits with his back to whoever draws him.
-const cat = hand('KATT', 10, 37, 20, { pen: 2.2, fit: 66, seed: 71 }) + hand('BORTA', 91, 37, 20, { pen: 2.2, fit: 64, seed: 73 })
-  + `<g fill="none" stroke="${pencil}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 0) scale(1 .97)"><path d="M58,138C46,118 52,96 66,86C58,76 58,62 61,48L73,58C79,55 86,55 92,58L104,48C107,62 107,76 99,86C113,96 119,118 107,138Z" fill="#8f8a7c"/><path d="M107,134C126,140 142,130 138,114C136,106 127,106 126,113"/><path d="M82,62V74M76,92V104M89,92V104M70,112V120M95,112V120"/></g>`
+const cat = hand('KATT', 10, 50, 19, { pen: 2.2, fit: 66, seed: 71 }) + hand('BORTA', 91, 50, 19, { pen: 2.2, fit: 64, seed: 73 })
+  + `<g fill="none" stroke="${pencil}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(13 17) scale(.84 .8)"><path d="M58,138C46,118 52,96 66,86C58,76 58,62 61,48L73,58C79,55 86,55 92,58L104,48C107,62 107,76 99,86C113,96 119,118 107,138Z" fill="#8f8a7c"/><path d="M107,134C126,140 142,130 138,114C136,106 127,106 126,113"/><path d="M82,62V74M76,92V104M89,92V104M70,112V120M95,112V120"/></g>`
   + hand('GRÅ. LYSSNAR INTE.', 8, 162, 15, { pen: 2, fit: 150, seed: 81 }) + hand('HAR ALDRIG GJORT.', 8, 188, 15, { pen: 2, fit: 148, seed: 83 })
   + `<path d="M0,199H165${Array.from({ length: 6 }, (_, i) => `M${(i + 1) * 165 / 7},200V240`).join('')}" stroke="#5d5644" stroke-width="1.6" stroke-dasharray="5 3"/>`
 
 const water = `<rect x="6" y="8" width="143" height="54" fill="#5c6b60"/>` + print(77.5, 32, 24, 'RÖR &amp; DIVERSE', 'text-anchor="middle" style="fill:#e4dcbd"') + print(77.5, 56, 24, 'I NORDEN', 'text-anchor="middle" style="fill:#e4dcbd"')
-  + ['Vattnet stängs', 'av på tisdag.', 'Eller onsdag.'].map((t, i) => print(10, 90 + i * 27, 27, t)).join('') + print(10, 174, 23, 'Vi beklagar.') + `<path d="M14,200c14,-16 18,6 28,-6s14,8 24,-2s16,4 34,-4" fill="none" stroke="${blue}" stroke-width="2.4" stroke-linecap="round"/>`
+  + ['Vattnet stängs', 'av på tisdag.', 'Eller onsdag.'].map((t, i) => print(10, 90 + i * 27, 25, t)).join('') + print(10, 174, 23, 'Vi beklagar.') + `<path d="M14,200c14,-16 18,6 28,-6s14,8 24,-2s16,4 34,-4" fill="none" stroke="${blue}" stroke-width="2.4" stroke-linecap="round"/>`
 
 document.body.innerHTML = `<svg width="512" height="524"><defs>${stains('age1', 4, [.42, .31, .1], '.012 .016', 1.1, -.42)}${stains('age2', 9, [.42, .31, .1], '.01 .02', .9, -.4)}${stains('age3', 15, [.42, .31, .1], '.014 .012', 1, -.4)}${stains('age4', 22, [.4, .27, .06], '.012 .02', 1.4, -.45)}</defs>
   ${paper(0, 0, 250, 280, '#ded5b2', rota, 1)}${paper(250, 0, 240, 270, '#e2dcc4', recycling, 2)}${paper(0, 280, 165, 240, '#dbd3b6', cat, 3)}${paper(165, 280, 155, 215, '#d3c48f', water, 4)}</svg>`

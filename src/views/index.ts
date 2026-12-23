@@ -116,7 +116,7 @@ function dimmer(a: Assets, all: Object3D[], scene: Scene) {
 /** Builds the stairwell and the room when first asked for. `sky` changes the light and what is outside, at any time. */
 export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean; screen: Screen; leaf: Leaf }) {
   let hall: Promise<Record<HallView, StageView>> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
-  const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => meshes(scene, s).forEach(a.own))
+  const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => [...meshes(scene, s), ...meshes(scene, s, s.tint)].forEach(a.own))
   const stairwell = async (): Promise<Record<HallView, StageView>> => {
     const scene = await buildStairwell(a), light = at(DOOR, now, false)
     const door: StageView = {
@@ -125,7 +125,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
         { ...call('cv'), meshes: ['cv'], href: '/cv', does: 'link' },
         { ...call('slot'), meshes: ['slot', 'flap_slot', 'sticker'], tint: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
         { ...call('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
-        { ...call('handle'), meshes: ['handle'], does: 'enter' },
+        { ...call('handle'), meshes: ['handle'], tint: ['handle', 'handle_plate'], does: 'enter' },
         { ...call('light'), meshes: ['prop:light_button'], does: 'lamp' },
         go('noticeboard', ['prop:noticeboard']),
       ], secrets: [],
