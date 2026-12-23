@@ -2,7 +2,7 @@
 
 Rustam's portfolio as a first-person point and click scene. You stand outside the door of an apartment in a Swedish concrete housing block, and the objects you find are his work. Point at something to light it up and click to look closer. The cereal box, the books and the figurines can be picked up, turned and read.
 
-The jobs are books, the projects are figurines, and the skills are diplomas on the wall. The TV plays, and the window follows the time and weather in Stockholm.
+The jobs are books, the projects are figurines, and the skills are diplomas on the wall. The TV plays, the window follows the time and weather in Stockholm, and the calendar counts his contributions on GitHub. The computer holds a greeting, the CV and a blog.
 
 ## Run it
 Needs Node 20.19 or later.
@@ -28,14 +28,15 @@ Blog posts are Markdown files in `src/content/blog/`. How to write one is in [it
 
 ## Stack
 - TypeScript, Vite and plain Three.js
-- A small Hono server for the weather and for notes through the letter slot
+- A small Hono server for the weather, the contributions and notes through the letter slot
 - Models made in Blender, exported as glTF. Sources and build scripts are in `assets-src/blender/`
 - Playwright for tests and screenshots, sharp for textures
 
-The room is drawn at low resolution and scaled up with dithering. The object in your hand is drawn at full resolution, so its small print can be read.
+The room is drawn at low resolution and scaled up with dithering. The object in your hand is drawn at full resolution, so its small print can be read. So are the computer's screen, the calendar and the noticeboard when you stand in front of them.
 
 ## Credits
 - **Photo textures:** [Poly Haven](https://polyhaven.com), CC0: Oak Veneer 01, Linoleum Brown, Painted Plaster Wall, Terrazzo Tiles, Ceiling Interior and Plastered Wall 04.
 - **Fonts:** Barlow Condensed, Titan One, Paytone One, Courier Prime, VT323, Besley and Archivo, all under the SIL Open Font License 1.1.
+- **Sounds:** recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), CC0.
 
 Models, wallpaper and printed artwork were made for this project. The brands on them are invented. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. Links for every asset are in [ASSETS.md](ASSETS.md).
