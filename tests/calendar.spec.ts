@@ -60,9 +60,9 @@ test('the page turns by mouse, by button and by every key, and back', async ({ p
   await open(page, '/?still=1#calendar')
   const month = (m: string) => expect(sheet(page).locator('h2')).toHaveText(m), now = await paper(page)
   await month('January 2027'); await expect(sheet(page)).toContainText('4 contributions.')
-  await page.mouse.move(720, 400); await expect(page.locator('.hud .word')).toHaveText('Turn the page')
+  await page.mouse.move(720, 400); await expect(page.locator('.hud .word')).toBeEmpty() // the button already says it
   await page.mouse.click(720, 400); await month('December 2026'); await expect(sheet(page)).toContainText('62 contributions.')
-  await expect(sheet(page)).not.toContainText('Today'); await expect(page.locator('.hud .word')).toHaveText('Turn back')
+  await expect(sheet(page)).not.toContainText('Today'); await expect(spot(page, 'Turn back')).toHaveCount(1)
   expect(await paper(page)).not.toBe(now)
   await page.mouse.click(720, 400); await month('January 2027')
   await page.mouse.move(5, 500)

@@ -65,7 +65,7 @@ export const mountHud: MountHud = (root, stage) => {
 
   const show = () => {
     const spot = !line && !inHand && lit, small = document.createElement('small')
-    word.replaceChildren(line || (spot ? title(spot) : ''))
+    word.replaceChildren(line || (spot && spot.id !== 'page' ? title(spot) : ''))
     if (spot && spot.purpose) { small.textContent = spot.purpose; word.append(' ', small) }
   }
   const hush = () => { clearTimeout(lineTimer); line = ''; status.textContent = '' }

@@ -37,13 +37,13 @@ projects.forEach((p, i) => {
   row.innerHTML = `<svg width="1024" height="256"><rect x="0" y="116" width="190" height="130" fill="#fff"/><rect x="0" y="116" width="190" height="34" fill="${colour}"/>
   <text x="95" y="141" text-anchor="middle" style="font:700 25px Barlow;letter-spacing:.05em" fill="#fff">DIVERSE LEK</text><text x="95" y="206" text-anchor="middle" style="font:700 60px Barlow" fill="#1b1d22">${price}</text><text x="95" y="234" text-anchor="middle" style="font:700 18px Barlow;letter-spacing:.08em" fill="#1b1d22">MADE IN INSTITUTET</text>${props[i]}</svg>`
   document.body.append(row)
-  // Up to 16 letters on one line, else the first word above the rest. The widest letters that fit, so they stay open.
-  const long = p.name.length > 16, [w, size] = [[462, 88], [366, 100], [408, 66], [420, 70]][i], name = document.createElement('div'); name.className = 'name'
+  // Up to 16 letters on one line, else the first word above the rest. The widest letters that fit, the same for both lines, so they stay open.
+  const long = p.name.length > 16, [w, size] = [[462, 88], [366, 100], [408, 70], [396, 74]][i], name = document.createElement('div'); name.className = 'name'
   name.style.cssText = `left:${512 * (i % 2)}px;top:${1024 + 140 * (i >> 1)}px;font-size:${size}px;line-height:${long ? .91 : 1}em`
-  name.innerHTML = (long ? [p.name.slice(0, p.name.indexOf(' ')), p.name.slice(p.name.indexOf(' ') + 1)] : [p.name]).map(l => `<div${l.length > 12 ? ' style="font-size:1.06em"' : long && i === 2 ? ' style="font-size:.88em"' : ''}><span>${esc(l)}</span></div>`).join('')
+  name.innerHTML = (long ? [p.name.slice(0, p.name.indexOf(' ')), p.name.slice(p.name.indexOf(' ') + 1)] : [p.name]).map(l => `<div><span>${esc(l)}</span></div>`).join('')
   document.body.append(name); names.push([name, w])
 })
 await document.fonts.load('820 80px Archivo'); await document.fonts.ready
-for (const [e, w] of names) for (const line of e.querySelectorAll('span')) for (let s = 116; s >= 62; s -= 2) { line.style.fontStretch = `${s}%`; if (line.offsetWidth <= w) break }
+for (const [e, w] of names) for (let s = 116; s >= 62; s -= 2) { e.style.fontStretch = `${s}%`; if ([...e.querySelectorAll('span')].every(l => l.offsetWidth <= w)) break }
 </script>
 </body></html>

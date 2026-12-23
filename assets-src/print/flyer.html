@@ -3,6 +3,6 @@ import { hand } from './hand.js'
 // The big line is made for 40 pixels across: wide open, very heavy, nothing behind it.
 const ink = '#14151a', big = { pen: 2.25, gap: 3, shake: .8, space: 3.6, colour: ink }
 document.body.innerHTML = `<svg width="390" height="400">
-  ${hand('New here?', 18, 101, 78, { ...big, fit: 354, seed: 5 })}${hand('Press', 18, 201, 78, { ...big, fit: 290, seed: 9 })}${hand('things.', 18, 299, 78, { ...big, fit: 340, seed: 12 })}
+  ${hand('New here?', 18, 92, 62, { ...big, fit: 354, seed: 5 })}${hand('Press', 18, 201, 78, { ...big, fit: 290, seed: 9 })}${hand('things.', 18, 299, 78, { ...big, fit: 340, seed: 12 })}
   ${hand('Stand still for a second', 24, 358, 16, { pen: 1.8, fit: 322, seed: 21, shake: .6 })}${hand('and they light up.', 24, 386, 16, { pen: 1.8, fit: 246, seed: 23, shake: .6 })}</svg>`
 </script></body></html>

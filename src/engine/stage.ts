@@ -1,7 +1,7 @@
 import { Box3, Frustum, MathUtils, Matrix4, PerspectiveCamera, Vector3, WebGLRenderer, type Mesh, type Object3D } from 'three'
 import { lines } from '../content/content'
 import { createPipeline } from '../render/pipeline'
-import { GLIDE, HEIGHT, HELD, HINT, INTRO, LEAN, LOW, ROOM, SWEEP, type Framing, type Pose, type Shape } from '../render/style'
+import { GLIDE, HEIGHT, HELD, HINT, INTRO, LEAN, LOW, ROOM, STRENGTH, SWEEP, type Framing, type Pose, type Shape } from '../render/style'
 import type { Hud, MountHud, Stage } from '../types'
 import type { Spot, StageView } from '../views'
 import { createLeaf } from '../world/leaf'
@@ -124,7 +124,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** Puts the colours on what glows and takes them off the rest. */
   function paint() {
     const now = new Map<Object3D, [string, number]>()
-    if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s.colour, level])
+    if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s.colour, level * (STRENGTH[s.id] ?? 1)])
     for (const o of tinted) if (!now.has(o)) { assets.tint(o, '#000', 0); tinted.delete(o) }
     for (const [o, [colour, level]] of now) { assets.tint(o, colour, level); tinted.add(o) }
   }

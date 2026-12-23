@@ -39,13 +39,15 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
  *  `dark` and `light` are how bright that colour is where the thing is black and where it is white, so its print and shading show through.
  *  `glass` is the share of all this that a lit screen or a window pane takes. */
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
+/** Where the usual strength isn't right: the calendar's page is read while the mouse rests on it, the diplomas in the room are brown, and the suitcase is black. */
+export const STRENGTH: Record<string, number> = { page: .35, diplomas: 1.3, figurine_1: 1.5 }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
-  figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#f3e09a', figurine_4: '#aee6c4',
+  figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#cbb6f2', figurine_4: '#aee6c4',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea',
-  handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', noticeboard: '#f5aaa4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
+  handle: '#f4b47c', cv: '#a3d3f0', slot: '#cbb6f2', light: '#aee6c4', noticeboard: '#f5aaa4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
 /** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
 export const HINT = { after: 1, between: .1, come: .25, go: .25 }
