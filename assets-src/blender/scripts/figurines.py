@@ -40,7 +40,7 @@ class Toy(Mesh):
         for A, B in zip(G, G[1:]):
             if A[0].y-B[0].y > 1e-6: loft(s, A, B, 'gloss')
         s.face(G[0][::-1]); s.face(G[-1]); s.since(n0, col, X)
-    def cushion(s, w, h, d, R, r, L, b, col, X, k=6, n=3, N=10):
+    def cushion(s, w, h, d, R, r, L, b, col, X, k=6, n=3, N=12):
         """A rounded box whose front swells by b, so the shine has something to slide over. The logo is the middle L x L of that front, part of the same skin: seen from the front its picture is flat and square."""
         def ring(i, y):
             q, a, c = R-i, w/2-R, h/2-R; C = [[V((sx*a+q*math.cos(t), y, sz*c+q*math.sin(t))) for t in [math.radians(t0+90*j/k) for j in range(k+1)]] for sx, sz, t0 in ((1,-1,-90),(1,1,0),(-1,1,90),(-1,-1,180))]
@@ -48,7 +48,7 @@ class Toy(Mesh):
         arc = [(r*(1-math.sin(t)), r*(1-math.cos(t))) for t in [math.pi/2*j/n for j in range(n+1)]]; G = [ring(i, d/2-o) for i, o in arc]+[ring(i, -d/2+o) for i, o in arc[::-1]]; n0 = len(s.f)
         for A, B in zip(G, G[1:]): loft(s, A, B, 'gloss')
         s.face(G[0][::-1])
-        P = lambda i, j: (lambda x, z: V((x, -d/2-b*(1-abs(x/(w/2-r))**2.1)*(1-abs(z/(h/2-r))**2.1), z)))((i/N-.5)*L, (j/N-.5)*L)
+        P = lambda i, j: (lambda x, z: V((x, -d/2-b*(1-abs(x/(w/2-r))**2.2)*(1-abs(z/(h/2-r))**2.2), z)))((i/N-.5)*L, (j/N-.5)*L)
         edge = [(i,0) for i in range(N)]+[(N,j) for j in range(N)]+[(i,N) for i in range(N,0,-1)]+[(0,j) for j in range(N,0,-1)]; o = N-k//2
         loft(s, G[-1], [P(*e) for e in edge[o:]+edge[:o]], 'gloss'); s.since(n0, col, X); n0 = len(s.f)
         s.grid([[P(i,j) for i in range(N+1)] for j in range(N+1)], [[(i/N,j/N) for i in range(N+1)] for j in range(N+1)], 'print_logo'); s.since(n0, None, X)
@@ -56,6 +56,9 @@ class Toy(Mesh):
         n0 = len(s.f); s.lathe(prof, n); s.since(n0, col, X @ Matrix.Diagonal((*squash,1,1)))
     def ball(s, at, r, col, n=16, sq=(1,1,1), X=I4):
         m = max(5, round(n*.5)); s.turn([(r*math.sin(a) if 0 < j < m else 0, -r*math.cos(a)) for j in range(m+1) for a in [math.pi*j/m]], n, col, X @ MT(*at) @ Matrix.Diagonal((*sq,1)))
+    def grip(s, a, b, t, r, col, n=24):
+        """A round hand with the stick a-b straight through its middle, so it closes round it cleanly. Returns its place."""
+        c = a.lerp(b, t); s.ball((0,0,0), r, col, n, X=MT(*c) @ (b-a).to_track_quat('Z','Y').to_matrix().to_4x4()); return c
     def dome(s, x, z, y, r, h, col, X=I4, n=18, sq=(1,1)):
         """A flat button on something that faces the visitor."""
         s.turn([(r,-.0006),(r,h*.35),(r*.88,h*.75),(r*.6,h*.95),(0,h)], n, col, X @ MT(x,y,z) @ MR(90,'X'), sq)
@@ -81,12 +84,12 @@ class Toy(Mesh):
         n0 = len(s.f); s.box((w,t,h), (0,0,0), 0); s.since(n0, WHITE, X)
         s.print(w-.0008, h-.0008, X @ MT(0,-t/2-.0002,0), front); s.print(w-.0008, h-.0008, X @ MR(180,'Z') @ MT(0,-t/2-.0002,0), back)
     def sticker(s, X=I4): s.print(.038, .026, X @ MR(-9,'Z') @ MR(90,'X') @ MT(0,-.0002,0), (0,116,190,130))
-    def base(s, col):
-        """A round foot with the name on a label round its front."""
+    def base(s, col, half=280):
+        """A round foot with the name on a label round its front. half: how much of the label's 560 units to use on each side of its middle."""
         r = .0032; arc = [math.pi/2*j/2 for j in range(3)]
-        s.turn([(0,0),(BR-.0012,0),(BR,.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 40, col); s.sticker()
-        n, W, z0, z1, R = 16, .068, .0018, .0146, BR+.0003; A = [-W/2/R+W/R*j/n for j in range(n+1)]
-        s.grid([[(R*math.sin(a), -R*math.cos(a), z) for a in A] for z in (z0, z1)], [[s.at(560*j/n, y) for j in range(n+1)] for y in (106, 0)], 'print_figurines')
+        s.turn([(0,0),(BR-.0012,0),(BR,.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col); s.sticker()
+        n, z0, z1, R = 16, .0018, .0146, BR+.0003; u = [half*(2*j/n-1) for j in range(n+1)]; A = [x/560*.068/R for x in u]
+        s.grid([[(R*math.sin(a), -R*math.cos(a), z) for a in A] for z in (z0, z1)], [[s.at(280+x, y) for x in u] for y in (106, 0)], 'print_figurines')
     def finish(s, name, extra=None, right=0):
         """Moves it to the right, centres it half way up, shades, exports and saves."""
         xs = [p for f in s.f for p in f[0]]; top = max(p.z for p in xs); C = V((-right,0,top/2)); root = empty(name+'_root')
@@ -100,7 +103,7 @@ class Toy(Mesh):
         ao(obs, dist=.022, low=.55, lows=dict(lamp=.95))
         was = sum(tris().values())
         for o in obs: hollow(o)
-        t = tris(); assert sum(t.values()) <= 5000, (was, t)
+        t = tris(); assert sum(t.values()) <= 7500, (was, t)
         export(name); save(name)
         return dict(was=was, tris=t, x=[round(f(p.x for p in xs),4) for f in (min,max)], y=[round(f(p.y for p in xs),4) for f in (min,max)], top=round(top,4))
 
@@ -126,47 +129,47 @@ def hollow(o):
     bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(o.data); bm.free(); solid.free()
 
 def suitcase():
-    clear(); T = Toy(0); w, h, d, z0 = .080, .086, .040, .0165; cz = z0+h/2
+    clear(); T = Toy(0); w, h, d, z0 = .080, .086, .034, .0165; cz = z0+h/2; F, K = -.0140, .0200     # front (before it swells) and back
     T.slab(.086, .0165, .050, .004, .0035, RED, MT(0,0,.00825), 5, 3); T.sticker(); T.print(.066, .0125, MT(0,-.0252,.0082), (0,0,560,106))
-    T.cushion(w, h, d, .010, .0050, .0685, .0062, BLACK, MT(0,0,cz))
-    T.slab(w+.0022, h+.0022, .0034, .0111, .0012, STEEL, MT(0,.004,cz), 7, 1)       # where the halves meet
+    T.cushion(w, h, d, .010, .0050, .0685, .0105, BLACK, MT(0,(F+K)/2,cz))
+    T.slab(w+.0022, h+.0022, .0034, .0111, .0012, STEEL, MT(0,.006,cz), 7, 1)       # where the halves meet
     # handle and clasps
-    top = z0+h; T.limb([(-.0165,.004,top-.002),(-.0165,.004,top+.008),(-.0105,.004,top+.0145),(.0105,.004,top+.0145),(.0165,.004,top+.008),(.0165,.004,top-.002)], .0040, DARK, 14, 11)
+    top = z0+h; T.limb([(-.0165,.006,top-.002),(-.0165,.006,top+.008),(-.0105,.006,top+.0145),(.0105,.006,top+.0145),(.0165,.006,top+.008),(.0165,.006,top-.002)], .0040, DARK, 16, 9)
     for k in (-1,1):
-        T.slab(.0125, .0050, .0125, .002, .0016, STEEL, MT(k*.0165,.004,top+.0015), 3, 1)
-        T.slab(.0125, .0110, .0044, .0022, .0015, STEEL, MT(k*.0245,-d/2,top-.0042), 3, 2); T.slab(.0072, .0042, .0030, .0014, .0010, DARK, MT(k*.0245,-d/2-.0016,top-.0060), 2, 1)
+        T.slab(.0125, .0050, .0125, .002, .0016, STEEL, MT(k*.0165,.006,top+.0015), 3, 1)
+        T.slab(.0125, .0110, .0044, .0022, .0015, STEEL, MT(k*.0245,F,top-.0042), 3, 2); T.slab(.0072, .0042, .0030, .0014, .0010, DARK, MT(k*.0245,F-.0016,top-.0060), 2, 1)
     # the letter goes in by the P, the finished sheet comes out by the S
-    for k, H in ((-1,.043),(1,.055)): T.slab(.0032, H, .0085, .0015, .0010, STEEL, MT(k*(w/2+.0002),-.0105,cz), 2, 1)
-    T.card(.026, .036, .0022, MT(-.0430,-.0105,cz) @ MR(-3,'Y'), (570,4,130,180), (710,4,130,180))
-    T.card(.028, .048, .0018, MT(.0485,-.0105,cz) @ MR(3,'Y'), (850,4,140,240))
+    for k, H in ((-1,.043),(1,.055)): T.slab(.0032, H, .0085, .0015, .0010, STEEL, MT(k*(w/2+.0002),-.0030,cz), 2, 1)
+    T.card(.026, .036, .0022, MT(-.0430,-.0030,cz) @ MR(-3,'Y'), (570,4,130,180), (710,4,130,180))
+    T.card(.028, .048, .0018, MT(.0485,-.0030,cz) @ MR(3,'Y'), (850,4,140,240))
     # behind: moulded ribs, hinges, a sticker: handle like glass
-    for k in (-1,1): T.slab(.0050, .064, .0030, .0025, .0013, BLACK, MT(k*.0285,d/2,cz), 2, 1); T.slab(.0130, .0080, .0040, .002, .0014, STEEL, MT(k*.0165,d/2-.001,z0+.0085), 1, 1)
-    T.print(.026, .026, MT(.002,d/2+.0002,cz+.006) @ MR(180,'Z') @ MR(6,'Y'), (250,116,130,130))
+    for k in (-1,1): T.slab(.0050, .064, .0030, .0025, .0013, BLACK, MT(k*.0285,K,cz), 2, 1); T.slab(.0130, .0080, .0040, .002, .0014, STEEL, MT(k*.0165,K-.001,z0+.0085), 1, 1)
+    T.print(.026, .026, MT(.002,K+.0002,cz+.006) @ MR(180,'Z') @ MR(6,'Y'), (250,116,130,130))
     return T.finish('figurine_1', right=.010)       # the letter would stick out of a phone's picture
 
 def bouncer():
     clear(); T = Toy(1); SKIN, NAVY = '#dc8a56', '#081642'
     T.base(YELLOW)
-    for k in (-1,1): T.ball((k*.0165,-.004,BH+.0040), .0105, DARK, 12, (1,1.45,.72)); T.limb([(k*.0160,.003,BH+.006),(k*.0160,.003,.046)], .0118, NAVY, 10, 0)
-    T.turn([(0,.0335),(.0345,.0335)]+curve([(.0362,.0350),(.0420,.0560)], 1)+curve([(.0440,.0740),(.0418,.0870),(.0330,.0965),(.0120,.1040)], 2)+[(0,.1045)], 24, '#08225f', MT(0,.004,0), (1,.52))
-    T.turn([(.0105,.1000),(.0105,.1055),(0,.1065)], 12, WHITE, MT(0,.003,0))      # collar
-    H = MT(0,.001,.1200); T.ball((0,0,0), .0170, SKIN, 20, (1,.95,1.02), H)
+    for k in (-1,1): T.ball((k*.0165,-.004,BH+.0040), .0105, DARK, 14, (1,1.45,.72)); T.limb([(k*.0160,.003,BH+.006),(k*.0160,.003,.046)], .0118, NAVY, 10, 0)
+    T.turn([(0,.0335),(.0345,.0335)]+curve([(.0362,.0350),(.0420,.0560)], 1)+curve([(.0440,.0740),(.0418,.0870),(.0330,.0965),(.0120,.1040)], 3)+[(0,.1045)], 30, '#08225f', MT(0,.004,0), (1,.52))
+    T.turn([(.0105,.1000),(.0105,.1055),(0,.1065)], 24, WHITE, MT(0,.003,0))      # collar
+    H = MT(0,.001,.1200); T.ball((0,0,0), .0170, SKIN, 28, (1,.95,1.02), H)
     # shades
-    for k in (-1,1): T.slab(.0150, .0092, .0040, .0036, .0014, BLACK, H @ MR(k*20,'Z') @ MT(k*.0014,-.0166,.0022), 3, 1); T.rod((k*.0145,-.0100,.0040), (k*.0172,.0010,.0036), .0011, BLACK, 4, H)
+    for k in (-1,1): T.slab(.0150, .0092, .0040, .0036, .0016, BLACK, H @ MR(k*20,'Z') @ MT(k*.0014,-.0166,.0022), 4, 2); T.rod((k*.0145,-.0100,.0040), (k*.0172,.0010,.0036), .0011, BLACK, 8, H)
     T.slab(.0070, .0030, .0026, .0010, 0, BLACK, H @ MT(0,-.0174,.0044), 1, 0)
     # headphones
-    a = [math.pi*(-.02+1.04*j/15) for j in range(16)]; T.limb([(.0190*math.cos(t),.002,.0010+.0200*math.sin(t)) for t in a], .0024, ORANGE, 9, 0, H)
-    for k in (-1,1): T.turn([(0,0),(.0092,0),(.0101,.0012),(.0101,.0038),(.0090,.0056),(.0066,.0066)], 16, ORANGE, H @ MT(k*.0150,.002,0) @ MR(k*90,'Y')); T.turn([(.0068,.0058),(.0058,.0078),(0,.0078)], 12, DARK, H @ MT(k*.0150,.002,0) @ MR(k*90,'Y'))
+    a = [math.pi*(-.02+1.04*j/19) for j in range(20)]; T.limb([(.0190*math.cos(t),.002,.0010+.0200*math.sin(t)) for t in a], .0024, ORANGE, 10, 0, H)
+    for k in (-1,1): T.turn([(0,0),(.0092,0),(.0101,.0012),(.0101,.0038),(.0090,.0056),(.0066,.0066)], 26, ORANGE, H @ MT(k*.0150,.002,0) @ MR(k*90,'Y')); T.turn([(.0068,.0058),(.0058,.0078),(0,.0078)], 24, DARK, H @ MT(k*.0150,.002,0) @ MR(k*90,'Y'))
     # arms, crossed: one over the other, each hand on the other arm
     for k, y in ((-1,-.0285),(1,-.0430)):
-        A = bent([(k*.0360,.003,.0880),(k*.0605,-.0100,.0540),(0,y,.0665),(-k*.0365,-.0190,.0800)], (.0130,.040), 10.5); q = (A[-1]-A[-2]).normalized(); e = A[-1]-q*.0050
-        T.limb(A[:-1]+[e], [.0098,.0088]+[.0083]*(len(A)-2), BLUE, 16, 0, ends=(3,0)); T.limb([e-q*.0030,e], .0094, BLUE, 16, 0, ends=(1,2)); T.ball(A[-1]+q*.0040, .0086, SKIN, 14, (1.08,.9,.95))
+        A = bent([(k*.0360,.003,.0880),(k*.0605,-.0100,.0540),(0,y,.0665),(-k*.0365,-.0190,.0800)], (.0130,.040), 12); q = (A[-1]-A[-2]).normalized(); e = A[-1]-q*.0050
+        T.limb(A[:-1]+[e], [.0098,.0088]+[.0083]*(len(A)-2), BLUE, 18, 0, ends=(4,0)); T.limb([e-q*.0030,e], .0094, BLUE, 18, 0, ends=(1,2)); T.ball(A[-1]+q*.0040, .0086, SKIN, 20, (1.08,.9,.95))
     # the camera rests on them
     for k in (-1,1): T.limb([(k*.0085,-.0050,.1050),(k*.0150,-.0220,.0990),(k*.0135,-.0285,.0930)], .0012, DARK, 4, 30)
-    T.slab(.0310, .0190, .0120, .0040, .0016, STEEL, MT(0,-.0310,.0905), 3, 1); T.slab(.0318, .0080, .0126, .0010, 0, DARK, MT(0,-.0310,.0885), 1, 0); T.slab(.0095, .0045, .0080, .0012, 0, STEEL, MT(-.004,-.0310,.1008), 2, 0)
-    T.turn([(.0078,0),(.0078,.0072),(.0058,.0080),(.0052,.0060),(0,.0072)], 19, DARK, MT(.002,-.0365,.0895) @ MR(90,'X')); T.dome(-.0115, .0965, -.0370, .0014, .0010, RED, n=8)
+    T.slab(.0310, .0190, .0120, .0040, .0016, STEEL, MT(0,-.0310,.0905), 5, 2); T.slab(.0318, .0080, .0126, .0010, 0, DARK, MT(0,-.0310,.0885), 1, 0); T.slab(.0095, .0045, .0080, .0012, 0, STEEL, MT(-.004,-.0310,.1008), 2, 0)
+    T.turn([(.0078,0),(.0078,.0072),(.0058,.0080),(.0052,.0060),(0,.0072)], 32, DARK, MT(.002,-.0365,.0895) @ MR(90,'X')); T.dome(-.0115, .0965, -.0370, .0014, .0010, RED, n=14)
     # the gate, a hand high
-    for k in (-1,1): T.rod((k*.0225,-.0300,BH-.001), (k*.0225,-.0300,BH+.0325), .0030, RED, 8); T.ball((k*.0225,-.0300,BH+.0345), .0038, RED, 8)
+    for k in (-1,1): T.rod((k*.0225,-.0300,BH-.001), (k*.0225,-.0300,BH+.0325), .0030, RED, 12); T.ball((k*.0225,-.0300,BH+.0345), .0038, RED, 12)
     for z in (.0070,.0205): T.rod((-.0210,-.0295,BH+z), (.0210,-.0295,BH+z), .0014, WHITE, 6)
     for i in range(5): T.slab(.0044, .0250, .0026, .0016, 0, WHITE, MT(-.0142+.0071*i,-.0308,BH+.0140), 2, 0)
     # four records behind him, fanned so each one shows
@@ -176,59 +179,59 @@ def bouncer():
 
 def padlock():
     clear(); T = Toy(2); LIMB, BROWN = '#e09400', '#6a3000'
-    T.base(TEAL); dz = .0465
+    T.base(TEAL, 205); dz = .0465
     # school desk
-    T.slab(.060, .0320, .0046, .0045, .0016, RED, MT(0,-.0200,dz) @ MR(90,'X'), 3, 1)
+    T.slab(.060, .0320, .0046, .0060, .0022, RED, MT(0,-.0200,dz) @ MR(90,'X'), 6, 3)
     for x in (-.0240,.0240):
-        for y in (-.0300,-.0090): T.rod((x*(.95 if y < -.02 else 1),y,BH-.001), (x,y,dz-.001), .0021, STEEL, 8)
+        for y in (-.0300,-.0090): T.rod((x*(.95 if y < -.02 else 1),y,BH-.001), (x,y,dz-.001), .0021, STEEL, 9)
     # the exam, half over the edge
     W = .046; pts = [(-.0110,dz+.0026,4),(-.0330,dz+.0026,84),(-.0365,dz+.0018,97),(-.0378,dz-.0020,108),(-.0386,dz-.0110,142),(-.0400,dz-.0195,174)]
     P = lambda j, i, o: V(((-1 if j == 0 else 1)*W/2+.001, pts[i][0]+o*[0,0,-.7,-1,-1,-1][i], pts[i][1]+o*[1,1,.7,0,0,0][i]))
     rows = range(len(pts)-1,-1,-1); T.grid([[P(0,i,.0003),P(1,i,.0003)] for i in rows], [[T.at(571,pts[i][2]),T.at(769,pts[i][2])] for i in rows], 'print_figurines')
     T.grid([[P(1,i,-.0003),P(0,i,-.0003)] for i in rows], [[T.at(210,140),T.at(230,140)] for i in rows], 'print_figurines')
     # chair
-    T.slab(.030, .0230, .0040, .004, 0, RED, MT(0,.0210,.0375) @ MR(90,'X'), 3, 0); T.slab(.030, .0180, .0040, .005, 0, RED, MT(0,.0345,.0600), 3, 0)
-    for x in (-.0115,.0115): T.rod((x,.0125,BH-.001), (x,.0125,.037), .0019, STEEL, 6); T.rod((x,.0325,BH-.001), (x,.0345,.0560), .0019, STEEL, 6)
+    T.slab(.030, .0230, .0040, .004, 0, RED, MT(0,.0210,.0375) @ MR(90,'X'), 4, 0); T.slab(.030, .0180, .0040, .005, 0, RED, MT(0,.0345,.0600), 4, 0)
+    for x in (-.0115,.0115): T.rod((x,.0125,BH-.001), (x,.0125,.037), .0019, STEEL, 8); T.rod((x,.0325,BH-.001), (x,.0345,.0560), .0019, STEEL, 8)
     # legs, knees together, toes in
-    for k in (-1,1): T.limb([(k*.0110,.0140,.0450),(k*.0080,-.0030,.0410),(k*.0060,-.0065,.0320),(k*.0105,-.0045,BH+.005)], .0038, LIMB, 7, 25); T.ball((k*.0100,-.0080,BH+.0036), .0062, DARK, 10, (.95,1.45,.75))
+    for k in (-1,1): T.limb([(k*.0110,.0140,.0450),(k*.0080,-.0030,.0410),(k*.0060,-.0065,.0320),(k*.0105,-.0045,BH+.005)], .0038, LIMB, 10, 24, ends=(3,0)); T.ball((k*.0100,-.0080,BH+.0036), .0062, DARK, 14, (.95,1.45,.75))
     # the padlock, leaning away from question one
     X = MT(0,.0165,.0425) @ MR(-10,'Y') @ MR(6,'X'); w, d, h, e = .062, .027, .052, .0078; cz = .0025+h/2; f = -d/2
-    T.slab(w, h, d, .015, e, YELLOW, X @ MT(0,0,cz), 6, 4)
+    T.slab(w, h, d, .015, e, YELLOW, X @ MT(0,0,cz), 7, 4)
     on = lambda x, z: (x, f+e-math.sqrt(e*e-max(0, z-h/2+e)**2)-.0007, cz+z)     # on the face, also where it curves away
     for k in (-1,1):
-        T.dome(k*.0130, cz+.0095, f+.0002, .0098, .0030, WHITE, X, 20, (.92,1.08)); T.dome(k*.0130-.0022, cz+.0056, f-.0020, .0040, .0018, DARK, X, 12)
-        T.limb([on(k*(.0143-.0076*math.cos(a)), .0172+.0066*math.sin(a)) for a in [math.radians(180-20*i) for i in range(1,7)]], [.0014,.0018,.0019,.0019,.0018,.0014], BROWN, 7, 0, X, (2,2))
-    T.limb([(-.0095+.0190*i/18, f-.0006, cz-.0088+.0017*math.sin(i*math.pi/4)+.0014*i/18) for i in range(19)], .0014, BROWN, 7, 0, X, (2,2))     # a mouth that can't hold still
+        T.dome(k*.0130, cz+.0095, f+.0002, .0098, .0030, WHITE, X, 30, (.92,1.08)); T.dome(k*.0130-.0022, cz+.0056, f-.0020, .0040, .0018, DARK, X, 24)
+        T.limb([on(k*(.0143-.0076*math.cos(a)), .0172+.0066*math.sin(a)) for a in [math.radians(180-20*i) for i in range(1,7)]], [.0014,.0018,.0019,.0019,.0018,.0014], BROWN, 8, 0, X, (2,2))
+    T.limb([(-.0095+.0190*i/18, f-.0006, cz-.0088+.0017*math.sin(i*math.pi/4)+.0014*i/18) for i in range(19)], .0014, BROWN, 8, 0, X, (2,2))     # a mouth that can't hold still
     r = .0195; T.limb([(-r,.001,h-.004)]+[(-r*math.cos(a),.001,h+.0100+r*.98*math.sin(a)) for a in [math.pi*i/20 for i in range(21)]]+[(r,.001,h-.004)], .0056, STEEL, 24, 0, X)
-    for k in (-1,1): T.turn([(.0078,-.002),(.0078,.0010),(.0073,.0021),(.0062,.0026),(0,.0026)], 16, LIMB, X @ MT(k*r,.001,h+.0025))
-    T.turn([(0,-.0044),(.0028,-.0030),(.0036,-.0002),(.0026,.0030),(.0010,.0062),(0,.0083)], 9, '#2a9cf0', X @ MT(w/2-.0050,f+.0005,cz+.0185))     # sweat
+    for k in (-1,1): T.turn([(.0078,-.002),(.0078,.0010),(.0073,.0021),(.0062,.0026),(0,.0026)], 22, LIMB, X @ MT(k*r,.001,h+.0025))
+    T.turn([(0,-.0044)]+curve([(.0012,-.0042),(.0030,-.0026),(.0036,-.0002),(.0026,.0030),(.0010,.0062)], 2)+[(0,.0083)], 14, '#2a9cf0', X @ MT(w/2-.0050,f+.0005,cz+.0185))     # sweat
     # the keyhole is behind, where he can't see who is trying it
-    B = X @ MR(180,'Z'); T.dome(0, cz+.0100, f+.0002, .0058, .0010, DARK, B, 12); T.slab(.0052, .0150, .0014, .0012, 0, DARK, B @ MT(0,f-.0001,cz+.0020), 1, 0)
+    B = X @ MR(180,'Z'); T.dome(0, cz+.0100, f+.0002, .0058, .0010, DARK, B, 16); T.slab(.0052, .0150, .0014, .0012, 0, DARK, B @ MT(0,f-.0001,cz+.0020), 1, 0)
     # one hand writes, the other holds the head up
-    T.limb(bent([(.0275,.0120,.0680),(.0470,.0040,.0590),(.0300,-.0190,.0555)], (.009,), 16), .0038, LIMB, 11, 0); T.ball((.0290,-.0205,.0555), .0062, WHITE, 13)
-    a, b = V((.0195,-.0270,dz+.0032)), V((.0450,-.0110,.0885)); q = (b-a).normalized()
-    T.limb([a,a+q*.0035,a+q*.0080], [.0005,.0016,.0033], '#e8b070', 10, 0); T.rod(a+q*.0079, b-q*.0075, .0034, BLUE, 10); T.rod(b-q*.0077, b-q*.0045, .0036, STEEL, 10); T.limb([b-q*.0046,b-q*.0015], .0034, '#f0607e', 10, 0, ends=(0,2))
-    T.limb(bent([(-.0300,.0130,.0680),(-.0490,-.0080,dz+.0040),(-.0410,-.0055,.0770)], (.0075,), 16), .0038, LIMB, 11, 0); T.ball((-.0405,-.0050,.0800), .0064, WHITE, 13)
+    a, b = V((.0195,-.0270,dz+.0032)), V((.0450,-.0110,.0885)); q = (b-a).normalized(); c = T.grip(a, b, .38, .0070, WHITE, 20)
+    T.limb(bent([X @ V((.0200,0,.0230)),(.0490,.0040,.0600),c], (.009,), 13), .0038, LIMB, 13, 0)
+    T.limb([a,a+q*.0035,a+q*.0080], [.0005,.0016,.0033], '#e8b070', 13, 0); T.rod(a+q*.0079, b-q*.0075, .0034, BLUE, 13); T.rod(b-q*.0077, b-q*.0045, .0036, STEEL, 13); T.limb([b-q*.0046,b-q*.0015], .0034, '#f0607e', 13, 0, ends=(0,3))
+    T.limb(bent([X @ V((-.0200,0,.0240)),(-.0490,-.0080,dz+.0040),(-.0410,-.0055,.0770)], (.0075,), 13), .0038, LIMB, 13, 0); T.ball((-.0405,-.0050,.0800), .0066, WHITE, 20)
     return T.finish('figurine_3')
 
 def light():
     clear(); T = Toy(3); LIMB = '#087028'
-    T.base(ORANGE)
-    for k in (-1,1): T.ball((k*.0135-.004,-.0040,BH+.0042), .0092, DARK, 12, (1,1.45,.75)); T.limb([(k*.0130-.004,.002,BH+.005),(k*.0155-.004,.000,.0330),(k*.0095-.004,.008,.0480)], .0050, LIMB, 12, 18)
+    T.base(ORANGE, 205)
+    for k in (-1,1): T.ball((k*.0135-.004,-.0040,BH+.0042), .0092, DARK, 16, (1,1.45,.75)); T.limb([(k*.0130-.004,.002,BH+.005),(k*.0155-.004,.000,.0330),(k*.0095-.004,.008,.0480)], .0050, LIMB, 14, 15)
     # he bends over the page
     X = MT(-.0090,.0120,.0440) @ MR(15,'Y') @ MR(17,'X'); w, d, h = .038, .026, .082; F = -d/2
-    T.slab(w+.0156, h+.0116, .0030, .0103, 0, '#8b9199', X @ MT(0,.0100,h/2), 6, 0); T.slab(w+.0140, h+.0100, .0050, .0095, .0010, DARK, X @ MT(0,.0100,h/2), 6, 1)
-    T.slab(w, h, d, .0090, .0045, GREEN, X @ MT(0,0,h/2), 6, 3)
+    T.slab(w+.0156, h+.0116, .0030, .0103, 0, '#8b9199', X @ MT(0,.0100,h/2), 9, 0); T.slab(w+.0140, h+.0100, .0050, .0095, .0010, DARK, X @ MT(0,.0100,h/2), 9, 2)
+    T.slab(w, h, d, .0090, .0045, GREEN, X @ MT(0,0,h/2), 8, 4)
     zs = (.0150,.0410,.0670); r = .0106; lamp = Mesh()
     for i, z in enumerate(zs):
-        T.turn([(r+.0023,-.001),(r+.0023,.0010),(r+.0017,.0018),(r+.0006,.0020),(0,.0020)], 20, DARK, X @ MT(0,F,z) @ MR(90,'X'))
-        if i: T.dome(0, z, F-.0014, r, .0040, ('','#6b4300','#5c0a0c')[i], X, 22)
-        N = 16; A = [math.radians(-24+228*j/N) for j in range(N+1)]; o, q = r+.0018, r+.0006; low = math.sin(A[0]); n0 = len(T.f)     # hoods, which run out into the ring at both ends
-        p = lambda R, a, out: V((R*math.cos(a), F-(.0012+.0125*(max(0, math.sin(a)-low)/(1-low))**.8 if out else -.0005), z+R*math.sin(a)))
+        T.turn([(r+.0023,-.001),(r+.0023,.0010),(r+.0017,.0018),(r+.0006,.0020),(0,.0020)], 36, DARK, X @ MT(0,F,z) @ MR(90,'X'))
+        if i: T.dome(0, z, F-.0014, r, .0040, ('','#6b4300','#5c0a0c')[i], X, 34)
+        N = 26; A = [math.radians(-32+244*j/N) for j in range(N+1)]; o, q = r+.0018, r+.0006; low = math.sin(A[0]); n0 = len(T.f)     # hoods, which run out into the ring at both ends
+        p = lambda R, a, out: V((R*math.cos(a), F-(.0012+.0125*(max(0, math.sin(a)-low)/(1-low))**1.25 if out else -.0005), z+R*math.sin(a)))
         for a, b in zip(A, A[1:]):
             for R0, ya, R1, yb in ((o,1,o,0),(q,0,q,1),(q,1,o,1)): T.face([p(R0,a,ya),p(R0,b,ya),p(R1,b,yb),p(R1,a,yb)])
         T.since(n0, DARK, X)
-    n = 22; prof = [(r*math.cos(t), .0014+.0042*math.sin(t)) for t in [math.pi/2*j/4 for j in range(5)]]; prof[-1] = (0, prof[-1][1])
+    n = 34; prof = [(r*math.cos(t), .0014+.0042*math.sin(t)) for t in [math.pi/2*j/4 for j in range(5)]]; prof[-1] = (0, prof[-1][1])
     for (r0,h0),(r1,h1) in zip([(r,-.0006)]+prof, prof):
         for k in range(n):
             q = [(r0,h0,k),(r0,h0,k+1),(r1,h1,k+1),(r1,h1,k)][:3 if r1 == 0 else 4]
@@ -238,10 +241,10 @@ def light():
     for i in range(3): T.slab(.0180, .0018, .0030, .0008, 0, DARK, B @ MT(0,0,-.0100-.0040*i), 1, 0)
     # the page, on a board turned so everyone can see it
     S = MT(.0390,-.0290,.0530) @ MR(7,'Y') @ MR(-22,'X'); T.slab(.0440, .0580, .0026, .0035, .0010, BLUE, S, 4, 1); T.card(.0385, .0500, .0008, S @ MT(0,-.0017,-.0020), (570,4,190,247)); T.slab(.0170, .0060, .0050, .0020, .0014, STEEL, S @ MT(0,-.0014,.0262), 3, 1)
-    T.limb(bent([X @ V((.0140,-.0050,.0470)),X @ V((.0330,-.0030,.0440)),(.0520,-.0010,.0610),(.0605,-.0170,.0530)], (.014,.008), 18), .0044, LIMB, 12, 0); T.ball((.0605,-.0200,.0520), .0064, WHITE, 16)
-    T.limb(bent([(-.0230,.0060,.0760),(-.0540,-.0110,.0520),(-.0160,-.0430,.0350),(.0090,-.0475,.0318)], (.016,.045), 10), .0044, LIMB, 14, 0); T.ball((.0110,-.0480,.0315), .0064, WHITE, 16)
-    a, b = V((.0290,-.0420,.0395)), V((-.0080,-.0600,.0255)); q = (b-a).normalized()
-    T.limb([a,a+q*.0030,a+q*.0075], [.0005,.0014,.0030], '#e8b070', 10, 0); T.rod(a+q*.0074, b-q*.0040, .0031, YELLOW, 10); T.limb([b-q*.0041,b-q*.0010], .0031, '#f0607e', 10, 0, ends=(0,2))
+    T.limb(bent([X @ V((.0140,-.0050,.0470)),X @ V((.0330,-.0030,.0440)),(.0520,-.0010,.0610),(.0605,-.0170,.0530)], (.014,.008), 12), .0044, LIMB, 16, 0); T.ball((.0605,-.0200,.0520), .0068, WHITE, 20)
+    a, b = V((.0290,-.0420,.0395)), V((-.0080,-.0600,.0255)); q = (b-a).normalized(); c = T.grip(a, b, .49, .0072, WHITE)
+    T.limb(bent([X @ V((-.0110,0,.0350)),(-.0545,-.0110,.0520),(-.0160,-.0450,.0350),c], (.016,.045), 9), .0044, LIMB, 18, 0)
+    T.limb([a,a+q*.0030,a+q*.0075], [.0005,.0014,.0030], '#e8b070', 16, 0); T.rod(a+q*.0074, b-q*.0040, .0031, YELLOW, 16); T.limb([b-q*.0041,b-q*.0010], .0031, '#f0607e', 16, 0, ends=(0,4))
     return T.finish('figurine_4', lamp)
 
 result = {k: f() for k, f in (('1',suitcase),('2',bouncer),('3',padlock),('4',light)) if k in globals().get('ONLY', '1234')}

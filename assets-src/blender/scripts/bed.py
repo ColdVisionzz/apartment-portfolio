@@ -12,7 +12,7 @@ for x, h, lane in ((-.427,.600,0),(.427,.604,.12)): board((.046,.046,h+.010), (x
 board((.82,.024,.085), (0,-.023,.535), .24, Matrix.Rotation(math.radians(.35),3,'Y'), .006); board((.82,.018,.13), (0,-.023,.345), .12); board((.82,.022,.09), (0,-.023,.185), 0)
 # side rails, and the mattress lying a little inside them
 for k in (-1,1): board((.024,2.054,.115), (k*.435,-1.073,.1975), .12, None, .005)
-M.uv = lambda p, n: at(1.33+p.z-.245, max(.01, -p.y)); M.box((.874,2.05,.180), (0,-1.075,.3350), .014, 'bed')
+M.uv = lambda p, n: at(1.33+p.z-.245, max(.01, -p.y)); M.box((.866,2.05,.180), (0,-1.075,.3350), .014, 'bed')
 # the cover: an old duvet, hanging a hand's width down both sides, tucked in behind the bed end
 def bump(x, y):
     """Somebody sat here, somebody pulled there. Long soft folds, no two alike."""
@@ -26,7 +26,7 @@ def side(k, y):
 P, UV = [], []; X = [-.42+.84*i/17 for i in range(18)]; Y = [-.050,-.060,-.085]+[-.085-(L-.085)*(i/27)**1.1 for i in range(1,28)]
 for j, y in enumerate(Y):
     line = side(-1,y)+[V((x, y, TOP+.010*(1-(x/.43)**4)+bump(x,y)*min(1,(.43-abs(x))/.08))) for x in X]+side(1,y)[::-1]
-    for p in line: p.z -= (.10,.030,0)[min(j,2)]*max(0,(p.z-.33)/.12)      # rounded off at the foot
+    for p in line: p.z -= (.10,.030,0)[min(j,2)]*max(0,(p.z-.33)/.12); p.x *= 1-.078*min(1,max(0,(y+.24)/.17))**2      # rounded off at the foot, and drawn in between the posts
     d = 0; uv = []
     for i, p in enumerate(line): d += (p-line[i-1]).length if i else 0; uv.append(at(min(1.29,.05+d), .02-y))
     P.append(line); UV.append(uv)
