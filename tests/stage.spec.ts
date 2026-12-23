@@ -488,7 +488,8 @@ for (const [view, what] of [['bookshelf', 'book'], ['figurines', 'figurine']] as
     expect((await state(page)).lit).toBe(id)
     await page.mouse.down(); await page.mouse.up()
     expect((await state(page)).held).toBe(id)
-    await page.mouse.move(720, 450); await page.mouse.down(); await page.mouse.move(820, 450, { steps: 4 }); await page.mouse.up()
+    const x = what === 'figurine' ? 360 : 720 // a figurine is held in the left half, beside its text
+    await page.mouse.move(x, 450); await page.mouse.down(); await page.mouse.move(x + 100, 450, { steps: 4 }); await page.mouse.up()
     expect(Math.round((await state(page)).angle)).toBe(45)
     await page.getByRole('button', { name: 'Put back' }).click()
     await expect.poll(async () => (await state(page)).held).toBeNull()
@@ -647,7 +648,7 @@ test.describe('phone', () => {
     }, slide)
     const left = await seen(0), middle = await seen(1), desk = await seen(2), right = await seen(3)
     expect(left.bookshelf).toBeGreaterThan(.99); expect(left.diplomas).toBeGreaterThan(.1)
-    expect(middle.window).toBeGreaterThan(.99); expect(middle.bookshelf).toBeGreaterThan(0); expect(middle.bookshelf).toBeLessThan(.5)
+    expect(middle.window).toBeGreaterThan(.95); /* the hem of the right curtain runs out of the picture */ expect(middle.bookshelf).toBeGreaterThan(0); expect(middle.bookshelf).toBeLessThan(.5)
     for (const id of ['calendar', 'cereal']) expect(desk[id], id).toBeGreaterThan(.99)
     expect(desk.pc).toBeGreaterThan(.55) // the monitor whole; its case stands on the floor behind the TV
     expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)

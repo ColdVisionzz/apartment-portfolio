@@ -339,7 +339,7 @@ test.describe('HUD on its own', () => {
     })
 
     test('the computer by keyboard: only what works, and the window closes and opens', async ({ page }) => {
-      await page.keyboard.press('Shift')
+      await page.keyboard.press('Tab')
       await go(page, 'pc')
       expect(await focus(page)).toBe('greeting.txt') // the text itself, so the arrows scroll it
       expect(await page.locator('.desk :is(a,button,input,[tabindex])').evaluateAll(all => all.filter(e => (e as HTMLElement).offsetWidth).map(e => e.getAttribute('aria-label') ?? e.textContent!.trim()))).toEqual([
@@ -355,7 +355,7 @@ test.describe('HUD on its own', () => {
     const read = async (page: Page, id: string) => {
       await page.evaluate(i => { window.FAKE.hud.held(null); window.FAKE.hud.held({ id: i, name: i, meshes: [] }) }, id)
       if (width > 500 && id.startsWith('figurine')) return page.locator('.beside') // there from the start
-      await page.getByRole('button', { name: 'Read' }).click()
+      await page.getByRole('button', { name: 'Read' }).press('Enter') // a figurine's is out of sight on a standing phone, where a tap does the same
       return page.getByRole('dialog')
     }
     const whole = async (dialog: ReturnType<Page['getByRole']>, what: string) => {
@@ -397,8 +397,8 @@ test.describe('HUD on its own', () => {
     test('a diploma up close: its text, next and previous, and back to its frame', async ({ page }) => {
       const close = (id: string | null) => page.evaluate(i => { window.FAKE.hud.close(i); window.FAKE.go('diplomas', !!i) }, id)
       await go(page, 'diplomas')
+      await page.keyboard.press('Tab')
       await page.locator('.spot[aria-label=frame_2]').focus()
-      await page.keyboard.press('Shift')
       expect(await page.getByRole('button', { name: 'Next' }).count()).toBe(0)
       await close('frame_2')
       expect(await focus(page)).toBe('Next')
@@ -418,7 +418,7 @@ test.describe('HUD on its own', () => {
       }
       await close('frame_3')
       for (const b of await page.locator('.pair .control').all()) { const { width: w, height: h } = (await b.boundingBox())!; expect(Math.min(w, h)).toBeGreaterThanOrEqual(44) }
-      await page.keyboard.press('Shift')
+      await page.keyboard.press('Tab')
       await close(null)
       await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0)
       await expect(sheet).toBeEmpty()

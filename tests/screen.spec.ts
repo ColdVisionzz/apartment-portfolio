@@ -49,7 +49,6 @@ for (const [width, height, deviceScaleFactor] of SIZES) test.describe(`${width}x
     await page.mouse.move(0, 0); await page.waitForTimeout(300)
     const lines = await linesOf(page, id), picture = Buffer.from((await page.evaluate(() => (window.__STAGE!.screen.uniforms.map.value!.image as HTMLCanvasElement).toDataURL('image/png'))).split(',')[1], 'base64')
     expect(lines.length).toBeGreaterThan(5)
-    const should = await Promise.all(lines.map(l => ink(picture, (u, v) => [u * 2048, v * 1536], l)))
     for (const [name, look] of Object.entries(LOOKS)) {
       const corners = await page.evaluate(l => { const s = window.__STAGE!; s.screen.uniforms.cursor.value.set(0, 0, 0, 0); s.look(l); return s.corners('screen_pc')! }, look) // without the cursor, which is not in the painted picture
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))) // Firefox shows a canvas one frame late
@@ -60,7 +59,10 @@ for (const [width, height, deviceScaleFactor] of SIZES) test.describe(`${width}x
       })(), corners)
       const to = (u: number, v: number): [number, number] => { const w = m[6] * u + m[7] * v + 1; return [(m[0] * u + m[1] * v + m[2]) / w * deviceScaleFactor, (m[3] * u + m[4] * v + m[5]) / w * deviceScaleFactor] }
       const png = await page.screenshot({ path: `${process.env.SCREEN_SHOTS ?? info.outputDir}/${browserName}-${id}-${name}-${width}x${height}@${deviceScaleFactor}.png` })
-      const got = await Promise.all(lines.map(l => ink(png, to, l)))
+      // On the way there a part of the screen can still be outside the picture of a standing phone. Only what is inside counts, in both pictures.
+      const inside = lines.map(l => { let w = l.w; while (w > 0 && Math.max(to(l.x + w, l.y)[0], to(l.x + w, l.y + l.h)[0]) >= width * deviceScaleFactor) w -= .01; return { ...l, w } })
+      expect(inside.filter(l => l.w > .1).length).toBe(lines.length)
+      const should = await Promise.all(inside.map(l => ink(picture, (u, v) => [u * 2048, v * 1536], l))), got = await Promise.all(inside.map(l => ink(png, to, l)))
       // Not to the digit: the glass bulges and has shade of its own, and at 9 px, on the way, thin strokes blur into the paper. Lines that vanished would be near 0.
       got.forEach((g, i) => { expect.soft(g / should[i], `${name}, line ${i + 1}`).toBeGreaterThan(name === 'on-the-way' ? .5 : .6); expect.soft(g / should[i], `${name}, line ${i + 1}`).toBeLessThan(1.4) })
     }

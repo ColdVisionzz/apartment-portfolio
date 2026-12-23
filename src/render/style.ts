@@ -47,7 +47,7 @@ export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
   figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#cbb6f2', figurine_4: '#aee6c4',
-  frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea', frame_8: '#f4b47c', frame_9: '#aee6c4',
+  frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea', frame_8: '#f7b0cb', frame_9: '#d3e58f',
   handle: '#f4b47c', cv: '#a3d3f0', slot: '#cbb6f2', light: '#aee6c4', noticeboard: '#f5aaa4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
 /** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
@@ -123,7 +123,7 @@ export const ROOM: SceneStyle & {
       landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }), low: pose(0, 1.45, 4.35, { pitch: -7, fov: 55 }),
       portrait: HUB[2], rests: HUB, drag: 1.2,
     },
-    cereal: { landscape: pose(1.06, 1.15, 1.34, { pitch: -16 }), low: pose(1.08, 1.04, 1.1, { pitch: -14 }), portrait: pose(1.12, 1.15, 1.42, { pitch: -11.8 }) },
+    cereal: { landscape: pose(1.06, 1.15, 1.34, { pitch: -16 }), low: pose(1.08, 1.04, 1.1, { pitch: -14 }), portrait: pose(1.12, 1.15, 1.42, { pitch: -14.4 }) },
     bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), low: pose(-1.72, 1.37, .92, { pitch: -3 }), portrait: pose(-1.775, 1.3, 1.47, { shift: .08 }) }, // four spines fill a phone
     figurines: { // two at a time on a phone, and a sliver of the next
       landscape: toys(.62, .065, -.005, { fov: 40 }), low: toys(.555, .065, -.005, { fov: 38 }), portrait: shelf(1.53, -.132), rests: [shelf(1.53, -.132), shelf(1.61, .131)], drag: 1.15,

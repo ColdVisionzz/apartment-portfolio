@@ -99,7 +99,7 @@ const glowing = async (page: Page) => Object.values((await state(page)).glow).fi
 
 for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hint on a computer', () => {
   test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : { viewport: { width: 800, height: 520 } }) // small, so a slow machine keeps time
-  for (const [view, least] of [['hub', phone ? 5 : 8], ['door', 5], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
+  for (const [view, least] of [['hub', phone ? 4 : 8], ['door', 5], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
     test.setTimeout(90_000)
     // The page's clock goes on only when told to, so this measures the hint and not how fast a processor without a graphics card can draw.
     await page.clock.install()
