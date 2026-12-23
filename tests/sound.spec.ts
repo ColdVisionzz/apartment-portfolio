@@ -139,7 +139,7 @@ test('changing channel gives a short burst of static, and the hum can be heard u
   })
   expect(loudest).toBeGreaterThan(.004); expect(loudest).toBeLessThan(.12)
   // Round and round, so no next channel stops the hum.
-  await page.evaluate(() => { document.querySelector('video')!.loop = true; window.__STAGE!.sound.hum(true) })
+  await page.evaluate(() => { setInterval(() => { document.querySelector('video')!.loop = true; window.__STAGE!.sound.hum(true) }, 20) })
   const { peak } = await level(page)
   expect(Math.max(...peak)).toBeLessThan(.05)
 })

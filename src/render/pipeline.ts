@@ -120,6 +120,8 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
   }
 
   return {
+    /** A cut to another place: the grid starts afresh. */
+    cut() { phase.set(0, 0); known = false },
     /** How far the picture is shifted, in device pixels, and how far it has moved, in room pixels. For tests. */
     shift: () => ({ scale, x: finish.uniforms.offset.value.x as number, y: finish.uniforms.offset.value.y as number, phase: phase.toArray() }),
     /** Room pixels, and how many device pixels each one covers. */

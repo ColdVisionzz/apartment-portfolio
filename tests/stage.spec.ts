@@ -475,7 +475,7 @@ test('diplomas: a step glides, also halfway through another', async ({ page }) =
 
 for (const [view, what] of [['bookshelf', 'book'], ['figurines', 'figurine']] as const) test(`every ${what} can be held, turned and put back`, async ({ page }) => {
   await open(page, `/?still=1#${view}`)
-  const shot = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await shot()
+  const shot = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({ fresh: true }); return document.querySelector('canvas')!.toDataURL() }), before = await shot()
   for (let i = 1; i <= 4; i++) {
     const id = `${what}_${i}`, b = (await page.evaluate(id => window.__STAGE!.box(id), id))!
     // The middle of a figurine's box may be a gap.
@@ -545,7 +545,7 @@ test('the handle opens the door: a walk in, under five seconds, that ends exactl
 
 test('a click ends the intro at once and does nothing else, and later the door is shut again', async ({ page }) => {
   await atDoor(page)
-  const door = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await door()
+  const door = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({ fresh: true }); return document.querySelector('canvas')!.toDataURL() }), before = await door()
   expect((await press(page)).intro).toBe(true)
   await page.mouse.click(1000, 430) // the TV, once inside
   expect(await state(page)).toMatchObject({ intro: false, view: 'hub', moving: false })
@@ -756,7 +756,7 @@ test.describe('phone', () => {
       const g = c.getContext('2d')!; window.__STAGE!.look({}); g.drawImage(src, x * k, y * k, n * k, n * k, 0, 0, n, n)
       return g.getImageData(0, 0, n, n).data.reduce((a, v, i) => a + (i % 4 < 3 ? v : 0), 0) / n / n / 3
     }, [x, y])
-    const wall = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}); return document.querySelector('canvas')!.toDataURL() }), before = await wall()
+    const wall = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({ fresh: true }); return document.querySelector('canvas')!.toDataURL() }), before = await wall()
     await page.evaluate(() => window.__STAGE!.activate('frame_2'))
     expect(await paper(340, 480)).toBeGreaterThan(2 * await paper(300, 720)) // frame_4, below it
     await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__STAGE!.step(1) })

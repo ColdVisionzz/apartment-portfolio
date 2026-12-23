@@ -303,7 +303,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
         if (!cut) return moveTo(next, null)
         dim(); view = next; close = null; from = null; glide = 1; sweep = 0
         slid = wantSlid = start(next.camera); kept.clear()
-        if (next.id === 'door') { hinge(0, 0); lamp(false) }
+        if (next.id === 'door') { pipe.cut(); hinge(0, 0); lamp(false) }
         resize(); settle()
       })
     },
@@ -487,7 +487,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     /** For the URL hook: lift and wait for the sharp print. */
     async hold(id: string, x: number, y: number) { const s = spot(id); if (s?.does !== 'hold') return; await lift(s); inspect.rotate(x, 0); inspect.rotate(0, y); draw() },
     /** For pictures and the edge check: an exact lean in degrees, a resting place, everything lit, or one moment of the intro or of the way here from `hub`, 0 to 1. */
-    look({ yaw: y = 0, pitch: p = 0, slide = view ? start(framing()) : 0, intro: t = -1, glide: g = -1, all = false }: { yaw?: number; pitch?: number; slide?: number; intro?: number; glide?: number; all?: boolean }) {
+    look({ yaw: y = 0, pitch: p = 0, slide = view ? start(framing()) : 0, intro: t = -1, glide: g = -1, all = false, fresh = false }: { yaw?: number; pitch?: number; slide?: number; intro?: number; glide?: number; all?: boolean; /** The pixel grid as after loading, so two pictures can be compared. */ fresh?: boolean }) {
+      if (fresh) pipe.cut()
       yaw = wantYaw = y; pitch = wantPitch = p
       if (slideTo(slide)) { slid = wantSlid; pose = goal() }
       if (t >= 0) { if (!intro) startIntro(0); introAt(t) }
