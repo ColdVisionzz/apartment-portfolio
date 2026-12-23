@@ -38,6 +38,6 @@ const clips = readdirSync(from).filter(f => /\.(mov|mp4)$/i.test(f)).sort((a, b)
   }
   const after = m && listen(out)
   console.log([file, `${Math.round(size / 1000)} kB`, `crf ${crf - 1}`, m ? `${m.input_i} -> ${after?.input_i} LUFS, peak ${after?.input_tp}` : 'silent'].join(' | '))
-  return { file, title, ...(!m && { silent: true }) }
+  return { file, ...(!m && { silent: true }) }
 })
 writeFileSync('src/content/clips.json', JSON.stringify(clips, null, 2) + '\n')

@@ -17,7 +17,6 @@ import type { Tv } from '../world/tv'
  *  `note` opens the note form, `channel` changes the TV, `page` turns the calendar's page. */
 export type Spot = Hotspot & { colour: string; /** Meshes that take on the colour, when not all of them. */ tint?: string[]; /** Only there while something is close. */ near?: true } & (
   { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' | 'page' } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
-/** Room views share one scene. */
 /** Never lights up and has no name, but answers a click with a dry line. */
 export type Secret = { id: string; meshes: string[]; line: string }
 export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; secrets: Secret[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Gives everything in the scene that can light up its own materials. Before the first picture, because new materials change the order things are drawn in. */ own: () => void; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }

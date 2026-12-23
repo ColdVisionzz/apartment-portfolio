@@ -29,6 +29,7 @@ export function createApp(parts: Parts) {
   const app = new Hono()
   // An error's message can contain the webhook URL, so only its name is written down.
   app.onError((e, c) => { parts.log(`${c.req.path}: ${e.name}`); return c.json({ ok: false, error: 'Something broke.' }, 500) })
+  if (parts.dist) safe(app)
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
   const weather = weatherSource(parts)
   app.get('/api/weather', async c => c.json(await weather()))
@@ -43,7 +44,7 @@ export function createApp(parts: Parts) {
 // ---------- weather ----------
 
 function weatherSource({ fetch, clock, log }: Parts) {
-  let last: Omit<Weather, 'state'> | null = null, fresh = false, askAgain = -Infinity
+  let last: Omit<Weather, 'state'> | null = null, heard = -Infinity, fresh = false, askAgain = -Infinity
   let asking: Promise<void> | null = null
 
   async function ask() {
@@ -51,6 +52,7 @@ function weatherSource({ fetch, clock, log }: Parts) {
       const r = await fetch(FORECAST, { signal: AbortSignal.timeout(5000) })
       if (!r.ok) throw new Error(`status ${r.status}`)
       last = readForecast(await r.json())
+      heard = clock()
       fresh = true
       askAgain = clock() + 15 * MINUTE
     } catch (e) {
@@ -62,7 +64,7 @@ function weatherSource({ fetch, clock, log }: Parts) {
 
   return async (): Promise<Weather> => {
     if (clock() >= askAgain) await (asking ??= ask().finally(() => { asking = null }))
-    if (last) return { ...last, state: fresh ? 'live' : 'stale' }
+    if (last && clock() - heard < 3 * 60 * MINUTE) return { ...last, state: fresh ? 'live' : 'stale' }
     return { temperature: null, code: null, wind: null, isDay: null, sunrise: null, sunset: null, state: 'none' }
   }
 }
@@ -160,6 +162,7 @@ const literal = (s: string) => '```\n' + s.replaceAll('`', '`\u200b') + '\n```'
 
 function noteRoute(app: Hono, { fetch, clock, env, log }: Parts) {
   const allowed = rateLimit(clock, 5, 10 * MINUTE)
+  const room = rateLimit(clock, 60, 60 * MINUTE) // from everybody together, so many addresses can't flood the channel
   const no = (c: Context, status: 400 | 403 | 429 | 503, error: string) => c.json({ ok: false, error }, status)
 
   app.post('/api/note',
@@ -179,6 +182,7 @@ function noteRoute(app: Hono, { fetch, clock, env, log }: Parts) {
 
       if (!allowed(visitor(c, env))) { c.header('Retry-After', '600'); return no(c, 429, 'Too many notes. Wait ten minutes.') }
       if (website !== '') return c.json({ ok: true }) // a robot: let it think it worked
+      if (!room('everybody')) { c.header('Retry-After', '3600'); return no(c, 429, 'The mailbox is full. Try again in an hour.') }
 
       const webhook = env.DISCORD_WEBHOOK_URL
       if (!webhook) {
@@ -240,7 +244,7 @@ function rateLimit(clock: () => number, max: number, span: number) {
 
 // ---------- the site ----------
 
-function site(app: Hono, root: string) {
+function safe(app: Hono) {
   app.use(secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"],
@@ -253,6 +257,9 @@ function site(app: Hono, root: string) {
     // These only mean something over https. On a phone at http://192.168.x.x they are ignored with a warning.
     strictTransportSecurity: false, crossOriginOpenerPolicy: false, originAgentCluster: false,
   }))
+}
+
+function site(app: Hono, root: string) {
   app.use(async (c, next) => {
     await next()
     const since = Date.parse(c.req.header('if-modified-since') ?? ''), changed = Date.parse(c.res.headers.get('last-modified') ?? '')

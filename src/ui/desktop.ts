@@ -218,7 +218,7 @@ export function createDesktop(still: boolean, changed: (p: ScreenPicture) => voi
           const at = thumb.offsetTop, way = by || (y < at ? -1 : y > at + thumb.offsetHeight ? 1 : 0)
           t.scrollTop += way * (by ? parseFloat(getComputedStyle(t).fontSize) * 2.4 : t.clientHeight * .9); bars()
         }
-        step(); again = window.setInterval(() => { if (Date.now() > wait) step() }, 70)
+        step(); clearInterval(again); again = window.setInterval(() => { if (Date.now() > wait) step() }, 70)
         const wait = Date.now() + 350
       }
     } else if (title && w && !on.closest('button') && !small) {

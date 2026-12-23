@@ -71,6 +71,16 @@ test('weather: after a failure the last good answer, asked again after a minute'
   expect(s.calls.length).toBe(3)
 })
 
+test('weather: an answer more than three hours old is no answer', async () => {
+  const s = setup()
+  await s.weather()
+  s.answer = async () => { throw new TypeError('fetch failed') }
+  s.now += 3 * 60 * MINUTE - 1
+  expect(await s.weather()).toMatchObject({ temperature: -2.5, state: 'stale' })
+  s.now += MINUTE
+  expect(await s.weather()).toEqual(NONE)
+})
+
 const bad: [string, () => Response][] = [
   ['an error', () => new Response('no', { status: 500 })], ['no JSON', () => new Response('<html>')], ['null', () => Response.json(null)],
   ['no current weather', () => Response.json({ daily: FORECAST.daily })], ['text for a number', () => Response.json({ ...FORECAST, current: { ...FORECAST.current, temperature_2m: '3' } })],
@@ -283,6 +293,16 @@ test('note: five per ten minutes for one visitor', async () => {
   expect(await status('2001:db8:0:1::1')).toBe(200)
 })
 
+test('note: sixty an hour from everybody together, and robots don\'t use them up', async () => {
+  const s = setup(), status = async (i: number, more = {}) => (await s.post({ text: 'hi', ...more }, { ip: `10.1.${i >> 8}.${i & 255}` })).status
+  for (let i = 0; i < 80; i++) expect(await status(i, { website: 'x' })).toBe(200)
+  for (let i = 100; i < 160; i++) expect(await status(i)).toBe(200)
+  expect(await status(200)).toBe(429)
+  expect(s.calls.length).toBe(60)
+  s.now += 60 * MINUTE
+  expect(await status(201)).toBe(200)
+})
+
 test('note: behind a trusted proxy the last forwarded address counts', async () => {
   const s = setup({ DISCORD_WEBHOOK_URL: WEBHOOK, TRUST_PROXY: '1' })
   const status = async (xff: string) => (await s.post({ text: 'hi' }, { headers: { 'x-forwarded-for': xff } })).status
@@ -362,6 +382,7 @@ test.describe('the site', () => {
     expect(page.headers.get('cache-control')).toBe('no-cache')
     expect(page.headers.get('content-security-policy')).toContain("default-src 'self'")
     expect(page.headers.get('x-content-type-options')).toBe('nosniff')
+    expect((await get('/api/nothing')).headers.get('x-content-type-options')).toBe('nosniff')
     const js = await get('/assets/a-1b2c.js')
     expect(js.headers.get('content-type')).toMatch(/javascript/)
     expect(js.headers.get('cache-control')).toContain('immutable')

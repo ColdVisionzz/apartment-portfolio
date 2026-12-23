@@ -419,14 +419,6 @@ async function tv() {
   img.rect(.94, 1.26, .12, .39, hex('#23211d'), 1, .3, 9) // cable
   await save(img, 'tv', 64)
 }
-/** Glass of a set that is off: dull, wiped once in a circle with something that wasn't clean. 0..1 over the glass. */
-async function screenTv() {
-  const img = await surface('plastic', 133, 100, NEAR, '#262a24', 4, 5), r = rng(211)
-  img.paint(hex('#4b5145'), (x, y) => clamp(1 - Math.hypot((x - .12) / .11, (y - .09) / .08)) * .5)
-  for (let i = 0; i < 9; i++) { const R = .05 + i * .012, a0 = r(0, 5); img.paint(hex('#6b6f60'), (x, y) => { const a = (Math.atan2(y - .2, x - .27) - a0 + 12.6) % 6.283; return Math.abs(Math.hypot(x - .27, y - .2) - R) < .004 && a < 2.2 ? .3 * Math.sin(a / 2.2 * 3.14) * noise(x * 90, y * 90, i) : 0 }) }
-  img.paint(DUST, (x, y) => .3 * clamp(1 - Math.min(x, .52 - x, y, .39 - y) / .03) * noise(x * 60, y * 60, 3))
-  await save(img, 'screen_tv', COLOURS)
-}
 
 /** Computer: monitor, tower, keyboard, mouse, note. Four batches of beige that aged apart. */
 async function pc() {
@@ -692,7 +684,7 @@ const flat = { src: 'plastic' }
 const jobs: Record<string, () => Promise<void>> = {
   wallpaper, door, 'wear-frame': wearFrame, 'stairwell-wall': stairwellWall, 'wear-room': wearRoom, 'wear-desk': wearDesk, 'wear-stairwell': wearStairwell,
   'wear-left': wearLeft, 'wear-right': wearRight, 'wear-floor': wearFloor,
-  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, bed, toy_lamp: toyLamp, noticeboard,
+  tv, pc, window: windowSet, fittings, bookcase, hangings, bed, toy_lamp: toyLamp, noticeboard,
   'stairwell-floor': tiling('stairwell-floor', .5, '#a59b85', 6, 4, { ppm: FAR, extra: chips }),
   lino: tiling('lino', 1, '#b5a37c', 5, 5, { ppm: FAR }),
   ceiling: tiling('ceiling', 1.2, '#a8a28a', 5, 5, { ppm: FAR, extra: grid }),

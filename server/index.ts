@@ -8,7 +8,7 @@ const dist = process.env.DIST ?? fileURLToPath(new URL('../dist', import.meta.ur
 if (!existsSync(dist)) { console.error('There is no dist folder. Run "npm run build" first.'); process.exit(1) }
 
 const app = realApp({}, dist) // reads .env, so PORT comes after it
-const server = serve({ fetch: app.fetch, port: Number(process.env.PORT || 4173), hostname: '0.0.0.0' }, ({ port }) => {
+const server = serve({ fetch: app.fetch, port: Number(process.env.PORT || 4173), hostname: '0.0.0.0', serverOptions: { requestTimeout: 15_000 } }, ({ port }) => {
   console.log(`On this computer: http://localhost:${port}`)
   for (const [name, all] of Object.entries(networkInterfaces())) {
     if (/^(docker|br-|veth)/.test(name)) continue

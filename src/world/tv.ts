@@ -7,7 +7,7 @@ import { decal } from './build'
 import type { Live } from './outside'
 
 /** `silent`: the film has no sound, so the tube hums instead. */
-const clips: { file: string; title: string; silent?: boolean }[] = list
+const clips: { file: string; silent?: boolean }[] = list
 const STATIC = 400 // ms at least between two clips
 const FRAME = 1000 / 30 - 4 // ms between pictures; a little short, so a 60 Hz screen gets every second frame
 const NOISE = 1000 / 15, NUMBER = 1800 // ms per picture of static, ms the channel number shows

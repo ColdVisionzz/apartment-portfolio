@@ -15,13 +15,13 @@ const SURFACES: Record<string, Surface> = {
   wallpaper: { file: 'wallpaper', tile: 1.06 }, lino: { file: 'lino', tile: 1 }, ceiling: { file: 'ceiling', tile: 1.2 },
   'stairwell-floor': { file: 'stairwell-floor', tile: .5 }, 'stairwell-wall': { file: 'stairwell-wall', tile: 2.6 }, door_front: { file: 'door' },
   'wear-room': { file: 'wear-room' }, 'wear-desk': { file: 'wear-desk' }, 'wear-stairwell': { file: 'wear-stairwell' }, 'wear-frame': { file: 'wear-frame' },
-  // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine swaps the two screens.
-  tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
+  // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine paints the two screens.
+  tv: { file: 'tv' }, pc: { file: 'pc' }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
   'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
   bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_lamp: { file: 'toy_lamp' }, bed: { file: 'bed' },
   print_logo: { file: 'logo', print: true, sharp: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
-  book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
+  book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
   print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true },
   noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
@@ -30,7 +30,7 @@ const SURFACES: Record<string, Surface> = {
 type Lit = MeshLambertMaterial | MeshStandardMaterial
 
 /** Surfaces that give light and take none, and how strongly. The strip light is always on. */
-const GLOWS: Record<string, number> = { screen_tv: .85, strip_light: 1.05, toy_lamp: .7 }
+const GLOWS: Record<string, number> = { strip_light: 1.05, toy_lamp: .7 }
 
 /** What new plastic mirrors: a dull room with a window to one side and the strip light above. */
 function mirror(renderer: WebGLRenderer): Texture {
@@ -85,7 +85,7 @@ export function createAssets(renderer: WebGLRenderer) {
     if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     if (GLOWS[name]) m.color.set('#0c0e0b')
     cache.set(key, m)
-    if (['gloss', 'screen_pc', 'print_calendar'].includes(name)) return m // colours from the model; the room puts its own pictures on the other two
+    if (['gloss', 'screen_pc', 'screen_tv', 'book', 'print_calendar'].includes(name)) return m // colours from the model; the room puts its own pictures on the others
     if (!s) { console.warn(`No texture for material "${name}"`); return m }
     job(texture(s.file, s.print).then(t => {
       t.magFilter = NearestFilter; t.minFilter = s.print ? LinearMipmapLinearFilter : NearestMipmapLinearFilter // print keeps its letters when shrunk
@@ -95,9 +95,6 @@ export function createAssets(renderer: WebGLRenderer) {
     }, () => console.warn(`Missing texture for "${name}"`)))
     return m
   }
-
-  /** Whether a surface has been drawn yet. */
-  const has = (name: string) => name in SURFACES
 
   /** Gives a thing its own copies of its materials, once their pictures are in, so that a highlight or a fade doesn't reach what shares them. */
   const own = (o: Object3D) => o.traverse(o => {
@@ -155,6 +152,6 @@ export function createAssets(renderer: WebGLRenderer) {
   const count = () => { mark = [done, jobs.length] }
   /** How many of the files asked for since `count` are in. */
   const percent = () => 100 * (done - mark[0]) / Math.max(1, jobs.length - mark[1])
-  return { material, has, sharp, own, tint, model, ready, count, percent }
+  return { material, sharp, own, tint, model, ready, count, percent }
 }
 export type Assets = ReturnType<typeof createAssets>

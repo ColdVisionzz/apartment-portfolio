@@ -19,14 +19,14 @@
   "dependencies": {
     "@hono/node-server": "2.1.13",
     "hono": "4.13.28",
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "tsx": "4.23.16"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.12",
     "@types/three": "0.188.0",
     "sharp": "0.35.6",
-    "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vite": "8.4.5"
   }

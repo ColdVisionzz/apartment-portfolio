@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, Vector3, type Material, type MeshLambertMaterial, type Object3D } from 'three'
+import { Box3, BufferAttribute, Group, Mesh, Scene, Vector3, type Material, type MeshLambertMaterial, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
@@ -40,9 +40,9 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   const ceil = panel(w + .02, d, a.material('ceiling'), (x, y) => edge(x, .4, ao) * edge(w - x, .4, ao) * edge(d - y, .4, ao)); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h - .002, d / 2 - .02)
   scene.add(join(new Group().add(wall, right, left)), wear, floor, ceil)
   // Stains cover each surface from edge to edge, left to right as the visitor sees it. For the floor the top edge is the back wall.
-  if (a.has('wear-left')) { const m = decal(side('wear-left', x => d - x, true)); m.position.copy(left.position).setX(-w / 2 + .004); m.rotation.copy(left.rotation); scene.add(m) }
-  if (a.has('wear-right')) { const m = decal(side('wear-right', x => x, true)); m.position.copy(right.position).setX(w / 2 - .004); m.rotation.copy(right.rotation); scene.add(m) }
-  if (a.has('wear-floor')) { const m = decal(panel(w, d, a.material('wear-floor'), () => 1, true, 9)); m.position.set(0, .001, d / 2 - .02); m.rotation.x = -Math.PI / 2; scene.add(m) }
+  { const m = decal(side('wear-left', x => d - x, true)); m.position.copy(left.position).setX(-w / 2 + .004); m.rotation.copy(left.rotation); scene.add(m) }
+  { const m = decal(side('wear-right', x => x, true)); m.position.copy(right.position).setX(w / 2 - .004); m.rotation.copy(right.rotation); scene.add(m) }
+  { const m = decal(panel(w, d, a.material('wear-floor'), () => 1, true, 9)); m.position.set(0, .001, d / 2 - .02); m.rotation.x = -Math.PI / 2; scene.add(m) }
   scene.add(new Mesh(mergeGeometries([[w, 0, .006, 0], [d, -w / 2 + .006, d / 2 - .02, 90], [d, w / 2 - .006, d / 2 - .02, 90]].map(([len, x, z, turn]) =>
     block(len, .06, .012, a.material('plastic')).geometry.rotateY(turn * Math.PI / 180).translate(x, 0, z))), a.material('plastic')))
 
@@ -122,7 +122,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   // The same book four times, each with its own print, spine out.
   for (let i = 1; i <= 4; i++) {
     const g = bookModel.clone(); g.name = `prop:book_${i}`
-    if (a.has(`book_${i}`)) g.traverse(o => { if (o instanceof Mesh) o.material = a.material(`book_${i}`, !!o.geometry.attributes.color) })
+    g.traverse(o => { if (o instanceof Mesh) o.material = a.material(`book_${i}`, !!o.geometry.attributes.color) })
     const slot = bookcase.getObjectByName(`slot_${SHELF.indexOf(i) + 1}`) // the gap left for it, with how it leans
     if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + (SHELF.indexOf(i) + 1) * .15, z: k.z, turn: 90 }, 1.27)
   }

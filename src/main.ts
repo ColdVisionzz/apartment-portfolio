@@ -17,7 +17,7 @@ function start() {
 const stage = window.__STAGE = start(), { assets } = stage
 
 // ---------- the light outside ----------
-let answer: Answer | null = null
+let answer: Answer | null = null, heard = 0
 /** ?time= and ?weather= win. A still picture is a clear day unless they say otherwise. */
 function outside() {
   const now = still ? { time: 'day', weather: 'clear' } as const : sky(answer, new Date())
@@ -27,8 +27,9 @@ const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.
 async function ask() {
   try {
     const r = await fetch('/api/weather', { signal: AbortSignal.timeout(10_000) })
-    if (r.ok) answer = await r.json()
-  } catch { /* the last answer, or a grey day by the clock */ }
+    if (r.ok) { answer = await r.json(); heard = Date.now() }
+  } catch { /* the last answer while it is fresh, then a grey day by the clock */ }
+  if (Date.now() - heard > 3 * 60 * 60_000) answer = null
   change(outside()); stage.relight()
 }
 if (!still) { void ask(); setInterval(ask, 15 * 60_000) }
@@ -36,7 +37,7 @@ if (!still) { void ask(); setInterval(ask, 15 * 60_000) }
 // ---------- the calendar on the wall ----------
 // Pictures (?still=1) show what the server says, like every visitor sees it. Only a server started with FAKE_UPSTREAM=1 has invented numbers.
 let activity: Activity = { today: stockholm(Date.now()), days: [], state: 'none' }
-/** An hour after the last time, or when Stockholm gets another date. Without an answer the calendar keeps its last numbers, on the right page. */
+/** An hour after the last time, five minutes after one without a full answer, or when Stockholm gets another date. Without an answer the calendar keeps its last numbers, on the right page. */
 async function count() {
   try {
     const r = await fetch('/api/activity', { signal: AbortSignal.timeout(10_000) })
@@ -47,7 +48,7 @@ async function count() {
 }
 async function keepCounting() {
   let day = '', next = 0
-  const look = () => { const now = stockholm(Date.now()); if (now === day && Date.now() < next) return; day = now; next = Date.now() + 60 * 60_000; return count() }
+  const look = () => { const now = stockholm(Date.now()); if (now === day && Date.now() < next) return; day = now; next = Date.now() + 5 * 60_000; return count().then(() => { if (activity.state === 'live' && activity.today === now) next = Date.now() + 60 * 60_000 }) }
   setInterval(look, 20_000)
   await look()
 }

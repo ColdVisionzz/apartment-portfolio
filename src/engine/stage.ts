@@ -496,7 +496,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
     if (leaf.tick(dt)) dirty = true
-    if (view?.id === 'noticeboard') lampAt = now // the light stays on for someone who reads
+    if (view?.id === 'noticeboard') { if (dark) lamp(false); lampAt = now } // the light comes on and stays on for someone who reads
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) { lamp(true); sound.play('timer') }
     hints(now, dt); listen(); alive(now)
     if (dirty) draw()
