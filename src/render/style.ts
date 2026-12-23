@@ -85,7 +85,7 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
 }
 
 /** A standing phone's three resting places in the room: bed and bookshelf, window and desk, TV and figurines. */
-const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(-.1, 1.6, 4.65, { yaw: -7, pitch: -8, fov: 86 }), pose(.3, 1.6, 4.4, { yaw: -28, pitch: -8, fov: 68 })]
+const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(-.1, 1.6, 4.65, { yaw: -5.5, pitch: -8, fov: 91 }), pose(.3, 1.6, 4.4, { yaw: -28, pitch: -8, fov: 68 })]
 
 export const ROOM: SceneStyle & {
   /** Where the front door stands, z in the room. */
@@ -131,7 +131,8 @@ export const ROOM: SceneStyle & {
 export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
-  tv: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .8, fov: 40, down: 0, shift: 0, lean: 2.5 } },
+  // Measured with its depth, a TV that looks 80% high is .875.
+  tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }
 
 
