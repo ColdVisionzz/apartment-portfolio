@@ -36,7 +36,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   const map = new VideoTexture(video); map.colorSpace = NoColorSpace; map.flipY = false; map.minFilter = map.magFilter = LinearFilter; map.generateMipmaps = false
   const card = document.createElement('canvas'); card.width = 8; card.height = 5
   const number = new CanvasTexture(card); number.flipY = false; number.magFilter = number.minFilter = NearestFilter; number.generateMipmaps = false
-  const uniforms = { map: { value: map }, number: { value: number }, noise: { value: 1 }, time: { value: 0 }, shown: { value: 0 }, tint: { value: new Vector4() } }
+  const uniforms = { map: { value: map }, number: { value: number }, noise: { value: 1 }, time: { value: 0 }, shown: { value: 0 }, tint: { value: new Vector4(0, 0, 0, 0) } }
 
   screen.material = new ShaderMaterial({
     uniforms,

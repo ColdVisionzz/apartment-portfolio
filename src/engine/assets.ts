@@ -48,7 +48,7 @@ export const TINT = /* glsl */`
 `
 /** Every material can take a highlight. All are built the same way, so the first one costs no new shader. */
 function lightable(m: Lit) {
-  const tint = { value: new Vector4() }
+  const tint = { value: new Vector4(0, 0, 0, 0) } // without the numbers its strength would be 1
   tints.set(m, tint)
   // Three lets the even light of the room shine back from smooth plastic as a haze, which turns black into grey. Only the picture in `mirror` may.
   m.onBeforeCompile = s => {

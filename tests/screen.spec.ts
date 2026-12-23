@@ -18,7 +18,7 @@ const linesOf = (page: Page, id: string) => page.evaluate(id => {
   for (const pane of panes) for (const p of pane.querySelectorAll('p,li,h3,h4,h5,dt,dd,nav span')) {
     r.selectNodeContents(p); const see = pane.getBoundingClientRect()
     for (const b of r.getClientRects()) {
-      if (b.y < see.y || b.bottom > see.bottom || p.closest('[aria-current]') || p.querySelector('p,li') || (p as HTMLElement).closest('pre')) continue
+      if (b.y < see.y || b.bottom > see.bottom || p.closest('[aria-current]') || p.querySelector('p,li,button') || (p as HTMLElement).closest('pre')) continue
       const y = (b.y - at.y) / at.height, h = b.height / at.height, x = (b.x - at.x) / at.width, w = b.width / at.width, last = all.at(-1)
       if (last && Math.abs(last.y - y) < h / 2) last.w = Math.max(last.w, x + w - last.x); else if (w > .1) all.push({ x, y, w, h })
     }

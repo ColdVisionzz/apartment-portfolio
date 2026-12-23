@@ -8,7 +8,7 @@ import type { Live } from './outside'
  *  room's own pixels from afar, and at the visitor's full resolution (`sharp`) from the moment the camera sets off towards it. */
 export function createScreen(maxAnisotropy: number, still: boolean) {
   const uniforms = {
-    map: { value: null as Texture | null }, cursor: { value: new Vector4() }, on: { value: 1 }, glow: { value: MONITOR.glow }, tint: { value: new Vector4() },
+    map: { value: null as Texture | null }, cursor: { value: new Vector4() }, on: { value: 1 }, glow: { value: MONITOR.glow }, tint: { value: new Vector4(0, 0, 0, 0) },
     // Filled in by the pipeline for the sharp pass: the room picture, whose alpha says where the glass is not covered.
     sharp: { value: 0 }, room: { value: null as Texture | null }, scale: { value: 1 }, offset: { value: new Vector2() }, dim: { value: 1 }, fade: { value: 0 },
   }

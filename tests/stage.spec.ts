@@ -293,6 +293,8 @@ test('nothing is drawn while nothing moves', async ({ page }) => {
     gl.drawElements = own
     return n
   }, move)
+  await expect.poll(async () => Object.values((await state(page)).glow).filter(l => l === 1).length).toBeGreaterThan(2) // the hint has come, and stays
+  await page.waitForTimeout(900)
   expect(await calls(false)).toBe(0)
   expect(await calls(true)).toBeGreaterThan(0) // the counter does count
 })
@@ -824,6 +826,9 @@ const colourOf = (page: Page, id: string) => page.evaluate(id => {
 const towards = (from: number[], to: number[], hex: string) => { const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), off = (c: number[]) => Math.hypot(...c.map((v, i) => v - want[i])); return off(from) - off(to) }
 test('a highlight pulls the whole object to its own colour, keeps its texture, and reaches nothing that shares its material', async ({ page }) => {
   await open(page, '/?still=1#bookshelf')
+  // Nothing starts out with a trace of a highlight.
+  const same = await page.evaluate(() => { const c = () => document.querySelector('canvas')!.toDataURL(), before = c(); for (const id of ['book_1', 'book_4']) { window.__STAGE!.highlight(id); window.__STAGE!.look({}) } window.__STAGE!.highlight(null); window.__STAGE!.look({}); return c() === before })
+  expect(same).toBe(true)
   const all = ['book_4', 'book_3', 'book_2', 'book_1'], colours = await page.evaluate(() => window.__STAGE!.colours())
   for (const [view, ids] of [['bookshelf', all], ['figurines', ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']], ['diplomas', ['frame_1', 'frame_2', 'frame_3']], ['hub', ['bookshelf', 'cereal', 'pc', 'tv', 'diplomas']]] as const) {
     await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view)

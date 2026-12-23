@@ -43,7 +43,7 @@ export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
-  figurine_1: '#f5aaa4', figurine_2: '#aee6c4', figurine_3: '#f3e09a', figurine_4: '#cbb6f2',
+  figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#f3e09a', figurine_4: '#aee6c4',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea',
   handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', noticeboard: '#f5aaa4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }

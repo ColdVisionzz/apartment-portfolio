@@ -20,7 +20,7 @@ export function createOutside(w: number, h: number, calm: boolean) {
   const { left, right, top, bottom } = OUTLOOK
   const uniforms = {
     paint: { value: null as Texture | null }, lights: { value: null as Texture | null }, data: { value: null as Texture | null },
-    haze: { value: new Color() }, light: { value: new Color() }, thick: { value: 1 }, lamps: { value: 0 }, few: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 }, tint: { value: new Vector4() },
+    haze: { value: new Color() }, light: { value: new Color() }, thick: { value: 1 }, lamps: { value: 0 }, few: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 }, tint: { value: new Vector4(0, 0, 0, 0) },
   }
   const pane = new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
     uniforms,
