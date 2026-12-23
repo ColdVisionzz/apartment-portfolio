@@ -721,7 +721,7 @@ test.describe('phone', () => {
     expect(await state(page)).toMatchObject({ view, held: null, close: false })
   })
 
-  test('phone pictures are whole: four job books at once, and no half figurine or diploma at either end', async ({ page }) => {
+  test('phone pictures are whole: four job books at once, two figurines and a sliver of the next, and no half diploma', async ({ page }) => {
     /** Things in the picture, and those the edge cuts. A box is a little wider than what it holds. */
     const cut = (slide: number) => page.evaluate(slide => {
       window.__STAGE!.look({ slide })
@@ -731,7 +731,9 @@ test.describe('phone', () => {
     await open(page, '/?still=1#bookshelf')
     expect(await cut(0)).toEqual({ seen: ['book_1', 'book_2', 'book_3', 'book_4'], cut: [] })
     await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
-    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['figurine_3', 'figurine_4'], cut: [] })
+    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2', 'figurine_3'], cut: ['figurine_3'] }); expect(await cut(1)).toEqual({ seen: ['figurine_2', 'figurine_3', 'figurine_4'], cut: ['figurine_2'] })
+    const sliver = (id: string, slide: number) => page.evaluate(([id, slide]) => { window.__STAGE!.look({ slide: Number(slide) }); const b = window.__STAGE!.box(String(id))!; return Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x) }, [id, slide])
+    for (const w of [await sliver('figurine_3', 0), await sliver('figurine_2', 1)]) { expect(w).toBeGreaterThan(15); expect(w).toBeLessThan(45) }
     await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
     expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
   })

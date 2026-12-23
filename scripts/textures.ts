@@ -652,11 +652,14 @@ async function hangings() {
 async function bed() {
   const base = '#738190', img = await atlas(1.9, 2.15, base, 4, 4), PALE = hex('#98a3ab')
   // Washed too often: paler on top of the mattress and along its edges, no pattern. Small creases, lit from the window.
-  img.paint(PALE, (x, y) => .42 * clamp(1 - Math.abs(x - .75) / .55) * mix(.4, 1, fbm(x * 4, y * 3, 41)), 0, 0, 1.5, 2.15)
-  const fold = (x: number, y: number) => 1 - Math.abs(fbm(x * 3 + y * 1.4, y * 2.6 - x * 1.2, 42) - .5) * 5 + .5 * (1 - Math.abs(fbm(x * 7 - y * 2, y * 6 + x, 48) - .5) * 5)
-  const lit = (x: number, y: number) => (fold(x, y) - fold(x + .014, y + .01)) * 1.5
-  img.paint(hex('#a9b3ba'), (x, y) => clamp(lit(x, y), 0, .6), 0, 0, 1.5, 2.15); img.paint(hex('#46525f'), (x, y) => clamp(-lit(x, y), 0, .6), 0, 0, 1.5, 2.15)
-  img.paint(hex('#8a8672'), (x, y) => .22 * clamp(fbm(x * 3, y * 3, 44) * 2.4 - 1.3), 0, 0, 1.5, 2.15)
+  img.paint(PALE, (x, y) => .42 * clamp(1 - Math.abs(x - .65) / .55) * mix(.4, 1, fbm(x * 4, y * 3, 41)), 0, 0, 1.3, 2.15)
+  const crease = (u: number, v: number, seed: number) => Math.max(0, 1 - Math.abs(noise(u + .3 * noise(v, u, seed + 1), v, seed) - .5) * 5) // long and thin: u runs along it
+  const fold = (x: number, y: number) => crease(x * 2.2 + y * 1.2, y * 5 - x * 3, 42) + .6 * crease(x * 3 - y * 2.4, y * 4 + x * 7, 48) + .35 * fbm(x * 9, y * 9, 49)
+  const lit = (x: number, y: number) => (fold(x, y) - fold(x + .014, y + .01)) * 1.4
+  img.paint(hex('#a9b3ba'), (x, y) => clamp(lit(x, y), 0, .6), 0, 0, 1.3, 2.15); img.paint(hex('#46525f'), (x, y) => clamp(-lit(x, y), 0, .6), 0, 0, 1.3, 2.15)
+  img.paint(hex('#8a8672'), (x, y) => .22 * clamp(fbm(x * 3, y * 3, 44) * 2.4 - 1.3), 0, 0, 1.3, 2.15)
+  // The side of the mattress, yellowed, with its piping.
+  recolour(img, 1.31, 0, .2, 2.15, base, '#e2d8bb'); img.paint(hex('#8f8464'), x => Math.abs(x - 1.43) < .004 ? .5 : 0, 1.31, 0, 1.5, 2.15)
   // Pine boards, y along them: three lanes of .12.
   recolour(img, 1.51, 0, .39, 2.15, base, '#a88b62')
   img.paint(hex('#866340'), (x, y) => .55 * clamp(noise((x + .006 * noise(x * 6, y * 4, 45)) * 150, y * 2.4, 46) * 2.4 - 1.05), 1.51, 0, 1.9, 2.15)
