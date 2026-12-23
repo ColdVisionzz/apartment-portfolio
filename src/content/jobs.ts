@@ -1,6 +1,6 @@
 // Everything the four job books say. Rustam: swap in your own stories here, then run `npm run print` to print the covers again.
 // `points` is the full text, shown by "Read" and on /cv. `back` is the short form printed on the back cover; keep each line under about 110 letters.
-// The order is the order of the books on the shelf. Keep four of them.
+// Newest first, as on /cv. The books on the shelf stand the other way round, oldest to the left (`SHELF` below). Keep four of them.
 
 export interface Job { role: string; company: string; from: string; to: string; points: string[]; back: string[] }
 
@@ -56,3 +56,6 @@ export const jobs: Job[] = [
     ],
   },
 ]
+
+/** The number of the job in each gap on the shelf, from left to right: in order of time. The books keep the numbers of `jobs`, which their print follows. */
+export const SHELF = jobs.map((_, i) => jobs.length - i)

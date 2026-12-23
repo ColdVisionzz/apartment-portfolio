@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { lines, names } from '../src/content/content'
+import { label, lines } from '../src/content/content'
 import type {} from '../src/engine/stage'
 
 const open = async (page: Page, url: string) => { await page.goto(url); await page.waitForFunction(() => window.__READY === true) }
@@ -29,7 +29,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
     if (view !== 'door') await go(page, view)
     expect((await page.evaluate(() => window.__STAGE!.hotspots())).map(s => s.id).sort(), view).toEqual([...allowed].sort())
     const stops = await page.locator('.hud .spots > *').evaluateAll(l => l.map(b => b.getAttribute('aria-label')))
-    expect(stops.sort(), view).toEqual(allowed.map(id => (names as Record<string, string>)[id]).sort())
+    expect(stops.sort(), view).toEqual(allowed.map(label).sort())
     // Asked for by name, by click or by focus, nothing else answers either.
     for (const id of ['books', 'curtains', 'radiator', 'chair', 'mug', 'plant', 'calendar', 'bed', 'lamp', 'strip', 'floor', 'stain', 'vhs', 'desk']) {
       expect(await page.evaluate(id => { window.__STAGE!.highlight(id); const s = window.__STAGE!.state(); return [s.lit, Object.keys(s.glow)] }, id), `${view}: ${id}`).toEqual([null, []])
@@ -52,7 +52,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
         if (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', p)) continue // one of the page's own controls
         await page.mouse.move(p.x, p.y)
         const now = await page.evaluate(() => { const { lit, glow } = window.__STAGE!.state(); return { lit, glow: Object.keys(glow), word: document.querySelector('.hud .word')!.textContent, cursor: document.querySelector('canvas')!.style.cursor } })
-        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: [p.owner], word: (names as Record<string, string>)[p.owner], cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
+        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: [p.owner], word: label(p.owner), cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
         walked++
       }
       await page.mouse.move(-1, -1)
@@ -124,7 +124,12 @@ for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hi
     expect(times[0] - start).toBeGreaterThan(950)
     // Soon after. A slow machine can stall, and the frame after that is noted before the room has moved on, so the last dark one doesn't count.
     expect(counted.filter(f => !Object.keys(f.glow).length).at(-2)!.t - start).toBeLessThan(1200)
-    expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(250); expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(600)
+    expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(60); expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(200)
+    // One quick wave: everything is fully lit about a second after the first, a little more on a machine that stalls.
+    expect(counted.find(f => Object.values(f.glow).filter(l => l === 1).length === first.size)!.t - times[0]).toBeLessThan(1300)
+    // From left to right, as things stand in the room.
+    const across = await page.evaluate(ids => ids.map(id => { const b = window.__STAGE!.box(id)!; return Math.max(0, b.x) + Math.min(innerWidth, b.x + b.width) }), [...first.keys()])
+    expect(across).toEqual([...across].sort((a, b) => a - b))
     expect(all).toBe(first.size)
     // Input.
     if (phone) await page.touchscreen.tap(206, 880); else await page.mouse.move(404, 517)

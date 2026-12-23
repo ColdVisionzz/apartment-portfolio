@@ -3,8 +3,8 @@ export type ViewId = 'door' | 'hub' | 'pc' | 'cereal' | 'bookshelf' | 'figurines
 /** Screen box in CSS pixels, or null when it is off screen. */
 export type ScreenBox = { x: number; y: number; width: number; height: number }
 
-/** Something that lights up and can be clicked. `name` is the small text at the bottom of the screen. */
-export type Hotspot = { id: string; name: string; meshes: string[]; /** A real link instead of an action. */ href?: string }
+/** Something that lights up and can be clicked. `name` is the small text at the bottom of the screen, `purpose` the softer line under it. */
+export type Hotspot = { id: string; name: string; purpose?: string; meshes: string[]; /** A real link instead of an action. */ href?: string }
 
 /** The computer's desktop, painted by the UI. The cursor is drawn by the engine, because it blinks: x, y, width and height as shares of the picture. */
 export type ScreenPicture = { canvas: HTMLCanvasElement; cursor: [x: number, y: number, w: number, h: number] | null }
@@ -31,7 +31,7 @@ export interface Stage {
   /** Ends the intro at once, in `hub`. */
   skip(): void
   /** The sound switch, remembered on this device. */
-  sound: { readonly on: boolean; set(on: boolean): void }
+  sound: { readonly on: boolean; set(on: boolean): void; /** One small sound by name. Nothing happens for a name that has none. */ play(name: string): void }
 }
 
 /** What the UI offers the engine. The engine calls these; the UI never polls. */

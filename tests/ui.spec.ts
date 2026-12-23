@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { build, type Rollup } from 'vite'
 import { readFileSync } from 'node:fs'
-import { cereal, diplomas, names, projects } from '../src/content/content'
+import { cereal, diplomas, label, names, projects } from '../src/content/content'
 import { jobs } from '../src/content/jobs'
 import type { Hotspot, MountHud, ScreenPicture, Stage, ViewId } from '../src/types'
 
@@ -105,12 +105,12 @@ test('door by keyboard: each thing shows its name on focus, then Plain version',
   const seen: string[] = []
   for (let i = 0; i < count; i++) {
     await page.keyboard.press('Tab')
-    const label = await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))
-    await expect(word(page)).toHaveText(label!)
-    seen.push(label!)
+    const said = await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))
+    await expect(word(page)).toHaveText(said!)
+    seen.push(said!)
   }
-  expect(seen).toContain(names.cv)
-  expect(seen).toContain(names.handle)
+  expect(seen).toContain(label('cv'))
+  expect(seen).toContain(label('handle'))
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Plain version' })).toBeFocused()
   await expect(word(page)).toBeEmpty()
@@ -118,7 +118,7 @@ test('door by keyboard: each thing shows its name on focus, then Plain version',
 
 test('box by keyboard: pick up, read, close, put back, leave', async ({ page }) => {
   await open(page, '/?still=1#cereal')
-  const box = page.getByRole('button', { name: names.cereal, exact: true })
+  const box = page.getByRole('button', { name: label('cereal'), exact: true })
   await box.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Read' })).toBeFocused()
@@ -129,14 +129,14 @@ test('box by keyboard: pick up, read, close, put back, leave', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Put back' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(box).toBeFocused()
-  await expect(word(page)).toHaveText(names.cereal)
+  await expect(word(page)).toHaveText(label('cereal'))
   await page.keyboard.press('Escape')
   await expect(page).not.toHaveURL(/#cereal/)
 })
 
 test('hub by keyboard: into the box and back lands on the box again', async ({ page }) => {
   await open(page, '/?still=1#hub')
-  const box = page.getByRole('button', { name: names.cereal, exact: true })
+  const box = page.getByRole('button', { name: label('cereal'), exact: true })
   await box.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/#cereal$/)
@@ -146,7 +146,7 @@ test('hub by keyboard: into the box and back lands on the box again', async ({ p
   await page.keyboard.press('Escape')
   await expect.poll(view).toBe('hub')
   await expect(box).toBeFocused()
-  await expect(word(page)).toHaveText(names.cereal)
+  await expect(word(page)).toHaveText(label('cereal'))
 })
 
 test('arrow keys turn the held box', async ({ page }) => {
@@ -160,7 +160,7 @@ test('arrow keys turn the held box', async ({ page }) => {
 
 test('Plain version and the paper in the slot both lead to the CV', async ({ page }) => {
   await open(page, '/?still=1')
-  await expect(page.getByRole('link', { name: names.cv, exact: true })).toHaveAttribute('href', '/cv')
+  await expect(page.getByRole('link', { name: label('cv'), exact: true })).toHaveAttribute('href', '/cv')
   await page.getByRole('link', { name: 'Plain version' }).click()
   await expect(page.getByRole('heading', { name: 'Experience' })).toBeVisible()
 })
@@ -170,7 +170,7 @@ test('a mouse pick-up shows no focus line, Tab does', async ({ page }) => {
   await open(page, '/?still=1&hold=cereal#cereal')
   expect(await line()).toBe(0)
   await page.getByRole('button', { name: 'Put back' }).click()
-  const box = (await page.getByRole('button', { name: names.cereal, exact: true }).boundingBox())!
+  const box = (await page.getByRole('button', { name: label('cereal'), exact: true }).boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page.getByRole('button', { name: 'Read' })).toBeVisible()
   expect(await line()).toBe(0)
@@ -202,7 +202,7 @@ test.describe('HUD on its own', () => {
       const stage: Stage = {
         hotspots: () => spots, box: () => ({ x: 10, y: 10, width: 50, height: 50 }),
         highlight: id => hud.highlight(spots.find(s => s.id === id) ?? null),
-        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][], picture: p => { window.FAKE_SCREEN = p }, sound: { on: true, set(on: boolean) { (this as { on: boolean }).on = on } },
+        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][], picture: p => { window.FAKE_SCREEN = p }, sound: { on: true, play() {}, set(on: boolean) { (this as { on: boolean }).on = on } },
         skip: () => { log.push('skip'); hud.intro(false); window.FAKE.go('hub') },
       }
       const hud = Hud.mountHud(document.body, stage)

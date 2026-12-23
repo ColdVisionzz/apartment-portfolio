@@ -1,5 +1,6 @@
 import { Box3, BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, Vector3, type Material, type MeshLambertMaterial, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
 import { blob, block, decal, dust, edge, join, panel, pool } from './build'
@@ -116,8 +117,8 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   for (let i = 1; i <= 4; i++) {
     const g = bookModel.clone(); g.name = `prop:book_${i}`
     if (a.has(`book_${i}`)) g.traverse(o => { if (o instanceof Mesh) o.material = a.material(`book_${i}`, !!o.geometry.attributes.color) })
-    const slot = bookcase.getObjectByName(`slot_${i}`) // the gap left for it, with how it leans
-    if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + i * .15, z: k.z, turn: 90 }, 1.27)
+    const slot = bookcase.getObjectByName(`slot_${SHELF.indexOf(i) + 1}`) // the gap left for it, with how it leans
+    if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + (SHELF.indexOf(i) + 1) * .15, z: k.z, turn: 90 }, 1.27)
   }
   const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = []
   figurines.forEach((o, i) => {

@@ -46,7 +46,7 @@ export const GLOWS: Record<string, string> = {
   handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
 /** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
-export const HINT = { after: 1, between: .4, come: .35, go: .25 }
+export const HINT = { after: 1, between: .1, come: .25, go: .25 }
 /** Walking in with a standing phone: seconds from the first resting place to the last, and back to the desk. */
 export const SWEEP = { out: 2.8, home: 1.5 }
 /** Seconds. The camera drops and tilts a little on the way, lowest at about two thirds, and settles. */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { lines, names } from '../src/content/content'
+import { label, lines } from '../src/content/content'
 import list from '../src/content/clips.json' with { type: 'json' }
 import type {} from '../src/engine/stage'
 
@@ -24,7 +24,7 @@ test('mouse over lights and names an object, empty wall does not, and the pointe
     // The lever's box has a hole in the middle, so look for it along its own arm.
     if (id === 'handle' && (await state(page)).lit !== id) await page.mouse.move(p.x + 5, p.y)
     expect((await state(page)).lit).toBe(id)
-    await expect(word(page)).toHaveText(names[id])
+    await expect(word(page)).toHaveText(label(id))
     await expect(page.locator('canvas')).toHaveCSS('cursor', 'pointer')
     await page.mouse.move(EMPTY.x, EMPTY.y)
     expect((await state(page)).lit).toBeNull()
@@ -45,9 +45,9 @@ test('the outline is really drawn round the box, and goes away again', async ({ 
 
 test('focus lights the same way as the mouse', async ({ page }) => {
   await open(page, '/?still=1#cereal')
-  await page.getByRole('button', { name: names.cereal, exact: true }).focus()
+  await page.getByRole('button', { name: label('cereal'), exact: true }).focus()
   expect((await state(page)).lit).toBe('cereal')
-  await expect(word(page)).toHaveText(names.cereal)
+  await expect(word(page)).toHaveText(label('cereal'))
 })
 
 test('a drag is not a click, a click is', async ({ page }) => {
@@ -266,15 +266,15 @@ test('hub: mouse and keyboard light and name every object, and Enter goes there'
     let hit = false
     for (let i = 1; i < 10 && !hit; i++) for (let j = 1; j < 10 && !hit; j++) { await page.mouse.move(b.x + b.width * i / 10, b.y + b.height * j / 10); hit = (await state(page)).lit === id }
     expect(hit, id).toBe(true)
-    await expect(word(page)).toHaveText(names[id])
+    await expect(word(page)).toHaveText(label(id))
     await expect.poll(async () => (await shot()).equals(before)).toBe(false)
     await page.mouse.move(640, 690) // the bare floor
     expect((await state(page)).lit).toBeNull()
-    await page.getByRole('button', { name: names[id], exact: true }).focus()
+    await page.getByRole('button', { name: label(id), exact: true }).focus()
     expect((await state(page)).lit).toBe(id)
-    await expect(word(page)).toHaveText(names[id])
+    await expect(word(page)).toHaveText(label(id))
   }
-  await page.getByRole('button', { name: names.window, exact: true }).focus()
+  await page.getByRole('button', { name: label('window'), exact: true }).focus()
   await page.keyboard.press('Enter')
   await settled(page, 'window')
 })
@@ -336,7 +336,7 @@ test('TV: the buttons change channel both ways, through static, and round the en
   const asked = await clips(page)
   await open(page, '/?still=1#tv')
   expect(await tv(page)).toMatchObject({ file: channel(0), phase: 'play', paused: true })
-  await page.getByRole('button', { name: names.button_down, exact: true }).focus()
+  await page.getByRole('button', { name: label('button_down'), exact: true }).focus()
   await page.keyboard.press('Enter')
   expect(await tv(page)).toMatchObject({ file: channel(-1), phase: 'static' })
   await expect.poll(async () => (await tv(page)).phase).toBe('play')
@@ -502,9 +502,9 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`pc: the glass stands strai
 
 test('the slot takes a note', async ({ page }) => {
   await open(page, '/?still=1&n#door')
-  await expect(page.getByRole('button', { name: names.note })).toHaveCount(0) // only from close by
+  await expect(page.getByRole('button', { name: label('note') })).toHaveCount(0) // only from close by
   await page.evaluate(() => window.__STAGE!.activate('slot'))
-  await page.getByRole('button', { name: names.note }).focus()
+  await page.getByRole('button', { name: label('note') }).focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('dialog[open]')).toBeVisible()
 })
@@ -702,7 +702,7 @@ test.describe('phone', () => {
   test('hub: focus on something out of the picture brings it in', async ({ page }) => {
     await open(page, '/?still=1#hub')
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).toBeNull()
-    await page.getByRole('button', { name: names.diplomas, exact: true }).focus()
+    await page.getByRole('button', { name: label('diplomas'), exact: true }).focus()
     expect((await state(page)).lit).toBe('diplomas')
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
   })
@@ -729,7 +729,7 @@ test.describe('phone', () => {
       return { seen: all.map(a => a.id), cut: all.filter(({ b }) => b!.x < 0 || b!.x + b!.width > innerWidth).map(a => a.id) }
     }, slide)
     await open(page, '/?still=1#bookshelf')
-    expect(await cut(0)).toEqual({ seen: ['book_1', 'book_2', 'book_3', 'book_4'], cut: [] })
+    expect(await cut(0)).toEqual({ seen: ['book_4', 'book_3', 'book_2', 'book_1'], cut: [] })
     await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
     expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2', 'figurine_3'], cut: ['figurine_3'] }); expect(await cut(1)).toEqual({ seen: ['figurine_2', 'figurine_3', 'figurine_4'], cut: ['figurine_2'] })
     const sliver = (id: string, slide: number) => page.evaluate(([id, slide]) => { window.__STAGE!.look({ slide: Number(slide) }); const b = window.__STAGE!.box(String(id))!; return Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x) }, [id, slide])
@@ -743,7 +743,7 @@ test.describe('phone', () => {
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
     const hub = await camera(page)
     await page.evaluate(v => { location.hash = `#${v}` }, view); await settled(page, view)
-    await page.getByRole('button', { name: names[last], exact: true }).focus()
+    await page.getByRole('button', { name: label(last), exact: true }).focus()
     expect((await state(page)).lit).toBe(last)
     const b = (await page.evaluate(id => window.__STAGE!.box(id), last))!
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
@@ -779,4 +779,32 @@ test.describe('phone', () => {
     await touch('touchEnd')
     await expect.poll(async () => Math.abs(await yaw() - start)).toBeLessThan(.1)
   })
+})
+
+test('the job books stand in order of time from left to right, and the keyboard follows', async ({ page }) => {
+  await open(page, '/?still=1#bookshelf')
+  const shelf = await page.evaluate(() => window.__STAGE!.hotspots().map(s => ({ name: s.name, x: window.__STAGE!.box(s.id)!.x })))
+  expect([...shelf].sort((a, b) => a.x - b.x).map(s => s.name)).toEqual(['Ran Trans AB', 'Georgisk Vinkällare', 'GlorifyTC', 'Proposales'])
+  expect(shelf.map(s => s.name)).toEqual([...shelf].sort((a, b) => a.x - b.x).map(s => s.name)) // the order of the Tab key
+})
+
+/** The table in NOTES.md, round three. */
+const TABLE = { door: { handle: ['Door', '(Come In)'], cv: ['Paper', '(CV)'], slot: ['Letter Slot', '(Leave a Note)'], light: ['Light', '(On and Off)'] },
+  hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'] },
+  bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_2: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-line names at ${width}x${height}: as in the table, the second smaller and softer, whole and clear of the buttons`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1')
+  for (const [view, all] of Object.entries(TABLE)) {
+    if (view !== 'door') { await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view) }
+    for (const [id, [first, second]] of Object.entries(all)) {
+      await page.evaluate(id => window.__STAGE!.highlight(id), id)
+      const now = await page.evaluate(() => {
+        const w = document.querySelector<HTMLElement>('.hud .word')!, s = w.querySelector('small'), b = w.getBoundingClientRect(), under = s?.getBoundingClientRect()
+        const near = [...document.querySelectorAll('.hud .control')].filter(c => (c as HTMLElement).offsetParent).some(c => { const r = c.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top })
+        return { first: w.firstChild!.textContent, second: s?.textContent ?? '', lower: !under || under.top > b.top + 8, smaller: !s || parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(w).fontSize), softer: !s || getComputedStyle(s).color !== getComputedStyle(w).color, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, near }
+      })
+      expect(now, `${view} ${id}`).toEqual({ first, second, lower: true, smaller: true, softer: true, inside: true, near: false })
+    }
+  }
 })

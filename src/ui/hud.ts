@@ -1,4 +1,4 @@
-import { diplomas, identity } from '../content/content'
+import { diplomas, identity, label } from '../content/content'
 import type { Hotspot, MountHud, ViewId } from '../types'
 import { mountDesktop } from './desktop'
 import './hud.css'
@@ -53,7 +53,11 @@ export const mountHud: MountHud = (root, stage) => {
   const lastSpot = new Map<string, string>() // place -> the hotspot the keyboard was on
   const buttons = new Map<string, HTMLElement>()
 
-  const show = () => { word.textContent = line || (inHand ? '' : lit?.name) || '' }
+  const show = () => {
+    const spot = !line && !inHand && lit, small = document.createElement('small')
+    word.replaceChildren(line || (spot ? spot.name : ''))
+    if (spot && spot.purpose) { small.textContent = spot.purpose; word.append(' ', small) }
+  }
   const hush = () => { clearTimeout(lineTimer); line = ''; status.textContent = '' }
 
   function moved() {
@@ -73,7 +77,7 @@ export const mountHud: MountHud = (root, stage) => {
       if (b instanceof HTMLAnchorElement) b.href = spot.href!
       else { b.type = 'button'; b.onclick = () => stage.activate(spot.id) }
       b.className = 'spot'
-      b.setAttribute('aria-label', spot.name)
+      b.setAttribute('aria-label', label(spot.id))
       b.onfocus = () => { lastSpot.set(place, spot.id); stage.highlight(spot.id) }
       b.onblur = () => stage.highlight(null)
       buttons.set(spot.id, b)

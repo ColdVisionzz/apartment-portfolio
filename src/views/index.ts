@@ -1,5 +1,6 @@
 import { AmbientLight, Box3, DirectionalLight, MathUtils, Mesh, Vector3, type MeshLambertMaterial, type Object3D, type Scene } from 'three'
-import { lines, names } from '../content/content'
+import { lines, names, purposes } from '../content/content'
+import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
 import { DOOR, FACE, GLOWS, OVERCAST, ROOM, type Framing, type Light, type Pose, type Shape, type SceneStyle } from '../render/style'
@@ -40,9 +41,9 @@ function lit(scene: Scene, first: Light) {
 }
 
 type RoomView = Exclude<ViewId, 'door'>
-const name = (id: string) => (names as Record<string, string>)[id] ?? id
-const go = (to: RoomView, meshes: string[], outline?: string[]): Spot => ({ id: to, name: name(to), colour: GLOWS[to], meshes, outline, does: 'go', to })
-const hold = (id: string): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [`prop:${id}`], does: 'hold' })
+const call = (id: string) => ({ id, name: (names as Record<string, string>)[id] ?? id, purpose: (purposes as Record<string, string>)[id], colour: GLOWS[id] })
+const go = (to: RoomView, meshes: string[], outline?: string[]): Spot => ({ ...call(to), meshes, outline, does: 'go', to })
+const hold = (id: string): Spot => ({ ...call(id), meshes: [`prop:${id}`], does: 'hold' })
 const count = (n: number, id: string) => Array.from({ length: n }, (_, i) => `${id}_${i + 1}`)
 const SPOTS: Record<RoomView, Spot[]> = {
   hub: [
@@ -50,8 +51,8 @@ const SPOTS: Record<RoomView, Spot[]> = {
     go('figurines', [...count(4, 'prop:figurine'), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
   ],
   cereal: [hold('cereal')],
-  pc: [], bookshelf: [...count(4, 'book').map(hold)], figurines: count(4, 'figurine').map(hold),
-  tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [id], does: 'channel', by }))],
+  pc: [], bookshelf: SHELF.map(n => hold(`book_${n}`)), figurines: count(4, 'figurine').map(hold),
+  tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ ...call(id), meshes: [id], does: 'channel', by }))],
   diplomas: [], window: [],
 }
 /** Everything in the room with something dry to say, in every view. */
@@ -112,11 +113,11 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     const v: StageView = {
       id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera,
       spots: [
-        { id: 'cv', colour: GLOWS.cv, name: names.cv, meshes: ['cv'], href: '/cv', does: 'link' },
-        { id: 'slot', colour: GLOWS.slot, name: names.slot, meshes: ['slot', 'flap_slot', 'sticker'], outline: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
-        { id: 'note', colour: GLOWS.note, name: name('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
-        { id: 'handle', colour: GLOWS.handle, name: names.handle, meshes: ['handle'], does: 'enter' },
-        { id: 'light', colour: GLOWS.light, name: names.light, meshes: ['prop:light_button'], does: 'lamp' },
+        { ...call('cv'), meshes: ['cv'], href: '/cv', does: 'link' },
+        { ...call('slot'), meshes: ['slot', 'flap_slot', 'sticker'], outline: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
+        { ...call('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
+        { ...call('handle'), meshes: ['handle'], does: 'enter' },
+        { ...call('light'), meshes: ['prop:light_button'], does: 'lamp' },
       ], secrets: [],
     }
     follow.push(() => { v.light = at(DOOR, now, false); v.lights(v.light) })
@@ -126,7 +127,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     const { scene, tv, outside, moving } = await buildRoom(a, host, opts), light = at(ROOM, now, true), lights = lit(scene, light)
     outside.set(now); scene.updateMatrixWorld()
     const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!) }
-    const frames = count(7, 'frame').map((id): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
+    const frames = count(7, 'frame').map((id): Spot => ({ ...call(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
     const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!), scene)
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {
       id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single,

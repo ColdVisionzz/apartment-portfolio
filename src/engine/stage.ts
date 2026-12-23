@@ -92,6 +92,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const b = stage.box(s.id)
     return b ? (Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x)) / b.width : 0
   }
+  /** Where the middle of its visible part is, for left to right. */
+  const middle = (s: Spot) => { const b = stage.box(s.id)!; return Math.max(0, b.x) + Math.min(innerWidth, b.x + b.width) }
   /** Goes to the resting place that shows a thing best, the nearest first. */
   function bring(s: Spot) {
     const c = framing(), was = pose
@@ -255,7 +257,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   const stage: Stage & { show(next: StageView): Promise<void> } = {
     sound,
-    hotspots: () => spots().map(({ id, name, meshes, href }) => ({ id, name, meshes, href })),
+    hotspots: () => spots().map(({ id, name, purpose, meshes, href }) => ({ id, name, purpose, meshes, href })),
     box: id => { const s = spot(id); return s && view ? (aim(), screenBox(view.scene, camera, s, W, H)) : null },
     highlight(id) {
       if (sweep) wished = id
@@ -414,7 +416,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (posed) return
     const idle = !opts.still && !!view && still() && !held && !down.size && !document.hidden && !document.querySelector('dialog[open]')
     if (!idle) { hint = null; input = Math.max(input, now) }
-    else if (!hint && now - input >= HINT.after * 1000) { const all = spots().filter(s => seen(s) > .15); if (all.length > 1) hint = { spots: all, start: now }; else input = now }
+    else if (!hint && now - input >= HINT.after * 1000) { const all = spots().filter(s => seen(s) > .15).sort((a, b) => middle(a) - middle(b)); if (all.length > 1) hint = { spots: all, start: now }; else input = now }
     const due = new Set(hint?.spots.filter((_, i) => calm || now - hint!.start >= i * HINT.between * 1000))
     for (const s of new Set([...glow.keys(), ...due])) {
       const on = due.has(s) || s === lit, was = glow.get(s) ?? 0, level = s === lit ? 1 : clamp(calm ? Number(on) : was + (on ? dt / HINT.come : -dt / HINT.go), 0, 1)

@@ -4,6 +4,8 @@ import { jobs } from './jobs.ts'
 
 export interface Project {
   name: string
+  /** What it is, in two or three words. */
+  what: string
   about: string
   worthKnowing?: string
   builtWith: string
@@ -32,7 +34,7 @@ export const education = {
 
 export const projects: Project[] = [
   {
-    name: 'Inbox to Draft',
+    name: 'Inbox to Draft', what: 'Email to Proposal',
     about: 'The technical case that got me hired. A hotel enquiry arrives by email, and a draft proposal is waiting moments later. The model proposes, code decides, a human sends.',
     worthKnowing: 'every value the model extracts needs an exact quote from the email, and code checks that the quote exists. Queue with retries and leases in Postgres, protection against duplicate drafts, and tests against a real database.',
     builtWith: 'Next.js, React, TypeScript, Postgres, Vercel AI SDK',
@@ -40,20 +42,20 @@ export const projects: Project[] = [
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/proposales-technical-case' },
   },
   {
-    name: 'Gatekeep',
+    name: 'Gatekeep', what: 'Music Journal App',
     about: 'A daily music journal for Android. Take a photo, pick four albums that sum up your day, and share it as one image.',
     worthKnowing: 'no accounts, no backend, no tracking. Everything stays on the phone, and a damaged history file is set aside instead of crashing the app.',
     builtWith: 'Expo, React Native, TypeScript',
     code: { label: 'Code and download', url: 'https://github.com/ColdVisionzz/Gatekeep' },
   },
   {
-    name: 'Educational Password Tester',
+    name: 'Educational Password Tester', what: 'Security Teaching Tool',
     about: 'A desktop tool that shows how password testing works, with a dictionary simulator and a brute-force time estimate. It has a cinematic mode, purely because it looks good. No real cracking is performed.',
     builtWith: 'Python, PyQt6',
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/Educational-Password-Tester' },
   },
   {
-    name: 'Greenlight Markdown',
+    name: 'Greenlight Markdown', what: 'Terminal Markdown Editor',
     about: 'A Markdown editor that lives in the terminal, with linked notes, a graph view with simulated physics, and seven colour themes.',
     builtWith: 'Python, curses',
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/Greenlight-MD' },
@@ -81,19 +83,32 @@ export const diplomas: Diploma[] = [
   { title: 'TryHackMe', items: ['Top 7% globally', 'Hands-on cybersecurity labs'] },
 ]
 
+/** '2023 to 2026', or '2026' when it all happened in one. */
+const years = ({ from, to }: { from: string; to: string }) => { const [a, b] = [from, to].map(s => s.split(' ').at(-1)!); return a === b ? a : `${a} to ${b}` }
+
 /** book_1 .. book_4 and so on, numbered from 1 as in the models. */
 const numbered = <P extends string, N extends string>(prefix: P, _: N, list: string[]) =>
   Object.fromEntries(list.map((name, i) => [`${prefix}_${i + 1}`, name])) as Record<`${P}_${N}`, string>
 
 /** Names of the things that light up, shown small at the bottom of the screen. */
 export const names = {
-  cv: 'CV', slot: 'Letter slot', handle: 'Door handle', light: 'Light button', note: 'Write a note',
-  pc: 'Computer', cereal: 'Cereal box', bookshelf: 'Bookcase', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window',
+  cv: 'Paper', slot: 'Letter Slot', handle: 'Door', light: 'Light', noticeboard: 'Noticeboard', note: 'Write a note',
+  pc: 'Computer', cereal: 'Cereal Box', bookshelf: 'Bookshelf', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window', calendar: 'Calendar',
   button_up: 'Channel up', button_down: 'Channel down',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
   ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
   ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7', diplomas.map(d => d.title)),
 }
+
+/** What each thing is for: the second line, in parentheses. A diploma, a button on the TV and the note have none. */
+export const purposes: Partial<Record<keyof typeof names, string>> = {
+  cv: '(CV)', slot: '(Leave a Note)', handle: '(Come In)', light: '(On and Off)', noticeboard: '(How This Works)',
+  pc: '(About Me, CV and Blog)', cereal: '(How I Work)', bookshelf: '(Experience)', figurines: '(Projects)', tv: '(Personal Art)', diplomas: '(Skills and Education)', window: '(Stockholm Right Now)', calendar: '(GitHub Activity)',
+  ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => `(${years(j)})`)),
+  ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => `(${p.what})`)),
+}
+/** Both lines in one, for screen readers. */
+export const label = (id: string) => [names[id as keyof typeof names], purposes[id as keyof typeof names]].filter(Boolean).join(' ')
 
 /** Dry lines for things that never light up, but answer a click. */
 export const lines = {

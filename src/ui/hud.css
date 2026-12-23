@@ -10,6 +10,8 @@
 /* A tight dark edge around the letters, so they read on pale walls and dark wallpaper without a box. */
 .hud :is(.word,.control){text-shadow:0 0 2px #14110b,0 0 2px #14110b,0 0 3px #14110b,0 1px 4px #14110bcc}
 .hud .word{position:absolute;left:50%;bottom:calc(var(--bottom) + .75rem);transform:translateX(-50%);width:max-content;max-width:calc(100% - 14rem);margin:0;text-align:center;text-wrap:balance}
+/* What it is for, under its name: a little smaller and softer. */
+.hud .word small{display:block;font-size:.86em;color:#d9d3bf}
 .hud .control{pointer-events:auto;cursor:pointer;min-width:44px;min-height:44px;padding:0 .625rem}
 .hud .control:hover{text-decoration:underline;text-underline-offset:.2em}
 /* One thin line, with the same dark edge as the letters. */
