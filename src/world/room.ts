@@ -4,6 +4,7 @@ import type { Assets } from '../engine/assets'
 import { ROOM as s, type Placed } from '../render/style'
 import { blob, block, decal, dust, edge, join, panel, pool } from './build'
 import { createOutside, type Live, type Outside } from './outside'
+import type { Screen } from './screen'
 import { createTv, type Tv } from './tv'
 
 /** Deep enough to reach the front door, so that `hub` can stand back far enough to see the TV. */
@@ -14,7 +15,7 @@ const DESK = { x: 1.4, w: 1.4, d: .65, h: .73 }
 export type Room = { scene: Scene; tv: Tv; outside: Outside; moving: Live[] }
 
 /** The apartment room. Back wall at z = 0, x from -2.3 to 2.3, open towards +z, up to the front door. */
-export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: boolean; still: boolean }): Promise<Room> {
+export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: boolean; still: boolean; screen: Screen }): Promise<Room> {
   const scene = new Scene(), { w, d, h } = SIZE, ao = s.ao
   const deskL = DESK.x - DESK.w / 2, deskR = DESK.x + DESK.w / 2
   // The wall under the desk top sits in its shade.
@@ -143,9 +144,10 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     m.name = name
     return m
   }
-  glassOf(pc, 'screen_pc', .26, .2, .22)
+  const monitor = glassOf(pc, 'screen_pc', .26, .2, .22); monitor.material = opts.screen.material
   const glass = glassOf(tv, 'screen_tv', .52, .39, .31); scene.updateMatrixWorld()
   const set = createTv(host, glass, opts), turn = t.turn * Math.PI / 180
+  const cursor = opts.screen.live(monitor, new Box3())
   set.glow.position.set(t.x + Math.sin(turn) * .42, .003, t.z + Math.cos(turn) * .42); set.glow.rotation.z = turn; scene.add(set.glow)
-  return { scene, tv: set, outside, moving: [set, outside] }
+  return { scene, tv: set, outside, moving: [set, outside, cursor] }
 }

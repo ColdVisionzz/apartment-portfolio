@@ -22,7 +22,7 @@ function outside() {
   const now = still ? { time: 'day', weather: 'clear' } as const : sky(answer, new Date())
   return { time: TIMES.find(t => t === q.get('time')) ?? now.time, weather: WEATHERS.find(w => w === q.get('weather')) ?? now.weather }
 }
-const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.calm, still })
+const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.calm, still, screen: stage.screen })
 async function ask() {
   try {
     const r = await fetch('/api/weather', { signal: AbortSignal.timeout(10_000) })

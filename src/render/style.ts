@@ -41,6 +41,14 @@ const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => (
 const shelf = (x: number, z: number) => pose(x, 1.5, z, { yaw: -90, fov: 28, shift: .01, lean: 5 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift }), books = (x: number) => pose(x, 1.3, 1.47, { shift: .08 })
 export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], ambient: .86, key: .22 } as const
 
+/** The computer's glass. `blink` is ms between the cursor's two states. */
+export const MONITOR = { glow: 1, blink: 530 }
+/** New plastic: what its shine mirrors. Lights are colour, strength, width, height and place round the toy, +z towards the visitor. */
+export const GLOSS = {
+  roughness: .16, shine: 1, blur: .012, room: '#3a3d30',
+  lights: [['#ffffff', 5, 3, 4, -4, 2.2, 3.4], ['#fff6dc', 4, 5, .7, 1, 5, 1.5], ['#cdbd96', .9, 12, 12, 0, -5, 0]] as [string, number, number, number, number, number, number][],
+}
+
 export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell lamp after it has clicked off. */ off: Light } = {
   ao: .3, shadow: .45, fade: .12,
   light: {

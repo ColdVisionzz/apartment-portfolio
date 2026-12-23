@@ -6,6 +6,7 @@ import { DOOR, FACE, OVERCAST, ROOM, type Framing, type Light, type Pose, type S
 import type { Hotspot, ViewId } from '../types'
 import type { Live } from '../world/outside'
 import { buildRoom } from '../world/room'
+import type { Screen } from '../world/screen'
 import type { Sky } from '../world/sky'
 import { buildStairwell } from '../world/stairwell'
 import type { Tv } from '../world/tv'
@@ -92,7 +93,7 @@ function dimmer(all: Object3D[], scene: Scene) {
 }
 
 /** Builds the stairwell and the room when first asked for. `sky` changes the light and what is outside, at any time. */
-export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean }) {
+export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean; screen: Screen }) {
   let door: Promise<StageView> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
   const follow: (() => void)[] = []
   const stairwell = async (): Promise<StageView> => {

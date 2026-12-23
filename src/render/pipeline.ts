@@ -1,9 +1,10 @@
 import { Color, DoubleSide, HalfFloatType, LinearMipmapNearestFilter, MeshBasicMaterial, NearestFilter, ShaderMaterial, Vector2, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import type { Screen } from '../world/screen'
 import { OUTLINE, PIXELS } from './style'
 
-/** Layer 0: solid things, which pick and hide each other. 1: stains and blob shadows. 2: what the outline is drawn round. */
-export const DECAL = 1, LIT = 2
+/** Layer 0: solid things, which pick and hide each other. 1: stains and blob shadows. 2: what the outline is drawn round. 3: the computer's glass, drawn once more at full resolution. */
+export const DECAL = 1, LIT = 2, GLASS = 3
 
 const vertexShader = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 
@@ -82,6 +83,13 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean) {
       }
       finish.uniforms.fade.value = plain ? 0 : fade; finish.uniforms.dim.value = dim
       quad.material = finish; renderer.setRenderTarget(null); quad.render(renderer)
+    },
+    /** The computer's glass again, at full resolution, wherever the room picture shows it. Its edge keeps the room's pixels. */
+    sharp(scene: Scene, camera: PerspectiveCamera, glass: Object3D, { uniforms: u }: Screen) {
+      glass.layers.enable(GLASS); camera.layers.set(GLASS)
+      u.sharp.value = 1; u.room.value = room.texture; u.scale.value = scale; u.dim.value = finish.uniforms.dim.value; u.fade.value = finish.uniforms.fade.value
+      renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
+      u.sharp.value = 0; u.room.value = null
     },
     /** `area` is the object's box in device pixels from the bottom left. Only that part of the view is drawn, so what lies outside it costs nothing. */
     outline(scene: Scene, camera: PerspectiveCamera, lit: Object3D[], area: { x: number; y: number; width: number; height: number }) {

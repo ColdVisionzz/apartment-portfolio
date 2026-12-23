@@ -4,6 +4,7 @@ import { createPipeline } from '../render/pipeline'
 import { GLIDE, HEIGHT, HELD, INTRO, LEAN, ROOM, type Framing, type Pose } from '../render/style'
 import type { Hud, MountHud, Stage } from '../types'
 import type { Spot, StageView } from '../views'
+import { createScreen } from '../world/screen'
 import { createAssets } from './assets'
 import { createInspect } from './inspect'
 import { corners, flat, meshes, pick, screenBox } from './pick'
@@ -41,11 +42,12 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   renderer.setClearColor(opts.edges ? '#ff00ff' : '#14160f')
 
   const pipe = createPipeline(renderer, opts.edges), camera = new PerspectiveCamera(50, 1, .05, 20)
-  const assets = createAssets(renderer.capabilities.getMaxAnisotropy()), inspect = createInspect(renderer, assets, calm)
+  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm)
 
   let view: StageView | null = null, close: Extract<Spot, { does: 'close' }> | null = null, held: Spot | null = null
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
+  let reading = false // the computer fills the picture, or is about to, or did a moment ago
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
   let slid = 0, wantSlid = 0 // metres to the right of where the view starts, in portrait
   const kept = new Map<StageView, number>() // where each view was left
@@ -106,6 +108,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     aim()
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
+    if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
     if (lit && !held) {
       const b = screenBox(view.scene, camera, lit, W, H)
       if (b) pipe.outline(view.scene, camera, meshes(view.scene, lit, lit.outline), { x: b.x * dpr, y: (H - b.y - b.height) * dpr, width: b.width * dpr, height: b.height * dpr })
@@ -145,8 +148,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     held = null; busy = false; hud.held(null)
   }
 
+  /** On the way from a pose to where the view wants to be. */
+  const glided = (a: Pose, t: number) => { const dip = bump(t ** 1.6); return sunk(mix(a, goal(), ease(t)), GLIDE.drop * dip, GLIDE.tilt * dip) }
   function settle() {
-    glide = 1; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
+    glide = 1; reading = view!.id === 'pc'; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -158,6 +163,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
     const was = close
     kept.set(view!, wantSlid)
+    reading = next.id === 'pc' || view!.id === 'pc'
     from = pose; view = next; close = up
     slid = wantSlid = kept.get(next) ?? 0
     // Next and Previous may have gone to a diploma out of the picture. Back on the wall it is in sight.
@@ -254,6 +260,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       aim()
       return corners(o.userData.flat ??= flat(o), camera, W, H)
     },
+    picture(p) { screen.show(p); dirty = true },
     skip() { if (intro) arrive() },
     /** Goes to a view: a glide within the room, a cut between room and stairwell. Resolves when it has settled, or another has taken over. */
     show(next) {
@@ -380,8 +387,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       if (t >= 1) arrive(); else introAt(Math.max(0, t))
     } else if (glide < 1 && from) {
       glide = Math.min(1, glide + dt / GLIDE.time)
-      const dip = bump(glide ** 1.6)
-      pose = sunk(mix(from, goal(), ease(glide)), GLIDE.drop * dip, GLIDE.tilt * dip); dirty = true
+      pose = glided(from, glide); dirty = true
       if (glide === 1) settle()
     }
     if (view?.single?.(close?.id ?? null, dt / GLIDE.time)) dirty = true
@@ -406,7 +412,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   resize()
 
   return Object.assign(stage, {
-    assets, calm,
+    assets, calm, screen,
     /** The room is in, so the handle works. Drawn once out of sight, outline too, so neither the door nor the first hover stutters. */
     ready(hub: StageView) {
       home = hub
@@ -420,11 +426,12 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     async still() { alive(performance.now()); const v = intro ? home! : view; if (v?.tv && frustum.intersectsBox(v.tv.box) && !held) await v.tv.settled(); draw() },
     /** For the URL hook: lift and wait for the sharp print. */
     async hold(id: string, x: number, y: number) { const s = spot(id); if (s?.does !== 'hold') return; await lift(s); inspect.rotate(x, 0); inspect.rotate(0, y); draw() },
-    /** For pictures and the edge check: an exact lean in degrees, a slide in metres, or one moment of the intro, 0 to 1. */
-    look({ yaw: y = 0, pitch: p = 0, slide = 0, intro: t = -1 }: { yaw?: number; pitch?: number; slide?: number; intro?: number }) {
+    /** For pictures and the edge check: an exact lean in degrees, a slide in metres, or one moment of the intro or of the way here from `hub`, 0 to 1. */
+    look({ yaw: y = 0, pitch: p = 0, slide = 0, intro: t = -1, glide: g = -1 }: { yaw?: number; pitch?: number; slide?: number; intro?: number; glide?: number }) {
       yaw = wantYaw = y; pitch = wantPitch = p
       slideTo(slide)
       if (t >= 0) { if (!intro) startIntro(0); introAt(t) }
+      if (g >= 0) pose = glided(goal(home!.camera), g)
       draw()
     },
     /** For tests. */

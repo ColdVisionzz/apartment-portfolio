@@ -6,6 +6,9 @@ export type ScreenBox = { x: number; y: number; width: number; height: number }
 /** Something that lights up and can be clicked. `name` is the small text at the bottom of the screen. */
 export type Hotspot = { id: string; name: string; meshes: string[]; /** A real link instead of an action. */ href?: string }
 
+/** The computer's desktop, painted by the UI. The cursor is drawn by the engine, because it blinks: x, y, width and height as shares of the picture. */
+export type ScreenPicture = { canvas: HTMLCanvasElement; cursor: [x: number, y: number, w: number, h: number] | null }
+
 /** What the engine offers the UI. */
 export interface Stage {
   hotspots(): Hotspot[]
@@ -23,6 +26,8 @@ export interface Stage {
   step(by: 1 | -1): void
   /** Corners of a flat mesh in CSS px, clockwise from top left as the visitor sees it. For the computer's screen. */
   corners(mesh: string): [number, number][] | null
+  /** What the computer shows, at every distance. Called again when it has been painted again. */
+  picture(p: ScreenPicture): void
   /** Ends the intro at once, in `hub`. */
   skip(): void
 }

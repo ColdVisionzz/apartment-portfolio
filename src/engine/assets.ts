@@ -1,7 +1,8 @@
 import {
-  DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NearestFilter, NearestMipmapLinearFilter,
-  RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Object3D,
+  Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NearestMipmapLinearFilter,
+  PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from 'three'
+import { GLOSS } from '../render/style'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Material name -> texture. `tile` is metres per repeat (1 UV unit = 1 m). No tile = unique 0..1 UVs.
@@ -15,20 +16,37 @@ const SURFACES: Record<string, Surface> = {
   'stairwell-floor': { file: 'stairwell-floor', tile: .5 }, 'stairwell-wall': { file: 'stairwell-wall', tile: 2.6 }, door_front: { file: 'door' },
   'wear-room': { file: 'wear-room' }, 'wear-desk': { file: 'wear-desk' }, 'wear-stairwell': { file: 'wear-stairwell' }, 'wear-frame': { file: 'wear-frame' },
   // One picture per prop, unique UVs. `tv` also covers the stand, `window` the curtains, plant and radiator. The engine swaps the two screens.
-  tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, screen_pc: { file: 'desktop', print: true }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
+  tv: { file: 'tv' }, screen_tv: { file: 'screen_tv' }, pc: { file: 'pc' }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
   'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
-  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_1: { file: 'toy_1', sharp: 'toy_1.webp' }, toy_2: { file: 'toy_2', sharp: 'toy_2.webp' }, toy_3: { file: 'toy_3', sharp: 'toy_3.webp' }, toy_4: { file: 'toy_4', sharp: 'toy_4.webp' }, toy_lamp: { file: 'toy_lamp' },
+  bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_1: { file: 'toy_1', sharp: 'toy_1.webp' }, toy_2: { file: 'toy_2', sharp: 'toy_2.webp' }, toy_3: { file: 'toy_3', sharp: 'toy_3.webp' }, toy_4: { file: 'toy_4', sharp: 'toy_4.webp' }, toy_lamp: { file: 'toy_lamp' }, bed: { file: 'bed' },
+  print_logo: { file: 'logo', print: true, sharp: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
   book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
   print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true }, print_calendar: { file: 'calendar', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
 }
 
-/** Surfaces that give light and take none, and how strongly. The strip light is always on. */
-const GLOWS: Record<string, number> = { screen_pc: .85, screen_tv: .85, strip_light: 1.05, toy_lamp: .7 }
+type Lit = MeshLambertMaterial | MeshStandardMaterial
 
-export function createAssets(maxAnisotropy: number) {
-  const cache = new Map<string, MeshLambertMaterial>(), sharps = new Map<string, { material: MeshLambertMaterial; ready: Promise<void> }>()
+/** Surfaces that give light and take none, and how strongly. The strip light is always on. */
+const GLOWS: Record<string, number> = { screen_tv: .85, strip_light: 1.05, toy_lamp: .7 }
+
+/** What new plastic mirrors: a dull room with a window to one side and the strip light above. */
+function mirror(renderer: WebGLRenderer): Texture {
+  const s = new Scene(), pm = new PMREMGenerator(renderer), was = renderer.autoClear; s.background = new Color(GLOSS.room)
+  for (const [colour, k, w, h, x, y, z] of GLOSS.lights) { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(colour).multiplyScalar(k), side: DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m) }
+  renderer.autoClear = true
+  const t = pm.fromScene(s, GLOSS.blur).texture
+  renderer.autoClear = was; pm.dispose()
+  return t
+}
+/** Clean colours that come from the model, or one print, under a hard shine. */
+const SHINY = ['gloss', 'print_logo']
+
+export function createAssets(renderer: WebGLRenderer) {
+  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy()
+  let reflection: Texture | undefined
+  const cache = new Map<string, Lit>(), sharps = new Map<string, { material: Lit; ready: Promise<void> }>()
   const jobs: Promise<unknown>[] = []
   let done = 0, mark = [0, 0]
   const job = <T>(p: Promise<T>) => { jobs.push(p.then(() => { done++ })); return p }
@@ -39,14 +57,15 @@ export function createAssets(maxAnisotropy: number) {
     return t
   }
 
-  function material(name: string, vertexColors = true): MeshLambertMaterial {
+  function material(name: string, vertexColors = true): Lit {
     const key = `${name}|${vertexColors}`, hit = cache.get(key)
     if (hit) return hit
     const s = SURFACES[name], wear = name.startsWith('wear-')
-    const m = new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border'].includes(name) ? DoubleSide : 0 })
+    const m: Lit = SHINY.includes(name) ? new MeshStandardMaterial({ name, vertexColors, roughness: GLOSS.roughness, envMap: reflection ??= mirror(renderer), envMapIntensity: GLOSS.shine }) : new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border'].includes(name) ? DoubleSide : 0 })
     if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     if (GLOWS[name]) m.color.set('#0c0e0b')
     cache.set(key, m)
+    if (name === 'gloss' || name === 'screen_pc') return m // colours from the model; the room puts its own picture there
     if (!s) { console.warn(`No texture for material "${name}"`); return m }
     job(texture(s.file, s.print).then(t => {
       t.magFilter = NearestFilter; t.minFilter = s.print ? LinearMipmapLinearFilter : NearestMipmapLinearFilter // print keeps its letters when shrunk
@@ -64,7 +83,7 @@ export function createAssets(maxAnisotropy: number) {
   function sharp(from: Material) {
     const hit = sharps.get(from.uuid)
     if (hit) return hit
-    const m = (from as MeshLambertMaterial).clone(), file = SURFACES[from.name]?.sharp
+    const m = (from as Lit).clone(), file = SURFACES[from.name]?.sharp
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy

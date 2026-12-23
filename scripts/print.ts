@@ -16,7 +16,6 @@ const sheets: Record<string, Sheet> = {
   book_1: book(1), book_2: book(2), book_3: book(3), book_4: book(4),
   diplomas: { size: [2048, 2048], scale: 1 },
   figurines: { size: [1024, 1024], scale: 2, small: 512, quality: 92 },
-  desktop: { size: [1024, 768], scale: 1 },
   calendar: { size: [512, 768], scale: 1 },
 }
 const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey

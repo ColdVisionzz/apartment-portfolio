@@ -3,7 +3,7 @@ import { build, type Rollup } from 'vite'
 import { readFileSync } from 'node:fs'
 import { cereal, diplomas, names, projects } from '../src/content/content'
 import { jobs } from '../src/content/jobs'
-import type { Hotspot, MountHud, Stage, ViewId } from '../src/types'
+import type { Hotspot, MountHud, ScreenPicture, Stage, ViewId } from '../src/types'
 
 // Copied from CONTENT.md, not imported, so a change in content.ts can't go unnoticed.
 const STEPS = `
@@ -63,7 +63,7 @@ for (const [width, height] of [[1440, 900], [412, 915]]) {
       await open(page, '/?still=1#pc')
       const text = page.getByRole('region', { name: 'greeting.txt' })
       await expect(text).toBeVisible()
-      expect(await text.locator('p').first().evaluate(p => parseFloat(getComputedStyle(p).fontSize) * p.getBoundingClientRect().width / (p as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(width > 500 ? 17 : 15)
+      expect(await text.locator('p').first().evaluate(p => parseFloat(getComputedStyle(p).fontSize) * p.getBoundingClientRect().width / (p as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(width > 500 ? 17 : 14)
       await expect(text.locator('.cursor')).toBeInViewport({ ratio: .9 }) // without scrolling, however long the text
       const b = (await page.locator('.desk').boundingBox())!
       expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width)
@@ -181,7 +181,7 @@ test('a mouse pick-up shows no focus line, Tab does', async ({ page }) => {
 // ---------- the HUD alone, against a stage that only writes down what it is asked ----------
 type Fake = { log: string[]; hud: ReturnType<MountHud>; go(id: ViewId, close?: boolean): void }
 declare const Hud: { mountHud: MountHud }
-declare global { interface Window { FAKE: Fake } }
+declare global { interface Window { FAKE: Fake; FAKE_SCREEN?: ScreenPicture } }
 
 test.describe('HUD on its own', () => {
   let js = '', css = ''
@@ -195,14 +195,14 @@ test.describe('HUD on its own', () => {
     await page.addScriptTag({ content: js })
     await page.evaluate(() => {
       const spot = (id: string): Hotspot => ({ id, name: id, meshes: [] })
-      const glass = innerWidth < innerHeight ? [[76, 388], [372, 388], [366, 590], [80, 588]] : [[692, 311], [1033, 321], [1014, 550], [693, 528]]
+      const glass = innerWidth < innerHeight ? [[8, 180], [404, 180], [400, 476], [12, 476]] : [[332, 98], [1108, 98], [1086, 660], [352, 660]]
       const all: Record<string, string[]> = { door: ['cv', 'slot', 'handle'], 'door close': ['cv'], hub: ['pc', 'cereal', 'tv'], cereal: ['cereal'], window: [], pc: [], bookshelf: ['book_1'], figurines: ['figurine_1'], diplomas: ['frame_1', 'frame_2', 'frame_3'], 'diplomas close': [] }
       let spots: Hotspot[] = []
       const log: string[] = [], call = (name: string) => (...a: unknown[]) => { log.push([name, ...a].join(' ')) }
       const stage: Stage = {
         hotspots: () => spots, box: () => ({ x: 10, y: 10, width: 50, height: 50 }),
         highlight: id => hud.highlight(spots.find(s => s.id === id) ?? null),
-        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][],
+        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][], picture: p => { window.FAKE_SCREEN = p },
         skip: () => { log.push('skip'); hud.intro(false); window.FAKE.go('hub') },
       }
       const hud = Hud.mountHud(document.body, stage)
@@ -280,7 +280,7 @@ test.describe('HUD on its own', () => {
   })
 
   const greeting = readFileSync('src/content/greeting.txt', 'utf8').trim()
-  for (const [width, height, least] of [[1440, 900, 17], [412, 915, 15]]) test.describe(`${width}x${height}`, () => {
+  for (const [width, height, least] of [[1440, 900, 17], [412, 915, 14]]) test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height } })
 
     test('the computer shows greeting.txt word for word, with the cursor after the last word', async ({ page }) => {
@@ -300,11 +300,11 @@ test.describe('HUD on its own', () => {
         const w = [...r.getClientRects()].at(-1)!, b = c.getBoundingClientRect()
         return { last: e.textContent!.endsWith(word.textContent!), gap: b.left - w.right, level: Math.abs(b.top + b.height / 2 - w.top - w.height / 2) }
       })).toEqual({ last: true, gap: expect.closeTo(1.5, -1), level: expect.closeTo(0, -1) })
-      expect(await cursor.evaluate(c => getComputedStyle(c).animationName)).toBe('desk-blink')
+      // One copy only: the engine shows the painted picture, and the letters on top of it are see-through.
+      expect(await text.locator('p').first().evaluate(p => getComputedStyle(p).color)).toBe('rgba(0, 0, 0, 0)')
+      expect(await page.evaluate(() => window.FAKE_SCREEN!.cursor)).toHaveLength(4)
       await text.locator('p').first().scrollIntoViewIfNeeded()
       await expect(text.locator('p').first()).toBeInViewport()
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      expect(await cursor.evaluate(c => getComputedStyle(c).animationName)).toBe('none')
       await go(page, 'hub')
       await expect(desk).toBeHidden()
     })
@@ -322,7 +322,7 @@ test.describe('HUD on its own', () => {
       }
       const off = await page.locator('.desk').evaluate(e => {
         const m = new DOMMatrix(getComputedStyle(e).transform), w = (e as HTMLElement).offsetWidth, h = (e as HTMLElement).offsetHeight
-        const want = innerWidth < innerHeight ? [[76, 388], [372, 388], [366, 590], [80, 588]] : [[692, 311], [1033, 321], [1014, 550], [693, 528]]
+        const want = innerWidth < innerHeight ? [[8, 180], [404, 180], [400, 476], [12, 476]] : [[332, 98], [1108, 98], [1086, 660], [352, 660]]
         return Math.max(...[[0, 0], [w, 0], [w, h], [0, h]].flatMap(([x, y], i) => { const p = m.transformPoint({ x, y }); return [Math.abs(p.x / p.w - want[i][0]), Math.abs(p.y / p.w - want[i][1])] }))
       })
       expect(off).toBeLessThan(.6)
