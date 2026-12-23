@@ -104,7 +104,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   // Hung a little closer side by side and further apart up and down than they were modelled, so two columns fill a phone.
   Object.entries(s.hang).forEach(([id, [x, y]]) => { const o = frames.getObjectByName(id); if (o) { o.position.x += x; o.position.y += y } })
   frames.updateWorldMatrix(true, true)
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 9; i++) {
     const o = frames.getObjectByName(`frame_${i}`); if (!o) continue
     const size = new Box3().setFromObject(o), at = size.getCenter(new Vector3()), m = blob(size.max.z - size.min.z + .12, size.max.y - size.min.y + .12, s.shadow)
     m.position.set(-w / 2 + .0025, at.y - .02, at.z + .008); m.rotation.set(0, Math.PI / 2, 0); m.name = `under:${o.name}`; scene.add(m)

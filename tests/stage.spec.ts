@@ -457,11 +457,11 @@ test('diplomas: a click moves close, Next and Previous go round the wall, Back r
   await page.mouse.click(p.x, p.y)
   expect(await state(page)).toMatchObject({ close: true, at: 'frame_1' })
   const seen: number[][] = []
-  for (let i = 1; i <= 7; i++) { seen.push((await camera(page)).pos); expect((await state(page)).at).toBe(`frame_${i}`); await page.getByRole('button', { name: 'Next' }).click() }
+  for (let i = 1; i <= 9; i++) { seen.push((await camera(page)).pos); expect((await state(page)).at).toBe(`frame_${i}`); await page.getByRole('button', { name: 'Next' }).click() }
   expect((await state(page)).at).toBe('frame_1')
   await page.getByRole('button', { name: 'Previous' }).click()
-  expect((await state(page)).at).toBe('frame_7')
-  expect(new Set(seen.map(String)).size).toBe(7)
+  expect((await state(page)).at).toBe('frame_9')
+  expect(new Set(seen.map(String)).size).toBe(9)
   await page.keyboard.press('Escape')
   expect(await state(page)).toMatchObject({ close: false, at: null, view: 'diplomas' })
   expect(await camera(page)).toEqual(wall)
@@ -713,7 +713,7 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
   })
 
-  for (const [view, first, last] of [['figurines', 'figurine_1', 'figurine_4'], ['diplomas', 'frame_1', 'frame_7']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
+  for (const [view, first, last] of [['figurines', 'figurine_1', 'figurine_4'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
     await open(page, `/#${view}`)
     const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
     const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd') }
@@ -741,10 +741,10 @@ test.describe('phone', () => {
     const sliver = (id: string, slide: number) => page.evaluate(([id, slide]) => { window.__STAGE!.look({ slide: Number(slide) }); const b = window.__STAGE!.box(String(id))!; return Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x) }, [id, slide])
     for (const w of [await sliver('figurine_3', 0), await sliver('figurine_2', 1)]) { expect(w).toBeGreaterThan(15); expect(w).toBeLessThan(45) }
     await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
-    expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
+    expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7', 'frame_8', 'frame_9'], cut: [] })
   })
 
-  for (const [view, last, slide] of [['figurines', 'figurine_4', 3], ['diplomas', 'frame_7', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
+  for (const [view, last, slide] of [['figurines', 'figurine_4', 3], ['diplomas', 'frame_9', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
     await open(page, '/?still=1#hub')
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
     const hub = await camera(page)

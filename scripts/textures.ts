@@ -622,7 +622,7 @@ async function bookcase() {
   await save(img, 'bookcase', 64)
 }
 
-/** What hangs on the walls: the figurine shelf and the seven frames. */
+/** What hangs on the walls: the figurine shelf and the nine frames. */
 async function hangings() {
   const base = '#bd9d6c', img = await atlas(.72, .5, base, 6, 6, 2 * NEAR), r = rng(801), GRAIN = hex('#94683a'), PALE = hex('#e0c48c')
   const grain = (y0: number, y1: number, seed: number, a: number) => img.paint(GRAIN, (x, y) => a * clamp(noise((y + .012 * noise(x * 5, y * 6, seed)) * 150, x * 3, seed) * 2.4 - 1.05), 0, y0, .72, y1)

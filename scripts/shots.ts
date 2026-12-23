@@ -75,7 +75,7 @@ if (flag('edges')) {
       await near(page, 'slot'); await check(' close', leans)
       await page.evaluate(() => window.__STAGE!.back()); await check(' intro', intro)
     }
-    if (v === 'diplomas') for (let i = 1; i <= 7; i++) {
+    if (v === 'diplomas') for (let i = 1; i <= 9; i++) {
       await near(page, `frame_${i}`); await check(` frame_${i}`, leans)
       await page.evaluate(() => window.__STAGE!.back())
     }
@@ -102,7 +102,7 @@ if (flag('edges')) {
     ...['hub', 'window'].map(v => ({ name: `${v}-dusk`, v, query: 'time=dusk', size: phone })), { name: 'door-dusk', v: 'door', query: 'time=dusk', size: big },
     ...[['bookshelf', 'book'], ['figurines', 'figurine']].flatMap(([v, what]) => [1, 2, 3, 4].flatMap(i => [['front', '0,0'], ['back', '180,0'], ['under', '20,-70']].flatMap(([side, turn]) => (side === 'front' ? [big, phone] : [big]).map(size => ({ name: `${what}_${i}-held-${side}`, v, query: `hold=${what}_${i}&turn=${turn}`, size }))))),
     { name: 'bookshelf-hover-book_2', v: 'bookshelf', query: 'hover=book_2', size: big }, { name: 'figurines-hover-figurine_3', v: 'figurines', query: 'hover=figurine_3', size: big }, { name: 'tv-hover-button_up', v: 'tv', query: 'hover=button_up', size: big },
-    ...sizes.flatMap(size => [1, 2, 3, 4, 5, 6, 7].map(i => ({ name: `diplomas-close-${i}`, v: 'diplomas', size, near: `frame_${i}` }))),
+    ...sizes.flatMap(size => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ name: `diplomas-close-${i}`, v: 'diplomas', size, near: `frame_${i}` }))),
   ]
   await pool(list.filter(s => views.includes(s.v as ViewId)).map(({ name, v, query = '', size: [w, h], near: id, look: l }) => async () => {
     const full = `${name}-${w}x${h}`, { page } = await open(full, w, h, query, v)

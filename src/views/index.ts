@@ -139,7 +139,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     const { scene, tv, outside, moving } = await buildRoom(a, host, opts), light = at(ROOM, now, true), lights = lit(scene, light)
     outside.set(now); scene.updateMatrixWorld()
     const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!), calendar: facingCalendar(scene.getObjectByName('prop:calendar')!) }
-    const frames = count(7, 'frame').map((id): Spot => ({ ...call(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
+    const frames = count(9, 'frame').map((id): Spot => ({ ...call(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
     const single = dimmer(a, frames.map(f => scene.getObjectByName(f.id)!), scene)
     const all = () => own(scene, [...Object.values(SPOTS).flat(), ...frames])
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {

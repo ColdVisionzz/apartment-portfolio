@@ -22,6 +22,7 @@ test.describe('without JavaScript', () => {
       await expect(page.getByRole('region', { name: 'Experience' }).getByRole('heading', { name })).toBeVisible()
     // Newest first, whatever the order on the shelf.
     expect((await page.getByRole('region', { name: 'Experience' }).getByRole('heading', { level: 3 }).allTextContents()).map(t => t.split(', ').at(-1))).toEqual(['Proposales', 'GlorifyTC', 'Georgisk Vinkällare', 'Ran Trans AB'])
+    await expect(page.getByText('Pre Security (June 2025) and Cyber Security 101 (August 2025)')).toBeVisible()
     for (const name of ['Inbox to Draft', 'Gatekeep', 'Educational Password Tester', 'Greenlight Markdown'])
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/rustam-nurgushev/')

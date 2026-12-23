@@ -29,6 +29,7 @@ export const education = {
   other: [
     { name: 'DSView, academic project', text: 'Led a team of 11 as Product Owner, built the Flutter frontend and integrated Spring Boot REST APIs for a course research and rating app.' },
     { name: 'TryHackMe', text: 'Top 7% globally (cybersecurity, hands-on labs)' },
+    { name: 'TryHackMe certificates', text: 'Pre Security (June 2025) and Cyber Security 101 (August 2025)' },
   ],
 }
 
@@ -70,7 +71,7 @@ export const skills: SkillGroup[] = [
   { name: 'Additional', items: ['LLM integration (Vercel AI SDK, MCP)', 'C++', 'PyQt6', 'product ownership', 'cybersecurity fundamentals (OWASP, secure coding)'] },
 ]
 
-/** The wall, frame_1 to frame_7. `line` is the dry remark at the bottom. */
+/** The wall, frame_1 to frame_9. `line` is the dry remark at the bottom. */
 export const institute = 'Institutet för Diverse'
 export interface Diploma { institute?: string; title: string; items: string[]; line?: string }
 export const diplomas: Diploma[] = [
@@ -79,8 +80,10 @@ export const diplomas: Diploma[] = [
   { institute, title: 'Mobile', items: ['Flutter', 'Dart', 'cross-platform development'], line: 'Has turned the phone sideways.' },
   { institute, title: 'LLM integration', items: ['Vercel AI SDK', 'MCP', 'workflow automation with n8n'], line: 'Has checked the output.' },
   { institute, title: 'Tools and practices', items: ['Git', 'Vercel', 'Figma', 'CI/CD basics', 'UNIX/Linux', 'Agile/Scrum'], line: 'Has attended the meeting.' },
-  { title: 'BSc, Computer and Systems Sciences', items: ['Stockholm University', '2023 to 2026'] },
+  { title: 'BSc, Computer and Systems Sciences', items: ['Examensbevis', 'Degree Certificate', 'Degree of Bachelor of Science', 'Main Field of Study: Computer and Systems Sciences', identity.name.replace(' Charles', ''), 'Stockholms universitet', 'Stockholm den 2 oktober 2026', 'Stockholm 2 October 2026'] },
   { title: 'TryHackMe', items: ['Top 7% globally', 'Hands-on cybersecurity labs'] },
+  { title: 'Pre Security', items: ['TryHackMe', 'Certificate of completion', identity.name, '17 June 2025'] },
+  { title: 'Cyber Security 101', items: ['TryHackMe', 'Certificate of completion', identity.name, '27 August 2025'] },
 ]
 
 /** '2023 to 2026', or '2026' when it all happened in one. */
@@ -98,7 +101,7 @@ export const names = {
   button_up: 'Channel up', button_down: 'Channel down',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
   ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
-  ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7', diplomas.map(d => d.title)),
+  ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9', diplomas.map(d => d.title)),
 }
 
 /** What each thing is for: the second line, in parentheses. A diploma, a button on the TV, the calendar's page and the note have none. */

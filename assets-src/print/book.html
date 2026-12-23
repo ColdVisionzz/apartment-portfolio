@@ -10,6 +10,7 @@ svg.all{position:absolute;inset:0;width:1024px;height:512px}
 #front>*{position:absolute}
 .pub{font:700 13px/1 Barlow;letter-spacing:.12em;text-transform:uppercase}
 
+@font-face{font-family:Capitals;font-weight:400 800;src:url(degree-capitals.woff2)}
 /* 1: a grotesque over a stack of sheets */
 .b1 .co{left:24px;top:52px;width:256px;height:66px;font:800 56px/66px Archivo;font-stretch:75%;letter-spacing:-.02em}
 .b1 .role{left:26px;top:122px;width:250px;height:28px;font:600 23px/28px Barlow}
@@ -75,15 +76,16 @@ $('#spine .years').innerHTML = b === a ? a : `${a}<br>${b || 'on'}`
 $('#back .in').innerHTML = `<h2>${esc(job.role)}</h2><h3>${esc(job.company)}, ${esc(span)}</h3>${job.back.map(p => `<p>${esc(p)}</p>`).join('')}`
 
 // One ornament each, printed in the one ink
+const logo = '/textures/print/logo.png' // the Proposales logo, white on black, cut out of the last sheet. '' takes it away and leaves the sheet whole
 const line = (d, w = 3) => `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="${w}"/>`
 $('.art').innerHTML = [
   // sheets on their way out of a pile
-  () => Array.from({ length: 7 }, (_, i) => { const x = 26 + i * 22, y = 14 + i * 16; return `<path d="M${x},${y}h118v116h-118z" fill="${i === 6 ? 'var(--ink)' : 'var(--cloth)'}" stroke="var(--ink)" stroke-width="3.5"/>` }).join(''),
-  // half circles rising over each other
-  () => line('M14,14H286V426H14Z', 4) + line('M21,21H279V419H21Z', 1.5) + Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => {
-    const x = 42 + c * 54, y = 226 + r * 48
-    return [27, 18, 9].map((q, i) => `<path d="M${x + 27 - q},${y}a${q},${q} 0 0 1 ${2 * q},0z" fill="${i === 1 ? 'var(--cloth)' : 'var(--ink)'}"/>`).join('')
-  }).join('')).join(''),
+  () => (logo && `<defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="440"><path d="M0,0H300V440H0z" fill="#fff"/><image href="${logo}" x="141" y="92" width="152" height="152" clip-path="inset(10%)" style="filter:invert(1)"/></mask></defs>`) + Array.from({ length: 7 }, (_, i) => {
+    const x = 26 + i * 22, y = 14 + i * 16, sheet = (fill, more = '') => `<path d="M${x},${y}h118v116h-118z" fill="${fill}" stroke="var(--ink)" stroke-width="3.5"${more}/>`
+    return i < 6 ? sheet('var(--cloth)') : logo ? sheet('var(--cloth)') + sheet('var(--ink)', ' mask="url(#cut)"') : sheet('var(--ink)')
+  }).join(''),
+  // a capital in a square with round corners
+  () => line('M14,14H286V426H14Z', 4) + line('M21,21H279V419H21Z', 1.5) + '<rect x="75" y="201" width="150" height="150" rx="27" fill="none" stroke="var(--ink)" stroke-width="7"/><text x="150" y="323" text-anchor="middle" style="font:700 142px Capitals" fill="var(--ink)">G</text>',
   // a bunch: four, three, two, one. It hangs clear of the publisher's name
   () => '<g transform="translate(15 24) scale(.9)">' + [4, 3, 2, 1].map((k, r) => Array.from({ length: k }, (_, i) => `<circle cx="${150 + (i - (k - 1) / 2) * 52}" cy="${76 + r * 45}" r="24" fill="var(--ink)"/>`).join('')).join('') + line('M150,56V34L166,26', 5) + '</g>',
   // five lanes that turn once
