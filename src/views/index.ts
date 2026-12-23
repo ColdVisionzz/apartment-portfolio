@@ -98,7 +98,7 @@ function facingTv(o: Object3D, glass: Object3D): Framing {
 
 /** Fades away all diplomas but one, so no other print lies behind it or the buttons. Each gets its own copy of its materials, the first time, when their pictures are in. */
 function dimmer(a: Assets, all: Object3D[], scene: Scene) {
-  const own = all.map(o => ({ id: o.name, o, shadow: scene.getObjectByName(`under:${o.name}`), level: 1, mats: [] as MeshLambertMaterial[] }))
+  const own = all.map(o => ({ id: o.name, o, shadow: scene.getObjectByName(`under:${o.name}`), level: 1, mats: [] as MeshLambertMaterial[] })), nine = scene.getObjectByName('under:frames')!
   return (id: string | null, step: number) => {
     let moved = false
     for (const f of own) {
@@ -106,8 +106,9 @@ function dimmer(a: Assets, all: Object3D[], scene: Scene) {
       if (f.level === want) continue
       if (!f.mats.length) { a.own(f.o); f.o.traverse(o => { if (o instanceof Mesh) f.mats.push(...[o.material].flat()) }) }
       f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
-      f.o.visible = f.level > 0; if (f.shadow) f.shadow.visible = f.level === 1; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
+      f.o.visible = f.level > 0; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
     }
+    if (moved) { nine.visible = own.every(f => f.level === 1); for (const f of own) if (f.shadow) f.shadow.visible = !nine.visible && f.level === 1 }
     return moved
   }
 }
