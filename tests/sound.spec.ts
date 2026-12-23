@@ -7,9 +7,11 @@ const heard = (page: Page) => page.evaluate(() => {
   return { ...s, level: Math.hypot(...s.rms) }
 })
 const clip = (page: Page, file = 'clip-sound') => page.route('**/clips/*', r => r.fulfill({ path: `tests/${file}.mp4`, contentType: 'video/mp4' }))
+/** Only the TV: the other sounds would blur its level. They have tests of their own at the end. */
+const ready = async (page: Page) => { await page.waitForFunction(() => window.__READY === true); await page.evaluate(() => window.__STAGE!.sound.alone()) }
 const open = async (page: Page, url: string) => {
   await page.goto(url)
-  await page.waitForFunction(() => window.__READY === true)
+  await ready(page)
 }
 const press = (page: Page) => page.keyboard.press('Tab') // a click could land on something
 const go = async (page: Page, view: string) => {
@@ -75,12 +77,12 @@ test('the switch silences it, and the choice survives a reload', async ({ page }
   const set = (on: boolean) => page.evaluate(on => window.__STAGE!.sound.set(on), on)
   await set(false)
   await expect.poll(async () => Math.max(...(await heard(page)).peak)).toBeLessThan(1e-4)
-  await page.reload(); await page.waitForFunction(() => window.__READY === true)
+  await page.reload(); await ready(page)
   await press(page); await runs(page)
   expect(await heard(page)).toMatchObject({ on: false, context: 'none', muted: true, peak: [0, 0] })
   await set(true)
   await level(page)
-  await page.reload(); await page.waitForFunction(() => window.__READY === true)
+  await page.reload(); await ready(page)
   await press(page)
   expect((await level(page)).on).toBe(true)
 })
@@ -92,7 +94,7 @@ test('the button is there in every view, at the door and on the way in, works by
   await expect(button).toHaveText('Sound on')
   await button.focus(); await page.keyboard.press('Enter')
   await expect(button).toHaveText('Sound off'); expect((await heard(page)).context).toBe('none') // not even a blip
-  await page.reload(); await page.waitForFunction(() => window.__READY === true)
+  await page.reload(); await ready(page)
   await expect(button).toHaveText('Sound off')
   for (const view of ['hub', 'pc', 'cereal', 'bookshelf', 'figurines', 'tv', 'diplomas', 'window']) { await go(page, view); await expect(button).toBeVisible(); expect(await button.evaluate(b => { const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b }), view).toBe(true) }
   await go(page, 'bookshelf'); await page.evaluate(() => window.__STAGE!.activate('book_1')); await expect(button).toBeVisible()
@@ -142,4 +144,37 @@ test('changing channel gives a short burst of static, and the hum can be heard u
   await page.evaluate(() => { setInterval(() => { document.querySelector('video')!.loop = true; window.__STAGE!.sound.hum(true) }, 20) })
   const { peak } = await level(page)
   expect(Math.max(...peak)).toBeLessThan(.05)
+})
+
+test('the other sounds: the house hums, the stairwell is heard at the door only, and all of it obeys the switch', async ({ page }) => {
+  await clip(page, 'clip') // no sound track
+  await page.goto('/'); await page.waitForFunction(() => window.__READY === true)
+  expect(await heard(page)).toMatchObject({ context: 'none', peak: [0, 0] })
+  await press(page)
+  const loud = async () => Math.max(...(await heard(page)).peak)
+  await expect.poll(loud, { timeout: 15_000 }).toBeGreaterThan(.0005) // the stairwell
+  await go(page, 'hub')
+  await expect.poll(loud, { timeout: 15_000 }).toBeGreaterThan(.0005) // strip light and fan
+  expect(await loud()).toBeLessThan(.15)
+  await page.evaluate(() => window.__STAGE!.sound.set(false))
+  await expect.poll(loud).toBeLessThan(1e-4)
+  await page.evaluate(() => window.__STAGE!.sound.play('lock'))
+  await page.waitForTimeout(300)
+  expect(await loud()).toBeLessThan(1e-4)
+})
+
+test('every small sound can be heard and none is loud, and the sigh is a gap until there is a recording', async ({ page }) => {
+  await page.goto('/'); await page.waitForFunction(() => window.__READY === true); await press(page)
+  await expect.poll(async () => (await heard(page)).context).toBe('running')
+  await expect.poll(() => page.evaluate(() => window.__STAGE!.sound.play('key')), { timeout: 15_000 }).toBe(true) // the last one made
+  await page.waitForTimeout(500)
+  const peaks = await page.evaluate(async () => {
+    const { sound } = window.__STAGE!, most = async () => { const end = performance.now() + 500; let m = 0; while (performance.now() < end) { await new Promise(requestAnimationFrame); m = Math.max(m, ...sound.state().peak) } return m }
+    const all: Record<string, number> = { quiet: await most() }
+    for (const name of ['lock', 'door', 'timer', 'box', 'key'] as const) { sound.play(name); all[name] = await most() }
+    return all
+  })
+  console.log(JSON.stringify(peaks))
+  for (const [name, peak] of Object.entries(peaks)) { expect(peak, name).toBeLessThan(.15); if (name !== 'quiet') expect(peak, name).toBeGreaterThan(peaks.quiet * 1.5) }
+  expect(await page.evaluate(() => window.__STAGE!.sound.play('sigh'))).toBe(false)
 })

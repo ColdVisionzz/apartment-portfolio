@@ -7,6 +7,7 @@ import type { Spot, StageView } from '../views'
 import { createScreen } from '../world/screen'
 import { createAssets } from './assets'
 import { createInspect } from './inspect'
+import { RATTLES } from '../render/sound-style'
 import { bounds, corners, flat, meshes, pick, screenBox, under as names } from './pick'
 import { createSound } from './sound'
 
@@ -212,14 +213,16 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const p = goal()
     intro = { from: { ...p, pos: [p.pos[0], p.pos[1], p.pos[2] + ROOM.doorway] }, start: performance.now(), time, t: 0 }
     introAt(0); hud.intro(true)
+    sound.play('lock'); if (time) { sound.play('door', .07 * time); sound.play('sigh', .62 * time) } // without a recording of a sigh it is a pause
   }
   function endIntro() {
     if (!intro) return
+    if (intro.t < 1) sound.cancel()
     intro = null; hinge(0, 0); hud.intro(false)
     try { localStorage.setItem(BEEN, '1') } catch { /* private window: the long way in every time */ }
   }
   function goIn() {
-    if (!home) { if (!calm) rattle = performance.now(); return hud.say(lines.loading(Math.min(99, assets.percent()))) }
+    if (!home) { sound.play('lock'); if (!calm) rattle = performance.now(); return hud.say(lines.loading(Math.min(99, assets.percent()))) }
     let been = false
     try { been = !!localStorage.getItem(BEEN) } catch { /* as above */ }
     if (calm) arrive(); else startIntro(been ? INTRO.again : INTRO.first)
@@ -236,13 +239,16 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     wished = null; hud.moved()
   }
 
+  let shaken = 0
+  /** The box rattles when it is picked up, put back or turned far enough. */
+  function shake(by: number) { if (held?.id !== 'cereal') return; shaken += Math.abs(by); if (!by || shaken > RATTLES) { shaken = 0; sound.play('box') } }
   async function lift(s: Spot) {
     const [object] = meshes(view!.scene, s)
     dim(); held = s
     aim()
     shadows(view!, s.id, false)
     const sharp = inspect.lift(object, camera)
-    dirty = true; hud.held(s)
+    dirty = true; hud.held(s); shake(0)
     await sharp
     draw()
   }
@@ -268,13 +274,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       else if (s.does === 'enter') goIn()
       else if (s.does === 'note') hud.note()
       else if (s.does === 'channel') view!.tv!.press(s.by)
-      else lamp(!dark)
+      else { lamp(!dark); sound.play('timer') }
     },
-    turn(dx, dy) { if (held) { inspect.stop(); inspect.rotate(dx, dy); dirty = true } },
+    turn(dx, dy) { if (held) { inspect.stop(); inspect.rotate(dx, dy); shake(Math.abs(dx) + Math.abs(dy)); dirty = true } },
     resetTurn() { inspect.reset(); dirty = true },
     putBack() {
       if (!held || busy) return
-      busy = true; dirty = true
+      busy = true; dirty = true; shake(0)
       void inspect.putBack().then(() => { if (held) { letGo(); draw() } })
     },
     back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' ? '#door' : '#hub' },
@@ -353,7 +359,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       Object.assign(p, { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: MathUtils.lerp(p.vx, dx * TURN / dt, .5), vy: MathUtils.lerp(p.vy, dy * TURN / dt, .5) })
     }
     if (held) {
-      if (down.size === 2) { const now = spread(); inspect.zoomBy(now / (pinch || now)); pinch = now } else if (p?.far) inspect.rotate(dx * TURN, dy * TURN)
+      if (down.size === 2) { const now = spread(); inspect.zoomBy(now / (pinch || now)); pinch = now } else if (p?.far) { inspect.rotate(dx * TURN, dy * TURN); shake((Math.abs(dx) + Math.abs(dy)) * TURN) }
       if (p) dirty = true
       return
     }
@@ -458,13 +464,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (swaying && !sway && !down.size) hud.moved()
     swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
-    if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) lamp(true)
+    if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) { lamp(true); sound.play('timer') }
     hints(now, dt); listen(); alive(now)
     if (dirty) draw(); else if (relined) draw(false)
   }
   // ---------- sound ----------
   // Any press or key starts it, but not one on its own switch, or there would be a blip before silence. A finger only counts for the browser when it lifts.
   for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, ev => { if (!(ev.target as Element).closest?.('.sound')) sound.press() }, true)
+  addEventListener('keydown', e => { if (view?.id === 'pc' && !e.repeat) sound.play('key') })
   /** Behind the closed door nothing is heard. It swells as the door opens. */
   function listen() {
     ;(intro ? home : view)?.tv?.connect(sound)
@@ -480,6 +487,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     /** The room is in, so the handle works. Drawn once out of sight, outline too, so neither the door nor the first hover stutters. */
     ready(hub: StageView) {
       home = hub
+      const at = (name: string) => { const o = hub.scene.getObjectByName(name); return o ? new Box3().setFromObject(o).getCenter(new Vector3()).toArray() : undefined }
+      sound.at({ hum: at('strip'), fan: at('prop:pc'), radiator: at('prop:radiator') })
       if (view?.id !== 'door' || !still()) return
       const was = pose
       pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pipe.outline(hub.scene, camera, [{ objects: meshes(hub.scene, hub.spots[0]), colour: '#fff', level: 0 }], { x: 0, y: 0, width: 1, height: 1 }, 'warm'); pose = was; draw()

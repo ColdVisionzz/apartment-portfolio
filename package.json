@@ -12,6 +12,7 @@
     "textures": "tsx scripts/textures.ts",
     "print": "tsx scripts/print.ts",
     "clips": "tsx scripts/clips.ts",
+    "audio": "tsx scripts/audio.ts",
     "shots": "tsx scripts/shots.ts"
   },
   "dependencies": {
