@@ -14,12 +14,12 @@ import type { Tv } from '../world/tv'
 
 /** What a click does. `hold` lifts it, `close` moves the camera, `go` opens another view, `enter` is the front door, `lamp` the stairwell timer,
  *  `note` opens the note form, `channel` changes the TV. */
-export type Spot = Hotspot & { colour: string; /** Meshes to draw the line round, when not all of them. */ outline?: string[]; /** Only there while something is close. */ near?: true } & (
+export type Spot = Hotspot & { colour: string; /** Meshes that take on the colour, when not all of them. */ tint?: string[]; /** Only there while something is close. */ near?: true } & (
   { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
 /** Room views share one scene. */
 /** Never lights up and has no name, but answers a click with a dry line. */
 export type Secret = { id: string; meshes: string[]; line: string }
-export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; secrets: Secret[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }
+export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; secrets: Secret[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Gives everything in the scene that can light up its own materials. Before the first picture, because new materials change the order things are drawn in. */ own: () => void; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }
 
 /** The light for a sky. Clouds take some of the daylight. */
 const at = (s: SceneStyle, { time, weather }: Sky, inside: boolean): Light => {
@@ -40,14 +40,15 @@ function lit(scene: Scene, first: Light) {
   return set
 }
 
-type RoomView = Exclude<ViewId, 'door'>
+type HallView = 'door' | 'noticeboard'
+type RoomView = Exclude<ViewId, HallView>
 const call = (id: string) => ({ id, name: (names as Record<string, string>)[id] ?? id, purpose: (purposes as Record<string, string>)[id], colour: GLOWS[id] })
-const go = (to: RoomView, meshes: string[], outline?: string[]): Spot => ({ ...call(to), meshes, outline, does: 'go', to })
+const go = (to: ViewId, meshes: string[], tint?: string[]): Spot => ({ ...call(to), meshes, tint, does: 'go', to })
 const hold = (id: string): Spot => ({ ...call(id), meshes: [`prop:${id}`], does: 'hold' })
 const count = (n: number, id: string) => Array.from({ length: n }, (_, i) => `${id}_${i + 1}`)
 const SPOTS: Record<RoomView, Spot[]> = {
   hub: [
-    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane'], ['window', 'pane', 'plant']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
+    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
     go('figurines', [...count(4, 'prop:figurine'), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
   ],
   cereal: [hold('cereal')],
@@ -58,7 +59,7 @@ const SPOTS: Record<RoomView, Spot[]> = {
 /** Everything in the room with something dry to say, in every view. */
 const SECRETS = Object.entries({ chair: 'prop:chair', radiator: 'prop:radiator', calendar: 'prop:calendar', mug: 'prop:mug', vhs: 'vhs', curtains: 'curtains', strip: 'strip', floor: 'floor' })
   .map(([id, mesh]): Secret => ({ id, meshes: [mesh], line: String((lines as Record<string, unknown>)[id] ?? '') })).filter(s => s.line)
-export const isView = (id: string): id is ViewId => id === 'door' || Object.hasOwn(SPOTS, id)
+export const isView = (id: string): id is ViewId => id === 'door' || id === 'noticeboard' || Object.hasOwn(SPOTS, id)
 
 type Fit = { fill: number; wide?: number; fov: number; down: number; shift: number; lean: number }
 /** A camera straight in front of something w x h metres big. */
@@ -79,6 +80,10 @@ function facingFrame(o: Object3D): Framing {
   const size = new Box3().setFromObject(o).getSize(new Vector3()), centre = new Box3().setFromObject(o).getCenter(new Vector3())
   return facing(centre, new Vector3(1, 0, 0), size.z, size.y, FACE.frame)
 }
+function facingBoard(o: Object3D): Framing {
+  const box = new Box3().setFromObject(o), size = box.getSize(new Vector3())
+  return facing(box.getCenter(new Vector3()), new Vector3(0, 0, 1), size.x, size.y, FACE.board)
+}
 
 /** Straight in front of the whole set, whichever way it stands. */
 function facingTv(o: Object3D, glass: Object3D): Framing {
@@ -89,14 +94,14 @@ function facingTv(o: Object3D, glass: Object3D): Framing {
 }
 
 /** Fades away all diplomas but one, so no other print lies behind it or the buttons. Each gets its own copy of its materials, the first time, when their pictures are in. */
-function dimmer(all: Object3D[], scene: Scene) {
+function dimmer(a: Assets, all: Object3D[], scene: Scene) {
   const own = all.map(o => ({ id: o.name, o, shadow: scene.getObjectByName(`under:${o.name}`), level: 1, mats: [] as MeshLambertMaterial[] }))
   return (id: string | null, step: number) => {
     let moved = false
     for (const f of own) {
       const want = !id || f.id === id ? 1 : 0
       if (f.level === want) continue
-      if (!f.mats.length) f.o.traverse(o => { if (o instanceof Mesh) { const m = o.material = o.material.clone(); f.mats.push(m) } })
+      if (!f.mats.length) { a.own(f.o); f.o.traverse(o => { if (o instanceof Mesh) f.mats.push(...[o.material].flat()) }) }
       f.level += MathUtils.clamp(want - f.level, -step, step); moved = true
       f.o.visible = f.level > 0; if (f.shadow) f.shadow.visible = f.level === 1; f.mats.forEach(m => { m.transparent = f.level < 1; m.opacity = f.level })
     }
@@ -106,38 +111,42 @@ function dimmer(all: Object3D[], scene: Scene) {
 
 /** Builds the stairwell and the room when first asked for. `sky` changes the light and what is outside, at any time. */
 export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean; screen: Screen }) {
-  let door: Promise<StageView> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
-  const follow: (() => void)[] = []
-  const stairwell = async (): Promise<StageView> => {
+  let hall: Promise<Record<HallView, StageView>> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
+  const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => meshes(scene, s).forEach(a.own))
+  const stairwell = async (): Promise<Record<HallView, StageView>> => {
     const scene = await buildStairwell(a), light = at(DOOR, now, false)
-    const v: StageView = {
-      id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera,
+    const door: StageView = {
+      id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera, own: () => own(scene, door.spots),
       spots: [
         { ...call('cv'), meshes: ['cv'], href: '/cv', does: 'link' },
-        { ...call('slot'), meshes: ['slot', 'flap_slot', 'sticker'], outline: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
+        { ...call('slot'), meshes: ['slot', 'flap_slot', 'sticker'], tint: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
         { ...call('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
         { ...call('handle'), meshes: ['handle'], does: 'enter' },
         { ...call('light'), meshes: ['prop:light_button'], does: 'lamp' },
+        go('noticeboard', ['prop:noticeboard']),
       ], secrets: [],
     }
-    follow.push(() => { v.light = at(DOOR, now, false); v.lights(v.light) })
-    return v
+    scene.updateMatrixWorld()
+    const noticeboard: StageView = { ...door, id: 'noticeboard', spots: [], camera: facingBoard(scene.getObjectByName('prop:noticeboard')!) }
+    follow.push(() => { door.light = noticeboard.light = at(DOOR, now, false); door.lights(door.light) })
+    return { door, noticeboard }
   }
   const apartment = async () => {
     const { scene, tv, outside, moving } = await buildRoom(a, host, opts), light = at(ROOM, now, true), lights = lit(scene, light)
     outside.set(now); scene.updateMatrixWorld()
     const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!) }
     const frames = count(7, 'frame').map((id): Spot => ({ ...call(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
-    const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!), scene)
+    const single = dimmer(a, frames.map(f => scene.getObjectByName(f.id)!), scene)
+    const all = () => own(scene, [...Object.values(SPOTS).flat(), ...frames])
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {
-      id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single,
+      id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single, own: all,
       spots: spots.filter(s => meshes(scene, s).length), secrets: SECRETS, // a model may not have the part yet
     }])
     follow.push(() => { const l = at(ROOM, now, true); for (const [, v] of views) v.light = l; lights(l); outside.set(now) })
     return Object.fromEntries(views) as Record<RoomView, StageView>
   }
   return {
-    view: async (id: ViewId): Promise<StageView> => (id === 'door' ? door ??= stairwell() : (await (room ??= apartment()))[id]),
+    view: async (id: ViewId): Promise<StageView> => (id === 'door' || id === 'noticeboard' ? (await (hall ??= stairwell()))[id] : (await (room ??= apartment()))[id]),
     sky(s: Sky) { now = s; follow.forEach(f => f()) },
   }
 }

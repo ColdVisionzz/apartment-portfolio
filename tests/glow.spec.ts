@@ -10,17 +10,17 @@ const go = async (page: Page, view: string) => { await page.evaluate(v => { loca
 const n = (id: string, count: number) => Array.from({ length: count }, (_, i) => `${id}_${i + 1}`)
 /** What may light up, in each view. Everything else in the room never does. */
 const LIT: Record<string, string[]> = {
-  door: ['cv', 'slot', 'handle', 'light'], hub: ['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
+  door: ['cv', 'slot', 'handle', 'light', 'noticeboard'], noticeboard: [], hub: ['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
   figurines: n('figurine', 4), tv: ['button_up', 'button_down'], diplomas: n('frame', 7), window: [],
 }
 /** Which of them a thing in the scene belongs to, by the names of itself and what it is part of. */
 const OWNER: Record<string, Record<string, string>> = {
-  door: { cv: 'cv', slot: 'slot', flap_slot: 'slot', sticker: 'slot', handle: 'handle', 'prop:light_button': 'light' },
+  door: { cv: 'cv', slot: 'slot', flap_slot: 'slot', sticker: 'slot', handle: 'handle', 'prop:light_button': 'light', 'prop:noticeboard': 'noticeboard' }, noticeboard: {},
   hub: { 'prop:bookcase': 'bookshelf', ...Object.fromEntries(n('prop:book', 4).map(b => [b, 'bookshelf'])), 'prop:frames': 'diplomas', window: 'window', pane: 'window', 'prop:cereal': 'cereal', 'prop:pc': 'pc', 'prop:shelf': 'figurines', ...Object.fromEntries(n('prop:figurine', 4).map(b => [b, 'figurines'])), 'prop:tv': 'tv', 'prop:tv_stand': 'tv' },
   cereal: { 'prop:cereal': 'cereal' }, pc: {}, bookshelf: Object.fromEntries(n('book', 4).map(b => [`prop:${b}`, b])), figurines: Object.fromEntries(n('figurine', 4).map(b => [`prop:${b}`, b])),
   tv: { button_up: 'button_up', button_down: 'button_down' }, diplomas: Object.fromEntries(n('frame', 7).map(f => [f, f])), window: {},
 }
-for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view at ${w}x${h}: only the listed ones have an outline, a name, a pointer or a place in the tab order`, async ({ page }) => {
+for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view at ${w}x${h}: only the listed ones have a highlight, a name, a pointer or a place in the tab order`, async ({ page }) => {
   test.setTimeout(170_000)
   await page.setViewportSize({ width: w, height: h })
   await open(page, '/?still=1')
@@ -99,18 +99,22 @@ const glowing = async (page: Page) => Object.values((await state(page)).glow).fi
 
 for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hint on a computer', () => {
   test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : { viewport: { width: 800, height: 520 } }) // small, so a slow machine keeps time
-  for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 4], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
+  for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 5], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
+    test.setTimeout(90_000)
+    // The page's clock goes on only when told to, so this measures the hint and not how fast a processor without a graphics card can draw.
+    await page.clock.install()
     await open(page, `/#${view}`)
-    await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 }) // loading the rest of the room holds up frames
+    await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500)
     // An input that opens nothing starts the clock. The one before it puts out a hint that came while the page was still loading.
     const nudge = (x: number) => phone ? page.touchscreen.tap(206, 880) : page.mouse.move(x, 515)
-    await nudge(400)
-    await expect.poll(async () => Object.keys((await state(page)).glow).length).toBe(0)
+    await nudge(400); await page.clock.runFor(500)
+    expect((await state(page)).glow).toEqual({})
     await watch(page); await nudge(401)
     const start = await page.evaluate(() => (window as unknown as { input: number }).input)
-    await expect.poll(() => glowing(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(least)
-    await page.waitForTimeout(700)
+    await page.clock.runFor(2300)
     const all = await glowing(page)
+    expect(all).toBeGreaterThanOrEqual(least)
     expect(await page.locator('.hud .word').textContent()).toBe('') // colours, not words
     const film = await seen(page), counted = film.filter(f => f.t >= start), first = new Map<string, number>()
     let lit: string[] = []
@@ -122,18 +126,18 @@ for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hi
     }
     const times = [...first.values()], gaps = times.slice(1).map((t, i) => t - times[i])
     expect(times[0] - start).toBeGreaterThan(950)
-    // Soon after. A slow machine can stall, and the frame after that is noted before the room has moved on, so the last dark one doesn't count.
-    expect(counted.filter(f => !Object.keys(f.glow).length).at(-2)!.t - start).toBeLessThan(1200)
-    expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(60); expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(200)
-    // One quick wave: everything is fully lit about a second after the first, a little more on a machine that stalls.
-    expect(counted.find(f => Object.values(f.glow).filter(l => l === 1).length === first.size)!.t - times[0]).toBeLessThan(1300)
+    expect(times[0] - start).toBeLessThan(1100)
+    for (const g of gaps) { expect(g).toBeGreaterThan(75); expect(g).toBeLessThan(125) } // a tenth of a second, give or take a frame
+    // One quick wave: everything is fully lit within about a second of the first.
+    expect(counted.find(f => Object.values(f.glow).filter(l => l === 1).length === first.size)!.t - times[0]).toBeLessThan(1000)
     // From left to right, as things stand in the room.
     const across = await page.evaluate(ids => ids.map(id => { const b = window.__STAGE!.box(id)!; return Math.max(0, b.x) + Math.min(innerWidth, b.x + b.width) }), [...first.keys()])
     expect(across).toEqual([...across].sort((a, b) => a - b))
     expect(all).toBe(first.size)
     // Input.
     if (phone) await page.touchscreen.tap(206, 880); else await page.mouse.move(404, 517)
-    await expect.poll(async () => Object.keys((await state(page)).glow).length).toBe(0)
+    await page.clock.runFor(500)
+    expect((await state(page)).glow).toEqual({})
     const out = (await seen(page)).slice(film.length).map(f => Object.values(f.glow)).filter(l => l.length)
     for (const l of out) expect(Math.max(...l) - Math.min(...l)).toBeLessThan(.001) // together
   })

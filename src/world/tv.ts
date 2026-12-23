@@ -1,6 +1,8 @@
-import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, VideoTexture, type Object3D } from 'three'
+import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, Vector4, VideoTexture, type Object3D } from 'three'
 import list from '../content/clips.json'
+import { TINT } from '../engine/assets'
 import type { Sound } from '../engine/sound'
+import { HIGHLIGHT } from '../render/style'
 import { decal } from './build'
 import type { Live } from './outside'
 
@@ -34,13 +36,13 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   const map = new VideoTexture(video); map.colorSpace = NoColorSpace; map.flipY = false; map.minFilter = map.magFilter = LinearFilter; map.generateMipmaps = false
   const card = document.createElement('canvas'); card.width = 8; card.height = 5
   const number = new CanvasTexture(card); number.flipY = false; number.magFilter = number.minFilter = NearestFilter; number.generateMipmaps = false
-  const uniforms = { map: { value: map }, number: { value: number }, noise: { value: 1 }, time: { value: 0 }, shown: { value: 0 } }
+  const uniforms = { map: { value: map }, number: { value: number }, noise: { value: 1 }, time: { value: 0 }, shown: { value: 0 }, tint: { value: new Vector4() } }
 
   screen.material = new ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */`
-      varying vec2 at; uniform sampler2D number; uniform float shown; ${picture}
+      varying vec2 at; uniform sampler2D number; uniform float shown; ${picture} ${TINT}
       void main(){
         vec3 c = seen(at);
         vec2 n = (at - vec2(.79, .07)) / vec2(.12, .1) * vec2(8., 5.);
@@ -50,7 +52,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
         // Thick curved glass: darker towards the rim, a dull reflection of the room high up.
         vec2 q = abs(at * 2. - 1.); float rim = length(pow(q, vec2(5.)));
         c = c * (1. - .5 * min(1., rim * rim)) + vec3(.011, .012, .011) * (1. - at.y) * smoothstep(1.15, .3, length(q - vec2(.2, .5)));
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(tinted(c, ${HIGHLIGHT.glass.toFixed(3)}), 1.);
       }`,
   })
   /** Light on the floor in front, the average of a few points of the picture. */

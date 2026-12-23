@@ -1,5 +1,6 @@
-import { Box3, Color, Mesh, MirroredRepeatWrapping, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader, type Texture } from 'three'
-import { OUTLOOK, OUTSIDE } from '../render/style'
+import { Box3, Color, Mesh, MirroredRepeatWrapping, NoColorSpace, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector4, type Texture } from 'three'
+import { TINT } from '../engine/assets'
+import { HIGHLIGHT, OUTLOOK, OUTSIDE } from '../render/style'
 import type { Sky } from './sky'
 
 /** Something in the room that moves by itself. The stage asks it on every frame, and draws only if it says so. */
@@ -19,13 +20,13 @@ export function createOutside(w: number, h: number, calm: boolean) {
   const { left, right, top, bottom } = OUTLOOK
   const uniforms = {
     paint: { value: null as Texture | null }, lights: { value: null as Texture | null }, data: { value: null as Texture | null },
-    haze: { value: new Color() }, light: { value: new Color() }, thick: { value: 1 }, lamps: { value: 0 }, few: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 },
+    haze: { value: new Color() }, light: { value: new Color() }, thick: { value: 1 }, lamps: { value: 0 }, few: { value: 0 }, rain: { value: 0 }, snow: { value: 0 }, time: { value: 0 }, tint: { value: new Vector4() },
   }
   const pane = new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({
     uniforms,
-    vertexShader: 'varying vec3 at; void main(){ vec4 p = modelMatrix * vec4(position, 1.); at = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    vertexShader: 'varying vec3 at; varying vec2 on; void main(){ on = uv; vec4 p = modelMatrix * vec4(position, 1.); at = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */`
-      varying vec3 at; uniform sampler2D paint, lights, data; uniform vec3 haze, light; uniform float thick, lamps, few, rain, snow, time;
+      varying vec3 at; varying vec2 on; uniform sampler2D paint, lights, data; uniform vec3 haze, light; uniform float thick, lamps, few, rain, snow, time; ${TINT}
       float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       void main(){
         vec3 dir = at - cameraPosition;
@@ -49,7 +50,9 @@ export function createOutside(w: number, h: number, calm: boolean) {
           // Soft at the rim and never brighter than a lit window, or they are stars.
           if (hash(cell + 70. + i) < .6) c = mix(c, haze * .9 + .16, .7 * smoothstep(1.6 + i * .5, .3, length(d - .5)));
         }
-        gl_FragColor = vec4(c, 1.);
+        // Lit up, the glass gleams along the frame. The houses stay as they are.
+        vec2 rim = min(on, 1. - on) * vec2(${w.toFixed(3)}, ${h.toFixed(3)});
+        gl_FragColor = vec4(tinted(c, ${(2.5 * HIGHLIGHT.glass).toFixed(3)} * smoothstep(.2, 0., min(rim.x, rim.y))), 1.);
       }`,
   }))
   pane.name = 'pane'

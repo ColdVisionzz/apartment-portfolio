@@ -674,11 +674,25 @@ async function toyLamp() {
   await save(img, 'toy_lamp', 64)
 }
 
+/** The board by the door: grey felt .60 x .78 at (0, 0), its thin aluminium frame beside it, then four colours of pin. The papers' shadows are painted on: x, y and size in metres, as in noticeboard.py. */
+async function noticeboard() {
+  const img = await atlas(.75, .8, '#8b8674', 5, 9), r = rng(911)
+  img.paint(hex('#5f5b4c'), (x, y) => .3 * fbm(x * 26, y * 26, 41) + .22 * hash(x * 512 | 0, y * 512 | 0, 42), 0, 0, .6, .78) // fibres
+  img.rect(.13, .5, .16, .2, hex('#a09a85'), .35); img.blotch(.08, .7, .07, .06, GRIME, .3, 43); img.blotch(.5, .06, .1, .04, hex('#a8a28c'), .3, 44)
+  for (let i = 0; i < 46; i++) img.rect(r(.02, .57), r(.02, .75), .0039, .0039, hex('#2e2a20'), .75) // old pin holes
+  for (const [x, y, w, h] of [[.385, .23, .39, .4], [.095, .1375, .155, .215], [.1, .35, .165, .2], [.15, .6175, .25, .28], [.43, .6075, .24, .27]])
+    img.paint(hex('#1d1a12'), (px, py) => .6 * clamp(1 - Math.max(Math.abs(px - x - .005) - w / 2, Math.abs(py - y - .008) - h / 2, 0) / .014), x - w, y - h, x + w, y + h)
+  img.paint(hex('#1d1a12'), (x, y) => .4 * clamp(1 - y / .02) + .25 * clamp(1 - x / .014), 0, 0, .6, .78) // shade of the frame
+  img.rect(.6, 0, .06, .8, hex('#aeab9c'), 1, .06, 45); img.paint(hex('#77756a'), (x, y) => .3 * noise(x * 30, y * 24, 46) + (hash(x * 256 | 0, 3, 47) > .7 ? .12 : 0), .6, 0, .66, .8)
+  ;['#c22a1e', '#1f58b8', '#1c8a45', '#e9e4d2'].forEach((c, i) => img.rect(.66, i * .06, .09, .06, hex(c), 1))
+  await save(img, 'noticeboard', 16)
+}
+
 const flat = { src: 'plastic' }
 const jobs: Record<string, () => Promise<void>> = {
   wallpaper, door, 'wear-frame': wearFrame, 'stairwell-wall': stairwellWall, 'wear-room': wearRoom, 'wear-desk': wearDesk, 'wear-stairwell': wearStairwell,
   'wear-left': wearLeft, 'wear-right': wearRight, 'wear-floor': wearFloor,
-  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, bed, toy_lamp: toyLamp,
+  tv, screen_tv: screenTv, pc, window: windowSet, fittings, bookcase, hangings, bed, toy_lamp: toyLamp, noticeboard,
   'stairwell-floor': tiling('stairwell-floor', .5, '#a59b85', 6, 4, { ppm: FAR, extra: chips }),
   lino: tiling('lino', 1, '#b5a37c', 5, 5, { ppm: FAR }),
   ceiling: tiling('ceiling', 1.2, '#a8a28a', 5, 5, { ppm: FAR, extra: grid }),

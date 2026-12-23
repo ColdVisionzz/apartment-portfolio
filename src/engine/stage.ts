@@ -34,7 +34,7 @@ const sunk = (p: Pose, down: number, tilt: number): Pose => ({ ...p, pos: [p.pos
 
 export type Options = { still: boolean; /** Magenta behind the set, for the edge check. */ edges: boolean }
 
-/** Camera, picking, outline and holding. Everything the pointer does. */
+/** Camera, picking, highlights and holding. Everything the pointer does. */
 export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options) {
   const calm = opts.still || matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: opts.still, powerPreference: 'low-power' })
@@ -60,9 +60,9 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   let home: StageView | null = null // `hub`, once the room behind the door is ready
   let intro: { from: Pose; start: number; /** Seconds. 0 stands still, for looking at one moment. */ time: number; t: number } | null = null, rattle = 0
   let mouse: { x: number; y: number } | null = null // where a resting mouse is
-  const glow = new Map<Spot, number>() // what has a line, and how strongly
+  const glow = new Map<Spot, number>(), tinted = new Set<Object3D>() // what is lit, and how strongly; what has a colour on it now
   let hint: { spots: Spot[]; start: number } | null = null, input = performance.now(), aside = '', posed = false // things lit by themselves; the last input; where the mouse was; everything lit for a picture
-  let dirty = true, relined = false, dark = false, lampAt = 0, last = 0, busy = false
+  let dirty = true, dark = false, lampAt = 0, last = 0, busy = false
 
   const shape = (): Shape => (innerWidth < innerHeight ? 'portrait' : innerHeight <= LOW ? 'low' : 'landscape'), portrait = () => shape() === 'portrait'
   const still = () => glide === 1 && !intro && !sweep
@@ -115,34 +115,29 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     camera.updateProjectionMatrix(); camera.updateMatrixWorld()
   }
 
-  /** `room`: false when only the lines have changed. */
-  function draw(room = true) {
+  /** Puts the colours on what glows and takes them off the rest. */
+  function paint() {
+    const now = new Map<Object3D, [string, number]>()
+    if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s.colour, level])
+    for (const o of tinted) if (!now.has(o)) { assets.tint(o, '#000', 0); tinted.delete(o) }
+    for (const [o, [colour, level]] of now) { assets.tint(o, colour, level); tinted.add(o) }
+  }
+  function draw() {
     if (!view || !pose) return
-    aim()
-    if (!room) pipe.again()
-    else if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
+    aim(); paint()
+    if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
-    if (glow.size && !held) {
-      // The nearest last: its line goes over the others.
-      const all = [...glow].map(([s, level]) => ({ s, level, b: screenBox(view!.scene, camera, s, W, H) })).filter(g => g.b)
-        .map(g => ({ ...g, far: new Box3().setFromObject(meshes(view!.scene, g.s)[0]).distanceToPoint(camera.position) })).sort((a, b) => b.far - a.far)
-      if (all.length) {
-        const x = Math.min(...all.map(g => g.b!.x)), y = Math.min(...all.map(g => g.b!.y)), right = Math.max(...all.map(g => g.b!.x + g.b!.width)), low = Math.max(...all.map(g => g.b!.y + g.b!.height))
-        pipe.outline(view.scene, camera, all.map(g => ({ objects: meshes(view!.scene, g.s, g.s.outline), colour: g.s.colour, level: g.level })), { x: x * dpr, y: (H - low) * dpr, width: (right - x) * dpr, height: (low - y) * dpr },
-          `${rattle} ${all.map(g => g.s.id)} ${camera.matrixWorld.elements} ${camera.projectionMatrix.elements}`)
-      }
-    }
     inspect.render(W / H)
     window.__STATS = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
-    dirty = relined = false
+    dirty = false
   }
 
   function resize() {
     dpr = Math.min(2, devicePixelRatio)
     const k = Math.max(1, Math.round(innerHeight * dpr / HEIGHT[shape()])) // device px per room pixel
     const w = Math.ceil(innerWidth * dpr / k), h = Math.ceil(innerHeight * dpr / k)
-    renderer.setSize(w * k, h * k, false); pipe.resize(w, h, k, dpr)
+    renderer.setSize(w * k, h * k, false); pipe.resize(w, h, k)
     W = w * k / dpr; H = h * k / dpr
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`
     if (!view) return
@@ -155,11 +150,11 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (s === lit) return
     if (lit && !hint) glow.delete(lit)
     if (s) glow.set(s, 1)
-    lit = s; relined = true
+    lit = s; dirty = true
     canvas.style.cursor = s ? 'pointer' : ''
     hud.highlight(s)
   }
-  const dim = () => { light(null); under = null; hint = null; glow.clear(); relined = true }
+  const dim = () => { light(null); under = null; hint = null; glow.clear(); dirty = true }
 
   /** Shadows go with the thing that casts them. */
   const shadows = (v: StageView, id: string, on: boolean) => v.scene.traverse(o => { if (o.userData.under === id) o.visible = on })
@@ -285,7 +280,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       busy = true; dirty = true; shake(0)
       void inspect.putBack().then(() => { if (held) { letGo(); draw() } })
     },
-    back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' ? '#door' : '#hub' },
+    back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' || view.off ? '#door' : '#hub' },
     step(by) {
       const all = view?.spots.filter(s => s.does === 'close') ?? [], i = all.findIndex(s => s === close)
       if (i >= 0 && view!.id === 'diplomas') moveTo(view!, all[(i + by + all.length) % all.length])
@@ -300,6 +295,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     skip() { if (intro) arrive() },
     /** Goes to a view: a glide within the room, a cut between room and stairwell. Resolves when it has settled, or another has taken over. */
     show(next) {
+      next.own()
       if (next === view && !intro) return Promise.resolve()
       endIntro()
       if (held) { inspect.drop(); letGo() }
@@ -311,7 +307,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
         if (!cut) return moveTo(next, null)
         dim(); view = next; close = null; from = null; glide = 1; sweep = 0
         slid = wantSlid = start(next.camera); kept.clear()
-        if (next.id === 'door') { pipe.cut(); hinge(0, 0); lamp(false) }
+        if (next.off) { pipe.cut(); hinge(0, 0); lamp(false) }
         resize(); settle()
       })
     },
@@ -422,7 +418,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       const on = due.has(s) || s === lit, was = glow.get(s) ?? 0, level = s === lit ? 1 : clamp(calm ? Number(on) : was + (on ? dt / HINT.come : -dt / HINT.go), 0, 1)
       if (level === was) continue
       if (level) glow.set(s, level); else glow.delete(s)
-      relined = true
+      dirty = true
     }
   }
   for (const e of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown'] as const) addEventListener(e, ev => {
@@ -466,9 +462,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (swaying && !sway && !down.size) hud.moved()
     swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
+    if (view?.id === 'noticeboard') lampAt = now // the light stays on for someone who reads
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) { lamp(true); sound.play('timer') }
     hints(now, dt); listen(); alive(now)
-    if (dirty) draw(); else if (relined) draw(false)
+    if (dirty) draw()
   }
   // ---------- sound ----------
   // Any press or key starts it, but not one on its own switch, or there would be a blip before silence. A finger only counts for the browser when it lifts.
@@ -477,7 +474,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** Behind the closed door nothing is heard. It swells as the door opens. */
   function listen() {
     ;(intro ? home : view)?.tv?.connect(sound)
-    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : view && view.id !== 'door' ? 1 : 0)
+    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : view && !view.off ? 1 : 0)
     sound.duck(!!held || !!close)
   }
   addEventListener('resize', resize)
@@ -486,14 +483,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   return Object.assign(stage, {
     assets, calm, screen, sound,
-    /** The room is in, so the handle works. Drawn once out of sight, outline too, so neither the door nor the first hover stutters. */
+    /** The room is in, so the handle works. Drawn once out of sight, so the door doesn't stutter. */
     ready(hub: StageView) {
-      home = hub
+      hub.own(); home = hub
       const at = (name: string) => { const o = hub.scene.getObjectByName(name); return o ? new Box3().setFromObject(o).getCenter(new Vector3()).toArray() : undefined }
       sound.at({ hum: at('strip'), fan: at('prop:pc'), radiator: at('prop:radiator') })
       if (view?.id !== 'door' || !still()) return
       const was = pose
-      pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pipe.outline(hub.scene, camera, [{ objects: meshes(hub.scene, hub.spots[0]), colour: '#fff', level: 0 }], { x: 0, y: 0, width: 1, height: 1 }, 'warm'); pose = was; draw()
+      pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pose = was; draw()
     },
     /** The light has changed. A stairwell in the dark stays dark. */
     relight() { if (dark && view?.off) view.lights(view.off); dirty = true },
@@ -511,7 +508,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       if (g >= 0) pose = glided(goal(home!.camera), g)
       draw()
     },
-    /** For tests: what lies under a point, how a thing lies in the picture, and the colours of the lines. */
+    /** For tests: what lies under a point, how a thing lies in the picture, and the colours of the highlights. */
     under: (x: number, y: number) => { aim(); return names(view!.scene, camera, x, y, W, H) },
     outline: (name: string) => { const o = view?.scene.getObjectByName(name); aim(); return o ? bounds(o, camera, W, H) : null },
     colours: () => Object.fromEntries((view?.spots ?? []).map(s => [s.id, s.colour])),

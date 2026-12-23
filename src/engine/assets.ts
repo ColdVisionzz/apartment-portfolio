@@ -1,8 +1,8 @@
 import {
   Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NearestMipmapLinearFilter,
-  PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, SRGBColorSpace, TextureLoader, type Material, type Object3D, type Texture, type WebGLRenderer,
+  PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from 'three'
-import { GLOSS } from '../render/style'
+import { GLOSS, HIGHLIGHT } from '../render/style'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Material name -> texture. `tile` is metres per repeat (1 UV unit = 1 m). No tile = unique 0..1 UVs.
@@ -23,6 +23,7 @@ const SURFACES: Record<string, Surface> = {
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
   book: { file: 'book_1-small', print: true }, book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
   print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true }, print_calendar: { file: 'calendar', print: true },
+  noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
 }
 
@@ -40,8 +41,24 @@ function mirror(renderer: WebGLRenderer): Texture {
   renderer.autoClear = was; pm.dispose()
   return t
 }
-/** Three lets the even light of the room shine back from smooth plastic as a haze, which turns black into grey. Only the picture in `mirror` may. */
-const clear: Material['onBeforeCompile'] = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>') }
+/** What the shaders need for a highlight: `tint` is the colour, and how strongly, 0 to 1. Its own texture and shading still show. */
+export const TINT = /* glsl */`
+  uniform vec4 tint;
+  vec3 tinted(vec3 c, float much){ return mix(c, tint.rgb * mix(${HIGHLIGHT.dark.toFixed(3)}, ${HIGHLIGHT.light.toFixed(3)}, min(1., dot(c, vec3(.2126, .7152, .0722)))), tint.a * much * ${HIGHLIGHT.colour.toFixed(3)}) * (1. + ${HIGHLIGHT.lift.toFixed(3)} * tint.a * much); }
+`
+/** Every material can take a highlight. All are built the same way, so the first one costs no new shader. */
+function lightable(m: Lit) {
+  const tint = { value: new Vector4() }
+  tints.set(m, tint)
+  // Three lets the even light of the room shine back from smooth plastic as a haze, which turns black into grey. Only the picture in `mirror` may.
+  m.onBeforeCompile = s => {
+    s.uniforms.tint = tint
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINT}`).replace('#include <opaque_fragment>', 'outgoingLight = tinted(outgoingLight, 1.);\n#include <opaque_fragment>')
+    if (m instanceof MeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>')
+  }
+  return m
+}
+const tints = new WeakMap<Material, { value: Vector4 }>()
 /** Clean colours that come from the model, or one print, under a hard shine. */
 const SHINY = ['gloss', 'print_logo']
 
@@ -64,7 +81,7 @@ export function createAssets(renderer: WebGLRenderer) {
     if (hit) return hit
     const s = SURFACES[name], wear = name.startsWith('wear-')
     const m: Lit = SHINY.includes(name) ? new MeshStandardMaterial({ name, vertexColors, roughness: GLOSS.roughness, envMap: reflection ??= mirror(renderer), envMapIntensity: GLOSS.shine }) : new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border'].includes(name) ? DoubleSide : 0 })
-    if (m instanceof MeshStandardMaterial) m.onBeforeCompile = clear
+    lightable(m)
     if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     if (GLOWS[name]) m.color.set('#0c0e0b')
     cache.set(key, m)
@@ -82,19 +99,35 @@ export function createAssets(renderer: WebGLRenderer) {
   /** Whether a surface has been drawn yet. */
   const has = (name: string) => name in SURFACES
 
+  /** Gives a thing its own copies of its materials, once their pictures are in, so that a highlight or a fade doesn't reach what shares them. */
+  const own = (o: Object3D) => o.traverse(o => {
+    if (!(o instanceof Mesh) || o.userData.own) return
+    o.userData.own = true
+    const copy = (m: Material) => { if (!tints.has(m) || m.name === 'lamp') return m; const c = lightable(m.clone() as Lit); c.userData.of = m.userData.of ?? m.uuid; return c } // the lamp's light is switched by name, and nothing else has it
+    o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material)
+  })
+  /** Lights a thing in a colour, 0 to 1. */
+  function tint(o: Object3D, colour: string, level: number) {
+    own(o)
+    o.traverse(o => { if (o instanceof Mesh) for (const m of [o.material].flat() as Material[]) {
+      const t = tints.get(m) ?? (m instanceof ShaderMaterial ? m.uniforms.tint as { value: Vector4 } | undefined : undefined)
+      if (t) { hue.set(colour); t.value.set(hue.r, hue.g, hue.b, level) }
+    } })
+  }
+  const hue = new Color()
+
   /** The same material for the hand: full-size print, smooth filtering. Shows the small print until the big one is in. */
   function sharp(from: Material) {
-    const hit = sharps.get(from.uuid)
+    const key = from.userData.of ?? from.uuid, hit = sharps.get(key)
     if (hit) return hit
-    const m = (from as Lit).clone(), file = SURFACES[from.name]?.sharp
-    m.onBeforeCompile = from.onBeforeCompile // a clone leaves it out
+    const m = lightable((from as Lit).clone()), file = SURFACES[from.name]?.sharp
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy
       t.needsUpdate = true; m.map = t; m.needsUpdate = true
     }, () => console.warn(`Missing sharp print "${file}"`))
     const made = { material: m, ready }
-    sharps.set(from.uuid, made)
+    sharps.set(key, made)
     return made
   }
 
@@ -122,6 +155,6 @@ export function createAssets(renderer: WebGLRenderer) {
   const count = () => { mark = [done, jobs.length] }
   /** How many of the files asked for since `count` are in. */
   const percent = () => 100 * (done - mark[0]) / Math.max(1, jobs.length - mark[1])
-  return { material, has, sharp, model, ready, count, percent }
+  return { material, has, sharp, own, tint, model, ready, count, percent }
 }
 export type Assets = ReturnType<typeof createAssets>

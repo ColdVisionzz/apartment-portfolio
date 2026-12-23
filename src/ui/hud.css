@@ -6,7 +6,9 @@
  --edge:max(.375rem,env(safe-area-inset-left));--top:max(.375rem,env(safe-area-inset-top));--bottom:max(.375rem,env(safe-area-inset-bottom))}
 .hud *{box-sizing:border-box}
 .hud :is(a,button){position:absolute;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.hud .spot{pointer-events:none;outline:none;opacity:0}
+.hud .spot{pointer-events:none;outline:none}
+/* With the keyboard a thing has a thin line as well as its colour, so it is easy to find. */
+.hud .spot:focus-visible{outline:1px solid #f3eedd;outline-offset:3px;box-shadow:0 0 0 5px #14110b80,inset 0 0 3px #14110b80}
 /* A tight dark edge around the letters, so they read on pale walls and dark wallpaper without a box. */
 .hud :is(.word,.control){text-shadow:0 0 2px #14110b,0 0 2px #14110b,0 0 3px #14110b,0 1px 4px #14110bcc}
 .hud .word{position:absolute;left:50%;bottom:calc(var(--bottom) + .75rem);transform:translateX(-50%);width:max-content;max-width:calc(100% - 14rem);margin:0;text-align:center;text-wrap:balance}

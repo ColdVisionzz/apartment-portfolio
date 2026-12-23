@@ -32,7 +32,7 @@ test('mouse over lights and names an object, empty wall does not, and the pointe
   }
 })
 
-test('the outline is really drawn round the box, and goes away again', async ({ page }) => {
+test('the box really takes on its colour, and loses it again', async ({ page }) => {
   await open(page, '/?still=1#cereal')
   const shot = () => page.locator('canvas').screenshot(), before = await shot()
   const p = await middle(page, 'cereal')
@@ -43,8 +43,11 @@ test('the outline is really drawn round the box, and goes away again', async ({ 
   await expect.poll(async () => (await shot()).equals(before)).toBe(true)
 })
 
-test('focus lights the same way as the mouse', async ({ page }) => {
+test('focus lights the same way as the mouse, with a thin line that a mouse never brings', async ({ page }) => {
   await open(page, '/?still=1#cereal')
+  const line = () => page.locator('.hud .spot').first().evaluate(b => getComputedStyle(b).outlineStyle)
+  const p = await middle(page, 'cereal'); await page.mouse.move(p.x, p.y); expect(await line()).toBe('none')
+  await page.keyboard.press('Tab'); expect(await line()).toBe('solid')
   await page.getByRole('button', { name: label('cereal'), exact: true }).focus()
   expect((await state(page)).lit).toBe('cereal')
   await expect(word(page)).toHaveText(label('cereal'))
@@ -137,7 +140,7 @@ test('with the camera leaning, what is lit stays what is under the mouse', async
   const p = await middle(page, 'light')
   await page.mouse.move(p.x, p.y)
   expect(await page.evaluate(() => (window as unknown as { atMove: (string | null)[] }).atMove[0])).toBe('light')
-  // No more mouse events: the view slides on under a resting mouse, and the outline must let go by itself.
+  // No more mouse events: the view slides on under a resting mouse, and the light must let go by itself.
   await expect.poll(async () => { const b = await page.evaluate(() => window.__STAGE!.box('light')!); return p.x < b.x || p.x > b.x + b.width }).toBe(true)
   await rests()
   expect((await state(page)).lit).not.toBe('light')
@@ -807,4 +810,69 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-l
       expect(now, `${view} ${id}`).toEqual({ first, second, lower: true, smaller: true, softer: true, inside: true, near: false })
     }
   }
+})
+
+/** Mean colour of what lies in a thing's box, from the canvas itself. */
+const colourOf = (page: Page, id: string) => page.evaluate(id => {
+  const b = window.__STAGE!.box(id)!, src = document.querySelector('canvas')!, c = document.createElement('canvas'), k = src.width / innerWidth; c.width = c.height = 24
+  const g = c.getContext('2d')!; g.drawImage(src, (b.x + b.width * .2) * k, (b.y + b.height * .2) * k, b.width * .6 * k, b.height * .6 * k, 0, 0, 24, 24)
+  const d = g.getImageData(0, 0, 24, 24).data, sum = [0, 0, 0], lum: number[] = []
+  for (let i = 0; i < d.length; i += 4) { for (let j = 0; j < 3; j++) sum[j] += d[i + j]; lum.push(d[i] * .21 + d[i + 1] * .72 + d[i + 2] * .07) }
+  const mean = lum.reduce((a, v) => a + v) / lum.length
+  return { rgb: sum.map(v => v / 576), spread: Math.sqrt(lum.reduce((a, v) => a + (v - mean) ** 2, 0) / lum.length) }
+}, id)
+const towards = (from: number[], to: number[], hex: string) => { const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), off = (c: number[]) => Math.hypot(...c.map((v, i) => v - want[i])); return off(from) - off(to) }
+test('a highlight pulls the whole object to its own colour, keeps its texture, and reaches nothing that shares its material', async ({ page }) => {
+  await open(page, '/?still=1#bookshelf')
+  const all = ['book_4', 'book_3', 'book_2', 'book_1'], colours = await page.evaluate(() => window.__STAGE!.colours())
+  for (const [view, ids] of [['bookshelf', all], ['figurines', ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']], ['diplomas', ['frame_1', 'frame_2', 'frame_3']], ['hub', ['bookshelf', 'cereal', 'pc', 'tv', 'diplomas']]] as const) {
+    await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view)
+    const now = view === 'bookshelf' ? colours : await page.evaluate(() => window.__STAGE!.colours())
+    const plain = Object.fromEntries(await Promise.all(ids.map(async id => [id, await colourOf(page, id)])))
+    for (const id of ids) {
+      await page.evaluate(id => { window.__STAGE!.highlight(id); window.__STAGE!.look({}) }, id)
+      const lit = await colourOf(page, id)
+      expect(towards(plain[id].rgb, lit.rgb, now[id]), `${view} ${id}`).toBeGreaterThan(12)
+      expect(lit.spread, `${view} ${id} is not flat`).toBeGreaterThan(plain[id].spread * .35)
+      if (view !== 'hub') for (const other of ids.filter(o => o !== id)) expect(Math.hypot(...(await colourOf(page, other)).rgb.map((v, i) => v - plain[other].rgb[i])), `${other} while ${id} is lit`).toBeLessThan(1)
+      await page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({}) })
+      expect((await colourOf(page, id)).rgb).toEqual(plain[id].rgb)
+    }
+  }
+})
+
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`with everything lit at ${width}x${height} no picture costs more than 60,000 triangles or 120 draw calls`, async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1'); await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+  for (const view of ['door', 'hub', 'cereal', 'pc', 'bookshelf', 'figurines', 'diplomas', 'tv', 'window']) {
+    await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view)
+    for (const slide of height > width && view === 'hub' ? [0, 1, 2] : [0]) {
+      const cost = await page.evaluate(slide => { window.__STAGE!.look({ all: true, slide }); return window.__STATS! }, slide)
+      console.log(`${width}x${height} ${view} ${slide}: ${cost.triangles} triangles, ${cost.calls} draw calls`)
+      expect(cost.triangles).toBeLessThanOrEqual(60_000); expect(cost.calls).toBeLessThanOrEqual(120)
+    }
+  }
+})
+
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the noticeboard at ${width}x${height}: whole in the picture beside a whole door, a click leans in, and Back leads to the door`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1')
+  for (const name of ['prop:noticeboard', 'flyer', 'door', 'prop:light_button']) {
+    const b = (await page.evaluate(n => window.__STAGE!.outline(n), name))!
+    expect(b, name).not.toBeNull()
+    expect(b.x, name).toBeGreaterThanOrEqual(0); expect(b.x + b.width, name).toBeLessThanOrEqual(width)
+    if (name !== 'door') { expect(b.y, name).toBeGreaterThanOrEqual(0); expect(b.y + b.height, name).toBeLessThanOrEqual(height) }
+  }
+  const [board, door] = await page.evaluate(() => ['prop:noticeboard', 'door'].map(n => window.__STAGE!.outline(n)!))
+  expect(board.x + board.width).toBeLessThan(door.x)
+  await page.mouse.click(board.x + board.width / 2, board.y + board.height / 2)
+  await expect.poll(async () => (await state(page)).view).toBe('noticeboard')
+  const near = (await page.evaluate(() => window.__STAGE!.outline('flyer')))!, far = (await page.evaluate(() => window.__STAGE!.outline('prop:noticeboard')))!
+  expect(near.width).toBeGreaterThan(width * .15)
+  expect(far.x).toBeGreaterThanOrEqual(0); expect(far.x + far.width).toBeLessThanOrEqual(width); expect(far.y).toBeGreaterThanOrEqual(0); expect(far.y + far.height).toBeLessThanOrEqual(height)
+  await expect(page.locator('.hud')).toContainText('New here? Press things.') // for a screen reader
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect.poll(async () => (await state(page)).view).toBe('door')
+  await expect(page.locator('.hud')).not.toContainText('New here?')
 })

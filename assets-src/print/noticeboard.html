@@ -1,0 +1,36 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><title>The neighbours' notes, 1 unit = 1 mm</title>
+<!-- Where each paper lies is read by assets-src/blender/scripts/noticeboard.py: rota (0,0 250x280), recycling (250,0 240x270), cat (0,280 165x240, the last 40 are strips), water (165,280 155x215). Invented: no names, addresses or numbers. -->
+<link rel="stylesheet" href="print.css"><body style="width:512px;height:524px;background:#cfc6a4"><script type="module">
+import { hand } from './hand.js'
+import { stains } from './kit.js'
+const print = (x, y, size, text, o = '') => `<text x="${x}" y="${y}" font-family="Barlow" font-weight="700" font-size="${size}" fill="#2c2a26" ${o}>${text}</text>`
+const paper = (x, y, w, h, colour, art, seed) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${colour}"/><rect width="${w}" height="${h}" filter="url(#age${seed})"/>${art}<path d="M0,0H${w}V${h}H0Z" fill="none" stroke="#7d6f48" stroke-width="3" opacity=".45"/></svg>`
+const blue = '#1f3a86', red = '#a3271f', pencil = '#4a4740'
+
+// The laundry rota. Third floor has a system.
+const days = ['MÅN', 'TIS', 'ONS', 'TOR', 'FRE', 'LÖR', 'SÖN'], x0 = 56, cw = 62, y0 = 68, rh = 24
+const booked = [['3 TR', '', '3 TR'], ['', '3 TR', '3 TR'], ['3 TR', '1 TR', ''], ['3 TR', '3 TR', '3 TR'], ['', '', '3 TR'], ['3 TR', '3 TR', ''], ['', '3 TR', '3 TR']]
+const rota = print(125, 32, 32, 'TVÄTTSTUGAN', 'text-anchor="middle" letter-spacing="1.5"')
+  + ['7–12', '12–17', '17–21'].map((t, i) => print(x0 + cw * (i + .5), 60, 19, t, 'text-anchor="middle"')).join('')
+  + days.map((d, i) => print(11, y0 + rh * i + 19, 20, d)).join('')
+  + `<path d="${days.map((_, i) => `M6,${y0 + rh * i}H242`).join('')}M6,${y0 + rh * 7}H242${[0, 1, 2, 3].map(i => `M${x0 + cw * i},44V${y0 + rh * 7}`).join('')}" stroke="#4b463a" stroke-width="2" fill="none"/>`
+  + booked.flatMap((r, i) => r.map((t, j) => t && hand(t, x0 + cw * j + 11 + (i * 5 + j * 3) % 5, y0 + rh * i + 18 + (i + j) % 2, 12.5, { pen: 1.7, colour: t[0] === '1' ? red : blue, seed: 7 + i * 3 + j }))).join('')
+  + `<path d="M${x0 + cw + 4},${y0 + rh * 2 + 15}l54,-6" stroke="${blue}" stroke-width="3" stroke-linecap="round"/>`
+  + hand('VAD TVÄTTAR NI?', 14, 263, 14, { pen: 1.7, fit: 190, colour: red, seed: 31 })
+
+const recycling = `<path d="${Array.from({ length: 9 }, (_, i) => `M0,${32 + i * 28}H240`).join('')}" stroke="#8fa0ad" stroke-width="1.6" opacity=".55"/>`
+  + [['EN PIZZAKARTONG', 202], ['ÄR INTE GLAS.', 170], ['INTE FÄRGAT.', 158], ['INTE OFÄRGAT.', 172]].map(([t, w], i) => hand(t, 16, 44 + i * 32, 17, { pen: 1.8, fit: w, colour: '#23262d', seed: 40 + i })).join('')
+  + hand('/ EN SOM SORTERAR', 38, 183, 13, { pen: 1.6, fit: 184, colour: '#23262d', seed: 51 }) + hand('VILKEN PIZZA?', 22, 240, 15, { pen: 1.6, fit: 150, colour: blue, seed: 61, shake: 1.8 })
+
+// He sits with his back to whoever draws him.
+const cat = hand('KATT', 10, 37, 20, { pen: 2.2, fit: 66, seed: 71 }) + hand('BORTA', 91, 37, 20, { pen: 2.2, fit: 64, seed: 73 })
+  + `<g fill="none" stroke="${pencil}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 0) scale(1 .97)"><path d="M58,138C46,118 52,96 66,86C58,76 58,62 61,48L73,58C79,55 86,55 92,58L104,48C107,62 107,76 99,86C113,96 119,118 107,138Z" fill="#8f8a7c"/><path d="M107,134C126,140 142,130 138,114C136,106 127,106 126,113"/><path d="M82,62V74M76,92V104M89,92V104M70,112V120M95,112V120"/></g>`
+  + hand('GRÅ. LYSSNAR INTE.', 10, 160, 12, { pen: 1.7, fit: 146, seed: 81 }) + hand('HAR ALDRIG GJORT.', 10, 183, 12, { pen: 1.7, fit: 142, seed: 83 })
+  + `<path d="M0,199H165${Array.from({ length: 6 }, (_, i) => `M${(i + 1) * 165 / 7},200V240`).join('')}" stroke="#5d5644" stroke-width="1.6" stroke-dasharray="5 3"/>`
+
+const water = `<rect x="10" y="10" width="135" height="40" fill="#5c6b60"/>` + print(77.5, 27, 17, 'RÖR &amp; DIVERSE', 'text-anchor="middle" style="fill:#e4dcbd"') + print(77.5, 44, 17, 'I NORDEN', 'text-anchor="middle" style="fill:#e4dcbd"')
+  + ['Vattnet stängs', 'av på tisdag.', 'Eller onsdag.'].map((t, i) => print(12, 82 + i * 25, 23.5, t)).join('') + print(12, 170, 18, 'Vi beklagar.') + `<path d="M14,196c14,-16 18,6 28,-6s14,8 24,-2s16,4 34,-4" fill="none" stroke="${blue}" stroke-width="2.4" stroke-linecap="round"/>`
+
+document.body.innerHTML = `<svg width="512" height="524"><defs>${stains('age1', 4, [.42, .31, .1], '.012 .016', 1.1, -.42)}${stains('age2', 9, [.42, .31, .1], '.01 .02', .9, -.4)}${stains('age3', 15, [.42, .31, .1], '.014 .012', 1, -.4)}${stains('age4', 22, [.4, .27, .06], '.012 .02', 1.4, -.45)}</defs>
+  ${paper(0, 0, 250, 280, '#ded5b2', rota, 1)}${paper(250, 0, 240, 270, '#e2dcc4', recycling, 2)}${paper(0, 280, 165, 240, '#dbd3b6', cat, 3)}${paper(165, 280, 155, 215, '#d3c48f', water, 4)}</svg>`
+</script></body></html>

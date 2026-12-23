@@ -1,4 +1,4 @@
-import { diplomas, identity, label } from '../content/content'
+import { diplomas, identity, notes } from '../content/content'
 import type { Hotspot, MountHud, ViewId } from '../types'
 import { mountDesktop } from './desktop'
 import './hud.css'
@@ -9,7 +9,7 @@ const SPEED = 130 // degrees a second while a key or button is held down
 const STEP = 30 // degrees for one press of a turn button
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
-/** Every visible word and every key. The engine draws the outline and handles the pointer. */
+/** Every visible word and every key. The engine draws the highlight and handles the pointer. */
 export const mountHud: MountHud = (root, stage) => {
   const el = document.createElement('main')
   el.className = 'hud'
@@ -77,7 +77,7 @@ export const mountHud: MountHud = (root, stage) => {
       if (b instanceof HTMLAnchorElement) b.href = spot.href!
       else { b.type = 'button'; b.onclick = () => stage.activate(spot.id) }
       b.className = 'spot'
-      b.setAttribute('aria-label', label(spot.id))
+      b.setAttribute('aria-label', [spot.name, spot.purpose].filter(Boolean).join(' '))
       b.onfocus = () => { lastSpot.set(place, spot.id); stage.highlight(spot.id) }
       b.onblur = () => stage.highlight(null)
       buttons.set(spot.id, b)
@@ -175,9 +175,10 @@ export const mountHud: MountHud = (root, stage) => {
 
   return {
     view(id, canBack) {
-      const next = `${id} ${canBack}`
+      const next = `${id} ${canBack}`, was = view
       if (next !== place) { arrived = true; cameFrom = view; view = id; place = next }
       hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack
+      if (id === 'noticeboard') sheet.replaceChildren(...notes.map(n => Object.assign(document.createElement('p'), { textContent: n }))); else if (was === 'noticeboard') sheet.replaceChildren()
       desk.show(id === 'pc'); list(); show(); land(); backToFrame()
     },
     highlight(spot) {

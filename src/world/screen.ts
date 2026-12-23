@@ -1,5 +1,6 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoBlending, ShaderMaterial, SRGBColorSpace, Vector2, Vector4, type Box3, type Mesh, type Texture } from 'three'
-import { MONITOR } from '../render/style'
+import { TINT } from '../engine/assets'
+import { HIGHLIGHT, MONITOR } from '../render/style'
 import type { ScreenPicture } from '../types'
 import type { Live } from './outside'
 
@@ -7,7 +8,7 @@ import type { Live } from './outside'
  *  room's own pixels from afar, and at the visitor's full resolution (`sharp`) from the moment the camera sets off towards it. */
 export function createScreen(maxAnisotropy: number, still: boolean) {
   const uniforms = {
-    map: { value: null as Texture | null }, cursor: { value: new Vector4() }, on: { value: 1 }, glow: { value: MONITOR.glow },
+    map: { value: null as Texture | null }, cursor: { value: new Vector4() }, on: { value: 1 }, glow: { value: MONITOR.glow }, tint: { value: new Vector4() },
     // Filled in by the pipeline for the sharp pass: the room picture, whose alpha says where the glass is not covered.
     sharp: { value: 0 }, room: { value: null as Texture | null }, scale: { value: 1 }, offset: { value: new Vector2() }, dim: { value: 1 }, fade: { value: 0 },
   }
@@ -15,7 +16,7 @@ export function createScreen(maxAnisotropy: number, still: boolean) {
     uniforms, blending: NoBlending,
     vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */`
-      varying vec2 at; uniform sampler2D map, room; uniform vec4 cursor; uniform vec2 offset; uniform float on, glow, sharp, scale, dim, fade;
+      varying vec2 at; uniform sampler2D map, room; uniform vec4 cursor; uniform vec2 offset; uniform float on, glow, sharp, scale, dim, fade; ${TINT}
       void main(){
         if (sharp > .5 && texelFetch(room, ivec2(floor((gl_FragCoord.xy + offset) / scale)), 0).a > .5) discard;
         vec3 c = texture2D(map, at).rgb;
@@ -26,6 +27,7 @@ export function createScreen(maxAnisotropy: number, still: boolean) {
         c += .012 * smoothstep(.2, 0., abs(at.x * .8 + at.y * .35 - .5)) * vec3(1., .96, .84);
         vec2 q = abs(at * 2. - 1.); float rim = length(pow(q, vec2(6.)));
         c *= glow * (1. - .45 * smoothstep(.45, 1.1, rim));
+        c = tinted(c, ${HIGHLIGHT.glass.toFixed(3)});
         if (sharp > .5) {
           c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), fade);
           c = mix(c, .7 + .3 * (1. - exp(-(c - .7) / .3)), step(.7, c)) * dim;

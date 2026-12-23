@@ -1,4 +1,4 @@
-export type ViewId = 'door' | 'hub' | 'pc' | 'cereal' | 'bookshelf' | 'figurines' | 'tv' | 'diplomas' | 'window'
+export type ViewId = 'door' | 'hub' | 'pc' | 'cereal' | 'bookshelf' | 'figurines' | 'tv' | 'diplomas' | 'window' | 'noticeboard'
 
 /** Screen box in CSS pixels, or null when it is off screen. */
 export type ScreenBox = { x: number; y: number; width: number; height: number }

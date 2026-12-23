@@ -48,7 +48,7 @@ export function join<T extends Object3D>(root: T, keep: string[] = []): T {
 /** Darkening towards an edge: `d` metres from it, fading out over `reach`. */
 export const edge = (d: number, reach: number, amount: number) => 1 - amount * Math.max(0, 1 - d / reach) ** 2
 
-/** Stains and shadows: seen, but never picked and never in the way of an outline. */
+/** Stains and shadows: seen, but never picked. */
 export const decal = <T extends Mesh>(m: T) => { m.layers.set(DECAL); return m }
 
 let blobMap: CanvasTexture | undefined

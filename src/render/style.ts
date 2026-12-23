@@ -35,15 +35,17 @@ export const HEIGHT = { landscape: 450, portrait: 480, low: 450 }
 export const PIXELS = { bits: 5, dither: .9, scanlines: .05 }
 /** Degrees; `finger` is degrees per px of a sideways drag. */
 export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
-/** Outline in CSS pixels. The thin dark edge keeps it visible on the pale wall. */
-export const OUTLINE = { width: 3.2, edge: 1, edgeColour: '#1d170e', edgeAlpha: .55 }
-/** The colour of each thing's line. Side by side they are never alike. */
+/** What a thing that lights up looks like: how much of its own colour turns into the one in `GLOWS`, and how much brighter it gets.
+ *  `dark` and `light` are how bright that colour is where the thing is black and where it is white, so its print and shading show through.
+ *  `glass` is the share of all this that a lit screen or a window pane takes. */
+export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
+/** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
-  bookshelf: '#f4b47c', cereal: '#a3d3f0', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#f3e09a', window: '#c2ebea',
-  book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#f3e09a', book_4: '#f5aaa4',
+  bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea',
+  book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
   figurine_1: '#f5aaa4', figurine_2: '#aee6c4', figurine_3: '#f3e09a', figurine_4: '#cbb6f2',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea',
-  handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
+  handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', noticeboard: '#f5aaa4', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
 /** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
 export const HINT = { after: 1, between: .1, come: .25, go: .25 }
@@ -76,7 +78,7 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
   off: { ambient: ['#9ba08c', .3], key: ['#a9ac98', .07], keyFrom: [2.5, 2, 2], strip: ['#a9ac98', .02] },
   camera: {
     landscape: pose(0, 1.6, 3.2, { shift: .19 }), low: pose(0, 1.3, 2.35, { shift: .2 }),
-    portrait: pose(0, 1.6, 3.1, { shift: .22, lean: 3 }),
+    portrait: pose(-.275, 1.6, 4.5, { shift: .16, lean: 3 }), // far enough back for the noticeboard
   },
   close: {
     landscape: pose(0, .69, .54, { pitch: -5, lean: 4 }), low: pose(0, .67, .36, { pitch: -5, lean: 4 }),
@@ -92,7 +94,7 @@ export const ROOM: SceneStyle & {
   doorway: number
   /** Just inside the door, where the intro stops for a breath. */
   step: Framing
-  cameras: Record<Exclude<ViewId, 'door' | 'pc' | 'tv'>, Framing>
+  cameras: Record<Exclude<ViewId, 'door' | 'noticeboard' | 'pc' | 'tv'>, Framing>
   /** How much brighter than painted the diplomas' paper and the figurines are, so they stand out from the dark wall. */
   paper: number; toys: number
   /** Where frames hang other than in the model, metres right and up. */
@@ -131,6 +133,7 @@ export const ROOM: SceneStyle & {
 export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
+  board: { landscape: { fill: .92, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .97, fov: 40, down: 0, shift: 0, lean: 3 } },
   // Measured with its depth, a TV that looks 80% high is .875.
   tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }

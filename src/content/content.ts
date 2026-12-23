@@ -144,3 +144,12 @@ export const cereal = {
     { title: 'Serving suggestion', text: 'one human per bowl.' },
   ],
 }
+
+/** What hangs on the noticeboard, for screen readers. The prints are `flyer.html` and `noticeboard.html` in `assets-src/print/`. */
+export const notes = [
+  'New here? Press things. Stand still for a second and they light up.',
+  'Tvättstugan. Almost every slot is taken by the third floor. Someone has added: Vad tvättar ni?',
+  'En pizzakartong är inte glas. Inte färgat. Inte ofärgat. / En som sorterar. Underneath, in another pen: Vilken pizza?',
+  'Katt borta. Grå. Lyssnar inte. Har aldrig gjort.',
+  'Rör & Diverse i Norden. Vattnet stängs av på tisdag. Eller onsdag. Vi beklagar.',
+]
