@@ -14,11 +14,13 @@ npm run dev
 
 Open the address Vite prints. `/#hub`, `/#tv` and so on go straight to a view, and `/cv` is the whole CV as plain HTML without JavaScript.
 
+Blog posts are Markdown files in `src/content/blog/`. How to write one is in [its README](src/content/blog/README.md). A post is published only with `draft: no`.
+
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Type check and build to `dist/` |
 | `npm start` | Serve the build and the API on port 4173. Settings are in `.env.example` |
-| `npm test` | Build and run the Playwright tests. Run `npx playwright install chromium` once first |
+| `npm test` | Build and run the Playwright tests. Run `npx playwright install chromium firefox` once first |
 | `npm run shots` | Screenshots of every view, into `shots/` |
 | `npm run audio` | Make the music and the small sounds in `public/audio/` again. A recording in `assets-raw/audio/` takes the place of the one with its name |
 | `npm run textures` | Rebuild the textures from `assets-src/textures/` |

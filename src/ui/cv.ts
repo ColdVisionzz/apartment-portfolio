@@ -1,7 +1,7 @@
 import { education, identity, projects, skills, summary } from '../content/content.ts'
 import { jobs } from '../content/jobs.ts'
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 const link = (url: string, label: string, what = '') =>
@@ -39,6 +39,17 @@ li+li{margin-top:.3rem}
 dl .row+.row{margin-top:.9rem}
 dt{font-weight:700}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.post{max-width:42rem}
+.post>*+*{margin-top:1.1rem}
+.post :is(h2,h3,h4,h5,h6){border:0;padding:0;margin:2.25rem 0 -.35rem}
+.post :is(ul,ol){padding-left:1.6rem}
+.post :is(ul,ol) :is(ul,ol,p+p){margin-top:.3rem}
+.post h3{font-size:1.125rem}
+.post img{display:block;max-width:100%;height:auto}
+.post :is(code,pre){font:.9375rem/1.5 "Liberation Mono",Consolas,Menlo,monospace;background:#f1f1ee}
+.post code{padding:.1em .3em}
+.post pre{padding:.8rem 1rem;white-space:pre-wrap}
+.post pre code{padding:0}
 @media (max-width:40rem){.row{grid-template-columns:1fr}.when{margin-bottom:.1rem}}
 @media print{
 @page{size:A4;margin:14mm 16mm}
@@ -53,49 +64,52 @@ h1{font-size:20pt}h2{font-size:12pt;margin:14pt 0 7pt;padding-top:4pt;border-top
 .links a{display:block}
 }`
 
-export function renderCv(): string {
-  const { name, title, city, linkedin } = identity
-  const degree = education.degree
-  return `<!doctype html>
+/** The page round it: /cv and every blog post look the same. */
+export const page = (title: string, description: string, body: string) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CV: ${esc(name)}, ${esc(title)}</title>
-<meta name="description" content="${esc(`${title} in ${city}. Experience, projects, skills and education.`)}">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
 <link rel="icon" href="data:,">
 <style>${css}</style>
 </head>
 <body>
 <div class="page">
 <nav aria-label="Site"><a class="back" href="/">Back to the apartment</a></nav>
-<header>
-<h1>${esc(name)}</h1>
-<p class="sub">${esc(title)}</p>
-<p class="contact">${esc(city)} &nbsp; ${link(linkedin, 'LinkedIn')}</p>
-</header>
-<main>
-<section aria-labelledby="summary"><h2 id="summary">Summary</h2><p>${esc(summary)}</p></section>
-<section aria-labelledby="experience"><h2 id="experience">Experience</h2>
-${jobs.map(j => entry(`${esc(j.from)} to ${esc(j.to)}`,
-    `<h3>${esc(j.role)}, <span class="org">${esc(j.company)}</span></h3><ul>${j.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)).join('\n')}
-</section>
-<section aria-labelledby="projects"><h2 id="projects">Projects</h2>
-${projects.map(p => `<article class="row"><h3>${esc(p.name)}</h3><div><p>${esc(p.about)}</p>${
-    p.worthKnowing ? `<p>Worth knowing: ${esc(p.worthKnowing)}</p>` : ''}<p class="meta">Built with: ${esc(p.builtWith)}.</p><p class="links">${
-    p.demo ? `${link(p.demo.url, 'Demo', p.name)} ` : ''}${link(p.code.url, p.code.label, p.name)}${
-    p.demo ? ` <small>${esc(p.demo.note)}.</small>` : ''}</p></div></article>`).join('\n')}
-</section>
-<section aria-labelledby="skills"><h2 id="skills">Skills</h2>
-<dl>${skills.map(s => `<div class="row"><dt>${esc(s.name)}</dt><dd>${esc(s.items.join(', '))}</dd></div>`).join('\n')}</dl>
-</section>
-<section aria-labelledby="education"><h2 id="education">Education and certifications</h2>
-${entry(`${esc(degree.from)} to ${esc(degree.to)}`, `<h3>${esc(degree.name)}</h3><p>${esc(degree.school)}</p>`)}
-${education.other.map(o => `<article class="row"><h3>${esc(o.name)}</h3><p>${esc(o.text)}</p></article>`).join('\n')}
-</section>
-</main>
+${body}
 </div>
 </body>
 </html>
 `
+
+/** The CV itself, for /cv and for the paper in the computer. `top` is the level of its first heading. */
+export function cvText(top = 1): { head: string; body: string } {
+  const { name, title, city, linkedin } = identity, degree = education.degree, [h1, h2, h3] = [top, top + 1, top + 2].map(n => `h${n}`)
+  const section = (id: string, heading: string, text: string) => `<section aria-labelledby="${id}"><${h2} id="${id}">${heading}</${h2}>${text}</section>`
+  return {
+    head: `<header>
+<${h1}>${esc(name)}</${h1}>
+<p class="sub">${esc(title)}</p>
+<p class="contact">${esc(city)} &nbsp; ${link(linkedin, 'LinkedIn')}</p>
+</header>`,
+    body: [
+      section('summary', 'Summary', `<p>${esc(summary)}</p>`),
+      section('experience', 'Experience', jobs.map(j => entry(`${esc(j.from)} to ${esc(j.to)}`,
+        `<${h3}>${esc(j.role)}, <span class="org">${esc(j.company)}</span></${h3}><ul>${j.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)).join('\n')),
+      section('projects', 'Projects', projects.map(p => `<article class="row"><${h3}>${esc(p.name)}</${h3}><div><p>${esc(p.about)}</p>${
+        p.worthKnowing ? `<p>Worth knowing: ${esc(p.worthKnowing)}</p>` : ''}<p class="meta">Built with: ${esc(p.builtWith)}.</p><p class="links">${
+        p.demo ? `${link(p.demo.url, 'Demo', p.name)} ` : ''}${link(p.code.url, p.code.label, p.name)}${
+        p.demo ? ` <small>${esc(p.demo.note)}.</small>` : ''}</p></div></article>`).join('\n')),
+      section('skills', 'Skills', `<dl>${skills.map(s => `<div class="row"><dt>${esc(s.name)}</dt><dd>${esc(s.items.join(', '))}</dd></div>`).join('\n')}</dl>`),
+      section('education', 'Education and certifications', [entry(`${esc(degree.from)} to ${esc(degree.to)}`, `<${h3}>${esc(degree.name)}</${h3}><p>${esc(degree.school)}</p>`),
+        ...education.other.map(o => `<article class="row"><${h3}>${esc(o.name)}</${h3}><p>${esc(o.text)}</p></article>`)].join('\n')),
+    ].join('\n'),
+  }
+}
+
+export function renderCv(): string {
+  const { name, title, city } = identity, { head, body } = cvText()
+  return page(`CV: ${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`)
 }

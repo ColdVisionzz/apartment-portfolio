@@ -1,31 +1,51 @@
+import { resolve } from 'node:path'
 import { getRequestListener } from '@hono/node-server'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import { realApp } from './server/env.ts'
 
-// /cv is plain HTML rendered from src/content at build time, so it needs no JavaScript.
-function cvPage(): Plugin {
+// /cv and /blog/<post> are plain HTML rendered from src/content at build time, so they need no JavaScript.
+function pages(): Plugin {
+  const dir = resolve(process.env.BLOG_DIR ?? 'src/content/blog') // tests have a folder of their own
+  const blog = (say: (line: string) => void) => import('./src/ui/blog.ts').then(b => b.readBlog(dir, say))
   return {
-    name: 'cv-page',
+    name: 'pages',
+    // The computer gets the published posts, and nothing at all about drafts.
+    async load(id) {
+      if (!id.endsWith('/src/content/posts.ts')) return
+      return `export const posts = ${JSON.stringify((await blog(line => this.warn(line))).posts)}`
+    },
     configureServer(server) {
+      server.watcher.add(dir).on('all', (_, file) => {
+        if (!file.startsWith(dir)) return
+        for (const m of server.moduleGraph.getModulesByFile(resolve('src/content/posts.ts')) ?? []) server.moduleGraph.invalidateModule(m)
+        server.ws.send({ type: 'full-reload' })
+      })
       server.middlewares.use(async (req, res, next) => {
-        if (!/^\/cv\/?(\?.*)?$/.test(req.url ?? '')) return next()
+        const path = (req.url ?? '').replace(/\?.*/s, ''), post = path.match(/^\/blog\/([^/]+)\/?$/)?.[1]
+        if (!post && !/^\/cv\/?$/.test(path)) return next()
         try {
-          const { renderCv } = await server.ssrLoadModule('/src/ui/cv.ts')
+          const { pages, pictures } = post ? await blog(() => {}) : { pages: null, pictures: null }
+          const picture = post && pictures?.get(post), html = post ? pages?.get(post) : (await server.ssrLoadModule('/src/ui/cv.ts')).renderCv()
+          if (picture) return void res.end(picture)
+          if (!html) { res.statusCode = 404; return void res.end('Nothing here.') }
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          res.end(renderCv())
+          res.end(html)
         } catch (e) { next(e) }
       })
     },
-    // Preview would answer /cv, without the slash, with the root page.
+    // Preview would answer them, without the slash, with the root page.
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
-        if (/^\/cv(\?|$)/.test(req.url ?? '')) req.url = '/cv/'
+        req.url = req.url?.replace(/^\/(cv|blog\/[a-z0-9-]+)(?=\?|$)/, '$&/')
         next()
       })
     },
     async generateBundle() {
-      const { renderCv } = await import('./src/ui/cv.ts')
-      this.emitFile({ type: 'asset', fileName: 'cv/index.html', source: renderCv() })
+      const { renderCv } = await import('./src/ui/cv.ts'), { pages, pictures } = await blog(() => {})
+      const put = (fileName: string, source: string | Uint8Array) => this.emitFile({ type: 'asset', fileName, source })
+      put('cv/index.html', renderCv())
+      for (const [name, html] of pages) put(`blog/${name}/index.html`, html)
+      for (const [file, data] of pictures) put(`blog/${file}`, data)
     },
   }
 }
@@ -44,4 +64,4 @@ function api(): Plugin {
   }
 }
 
-export default defineConfig({ plugins: [cvPage(), api()] })
+export default defineConfig({ plugins: [pages(), api()] })

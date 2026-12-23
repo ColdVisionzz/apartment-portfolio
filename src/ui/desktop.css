@@ -1,34 +1,142 @@
 @font-face{font-family:"Desk";font-display:block;src:url(./desk.woff2)}
-/* An office computer from about 1997. Laid out once at 1024 x 768 and painted into the monitor's picture by desktop.ts. What lies over the glass
-   here is see-through: every colour below goes to the painter only, through --ink and the colours it reads while `on` is off. */
-.desk{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;visibility:hidden;color:transparent;--ink:#1b1a16;background:#5d6b66;font:38px/1.06 "Desk","Liberation Sans",Arial,sans-serif;letter-spacing:0;
- --face:#b8b4a4;--light:#dfdccd}
-.desk.on{visibility:visible;pointer-events:auto;user-select:text}
-.desk.on,.desk.on *{background-color:transparent!important;border-color:transparent!important}
-.desk.on svg{opacity:0}
-.desk [hidden]{display:none}
+/* An office computer from about 1997, 1024 x 768. paint.ts paints it into the monitor's picture, colours and all. What lies over the glass here is
+   the same thing too thin to see. desktop.ts sets the font sizes: this one for the desktop, --doc for what is read in the CV and the blog. */
+.desk{position:absolute;left:0;top:0;width:1024px;height:768px;transform-origin:0 0;overflow:hidden;visibility:hidden;opacity:.001;color:#1b1a16;background:#5d6b66;font:38px/1.06 "Desk","Liberation Sans",Arial,sans-serif;letter-spacing:0;user-select:none;-webkit-user-select:none;
+ --face:#b8b4a4;--light:#dfdccd;--dark:#2b2a24;--soft:#6d6a5e;--up:var(--light) var(--dark) var(--dark) var(--light);--in:var(--dark) var(--light) var(--light) var(--dark)}
+.desk.on{visibility:visible;pointer-events:auto}
+.desk [hidden]{display:none!important}
 .desk *{box-sizing:border-box;margin:0;padding:0}
-.desk ::selection{color:transparent;background:#46544f66}
 .desk.desk :is(a,button){position:relative;border:0;background:none;color:inherit;font:inherit;line-height:inherit;letter-spacing:0;text-decoration:none;cursor:default;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.desk .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;user-select:none;-webkit-user-select:none}
+.desk svg path{fill:#1b1a16;stroke:none}
+
 .desk .icons{position:absolute;left:0;top:.2em;width:3.2em;display:grid;gap:.15em}
-.desk.desk .icons>*{display:grid;justify-items:center;align-content:start;gap:.1em;min-height:3.2em;width:100%;padding:.25em 0;--ink:#f1eee0;font-size:.88em;line-height:1;text-align:center}
-.desk svg{height:1.75em;fill:#e9e6d6;stroke:#1b1a16;stroke-width:1.3}
-.desk svg path+path{fill:none;stroke-width:1.1}
+.desk.desk .icons>*{display:grid;justify-items:center;align-content:start;gap:.1em;min-height:3.2em;width:100%;padding:.25em 0;color:#f1eee0;font-size:.88em;line-height:1;text-align:center}
+.desk .icons svg{height:1.75em}
+.desk .icons svg path{fill:#e9e6d6;stroke:#1b1a16;stroke-width:1.3}
+.desk .icons svg path+path{fill:none;stroke-width:1.1}
 .desk .icons span{padding:.05em .15em}
-.desk.on .icons>:is(:hover,:focus-visible) span{background-color:#1b1a1640!important}
-.desk :focus-visible{outline:2px dotted #f1eee0;outline-offset:-4px}
-.desk .win{position:absolute;left:3.2em;right:.25em;top:.25em;bottom:1.65em;display:flex;flex-direction:column;padding:3px;background-color:var(--face);border:2px solid;border-color:var(--light) #2b2a24 #2b2a24 var(--light)}
-.desk .title{flex:none;display:flex;align-items:center;height:1.2em;padding:0 .1em 0 .35em;background-color:#3f4c50;--ink:#f1eee0}
-.desk h2{flex:1;font:inherit;font-size:.86em}
-.desk.desk .title button{width:1.15em;height:1.05em;background-color:var(--face);--ink:#1b1a16;border:2px solid;border-color:var(--light) #2b2a24 #2b2a24 var(--light);font-size:.86em;line-height:.8}
+@media (hover:hover){.desk .icons>:hover span{background:#3f4c50}}
+.desk .icons>:active span{background:#2c3f66}
+
+.desk .win{position:absolute;display:flex;flex-direction:column;padding:3px;background:var(--face);border:2px solid;border-color:var(--up);box-shadow:5px 5px 0 #3a4440}
+.desk [data-win="greeting.txt"]{left:122px;top:10px;width:892px;height:695px}
+.desk [data-win=cv]{left:158px;top:64px;width:848px;height:644px}
+.desk [data-win=blog]{left:134px;top:118px;width:862px;height:588px}
+.desk .title{flex:none;display:flex;align-items:center;height:1.2em;padding:0 .1em 0 .35em;background:#7f8480;color:#d6d3c5;touch-action:none}
+.desk .front .title{background:#3f4c50;color:#f1eee0}
+.desk h2{flex:1;font:inherit;font-size:.86em;white-space:nowrap;overflow:hidden}
+.desk.desk .title button{width:1.15em;height:1.05em;background:var(--face);color:#1b1a16;border:2px solid;border-color:var(--up);font-size:.86em;line-height:.8}
 .desk .title button::before{content:"";position:absolute;right:-.3em;top:-.3em;width:3.2em;height:3.2em}
-.desk .title button:focus-visible{outline:2px dotted #1b1a16;outline-offset:-5px}
-.desk .menu{flex:none;display:flex;gap:.7em;padding:0 .4em;font-size:.8em;line-height:1.2;user-select:none}
-.desk .text{flex:1;min-height:0;overflow-y:scroll;overscroll-behavior:contain;touch-action:pan-y;padding:.3em .55em .5em .4em;background-color:#e8e5d6;border:2px solid;border-color:#2b2a24 var(--light) var(--light) #2b2a24;cursor:text;overflow-wrap:break-word;scrollbar-width:none}
+.desk.desk :is(.title,.tasks) button:active,.desk .sbar [data-by]:active{border-color:var(--in)}
+.desk .menu{flex:none;display:flex;gap:.7em;padding:0 .4em;font-size:.8em;line-height:1.2}
+
+/* A text to scroll and its bar. */
+.desk .pane{position:relative;flex:1;min-width:0;min-height:0;display:flex;background:#e8e5d6;border:2px solid;border-color:var(--in)}
+.desk .text{position:relative;flex:1;min-width:0;overflow-y:scroll;overscroll-behavior:contain;touch-action:pan-y;padding:.3em .4em .5em;overflow-wrap:break-word;scrollbar-width:none;user-select:text;-webkit-user-select:text;cursor:text}
 .desk .text::-webkit-scrollbar{display:none}
-.desk .text:focus-visible{outline-color:#1b1a16}
-.desk .text p+p{margin-top:.62em}
+.desk .note .text p+p{margin-top:.62em}
 .desk .end{white-space:nowrap}
 .desk .cursor{display:inline-block;width:.5em;height:1em;margin-left:.08em;vertical-align:-.16em}
-.desk .bar{position:absolute;inset:auto 0 0;height:1.35em;display:flex;align-items:center;justify-content:space-between;padding:0 .5em;background-color:var(--face);border-top:2px solid var(--light);line-height:1}
-.desk time{padding:.05em .35em;border:2px solid;border-color:#6d6a5e var(--light) var(--light) #6d6a5e}
+.desk .sbar{flex:none;width:32px;display:flex;flex-direction:column;background:#cfccbd;touch-action:none}
+.desk .sbar b{display:grid;place-items:center;background:var(--face);border:2px solid;border-color:var(--up)}
+.desk .sbar [data-by]{flex:none;height:32px}
+.desk .sbar svg{width:18px;height:18px}
+.desk .sbar i{position:relative;flex:1}
+.desk .sbar .thumb{position:absolute;left:0;right:0}
+.desk .full .thumb{display:none}
+.desk .full svg path{fill:#8d8a7c}
+
+/* A typed CV, scanned, in an old word processor. */
+.desk .tools{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 6px;font-size:26px;line-height:1}
+.desk .tools>*{height:28px;border:2px solid;text-decoration:none;font-style:normal}
+.desk .tools s{display:grid;place-items:center;width:30px;border-color:var(--up)}
+.desk .tools em{padding:0 10px 0 6px;background:#e8e5d6;border-color:var(--in)}
+.desk .tools s+em{margin-left:12px}
+.desk .tools em+em{margin-right:12px}
+.desk .tools svg{width:20px;height:20px}
+.desk .tools svg path{fill:#e9e6d6;stroke:#1b1a16;stroke-width:1}
+.desk .tools .count{border:0;margin-left:auto;padding-right:6px}
+.desk .ruler{flex:none;height:18px;padding:0 60px 0 28px}
+.desk .ruler svg{display:block;width:100%;height:16px}
+.desk .ruler svg path{fill:#e8e5d6}
+.desk .ruler svg path+path{fill:none;stroke:#1b1a16;stroke-width:.9}
+.desk .desk-grey{background:#8a877b}
+.desk .desk-grey .text{padding:22px 26px 28px}
+.desk .flow{position:relative;isolation:isolate;padding:2.6em 2.7em 2.6em 3.3em;color:#29241b;font:500 var(--doc)/1.42 "Page","Besley","Times New Roman",serif}
+/* Under the words for the pointer too, or they could not be marked. */
+.desk .sheets{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.desk .sheet{position:absolute;left:0;right:0;background:#f0e6c4;box-shadow:6px 6px 0 #4e4b43}
+.desk .flow>:not(.sheets){position:static}
+.desk .flow h3{font-size:1.5em;line-height:1.15;font-weight:700}
+.desk .flow h4{font-size:1.12em;line-height:1.3;font-weight:700;margin-top:1.5em;border-bottom:2px solid #29241b}
+.desk .flow h4+*{margin-top:.6em}
+.desk .flow :is(h5,dt){font-size:1em;font-weight:700}
+.desk .flow .org{font-weight:500}
+.desk .flow .row+.row{margin-top:1.05em}
+.desk .flow .when{font-size:.88em}
+.desk .flow :is(ul,.row p+p){margin-top:.25em}
+.desk .flow ul{padding-left:1.25em;list-style:square}
+.desk .flow li+li{margin-top:.2em}
+.desk .flow small{display:block;font-size:.88em}
+.desk.desk .text a{color:#24407a;text-decoration:underline;cursor:pointer;display:inline-block}
+.desk.desk .flow a{margin-right:.6em}
+
+/* The blog: a list and a text. */
+.desk .reader{flex:1;min-height:0;display:flex;gap:4px}
+.desk .post{flex:1;min-width:0;display:flex;flex-direction:column}
+.desk .list{flex:none;width:276px;font-size:27px}
+.desk .list .text{padding:0;cursor:default;user-select:none;-webkit-user-select:none}
+.desk nav ul{list-style:none}
+.desk.desk nav button{display:block;width:100%;padding:.4em .45em;text-align:left;line-height:1.02;border-bottom:1px solid #bdb9a8}
+.desk nav time{display:block;margin-top:.12em;font-size:.88em;color:#5b584c}
+@media (hover:hover){.desk nav button:hover{background:#d3d0c0}}
+.desk.desk nav [aria-current]{background:#3f4c50;color:#f1eee0}
+.desk nav [aria-current] time{color:#d6d3c5}
+.desk.desk .all{display:none}
+.desk .page .text{padding:.8em 1em 1.2em;font:500 var(--doc)/1.45 "Page","Besley","Times New Roman",serif}
+.desk .page .text>*+*{margin-top:.75em}
+.desk .page :is(h3,h4,h5,h6){font-weight:700;line-height:1.2}
+.desk .page h3{font-size:1.45em}
+.desk .page h4{font-size:1.2em}
+.desk .page :is(h5,h6){font-size:1.05em}
+.desk .page .text>:is(h4,h5,h6){margin-top:1.3em}
+.desk .page .text>.when{margin-top:.2em;font:1.1em/1 "Desk",monospace;color:#5b584c}
+.desk .page ul{list-style:square;padding-left:1.4em}
+.desk .page ol{list-style:decimal;padding-left:1.9em}
+.desk .page :is(li+li,li :is(ul,ol,p+p)){margin-top:.25em}
+.desk .page :is(code,pre){font:1.28em/1.1 "Desk",monospace;background:#d3d0c0}
+.desk .page pre{padding:.5em .6em;border:2px solid;border-color:var(--soft) var(--light) var(--light) var(--soft);white-space:pre-wrap}
+.desk .page pre code{font-size:1em;background:none}
+.desk .page img{display:block;max-width:100%;height:auto}
+.desk.desk .page .text a{display:inline}
+
+.desk .bar{position:absolute;inset:auto 0 0;z-index:9;height:1.35em;display:flex;align-items:center;gap:.35em;padding:0 .5em;background:var(--face);border-top:2px solid var(--light);line-height:1}
+.desk .tasks{flex:1;min-width:0;display:flex;gap:.15em;justify-content:flex-end}
+.desk.desk .tasks button{height:1.3em;padding:0 .55em;font-size:.86em;line-height:1;border:2px solid;border-color:var(--up)}
+.desk.desk .tasks .on{border-color:var(--in);background:#cfccbd}
+.desk .bar>time{padding:.05em .35em;border:2px solid;border-color:var(--soft) var(--light) var(--light) var(--soft)}
+
+/* One window at a time, as large as the glass, and the bar goes between them. */
+.desk.small .win{inset:0 0 1.75em!important;width:auto;height:auto;border-width:0;padding:0;box-shadow:none}
+.desk.small :is(.win:not(.front),.tools,.ruler),.desk.small.busy :is(.icons,.who){display:none}
+.desk.small .bar{height:1.75em}
+.desk.small .icons{position:absolute;left:.6em;top:.6em;width:auto;grid-auto-flow:column;grid-auto-columns:5em;font-size:1.25em}
+.desk.small .title{height:1.35em}
+.desk.small .title{touch-action:auto}
+.desk.desk.small .tasks{justify-content:flex-start}
+.desk.desk.small .tasks button{height:1.65em;min-width:3.2em;font-size:1em}
+.desk.small .sbar{width:46px}
+.desk.small .sbar [data-by]{height:46px}
+.desk.small .sbar svg{width:26px;height:26px}
+.desk.small .desk-grey .text{padding:14px 18px 22px 14px}
+.desk.small .flow{padding:1.1em .9em 1.3em 1.6em;line-height:1.3}
+.desk.small .flow h3{font-size:1.3em}
+.desk.small .flow h4{margin-top:.9em}
+.desk.small .flow h4+*{margin-top:.35em}
+.desk.desk.small nav [aria-current]{background:#d3d0c0;color:inherit}
+.desk.small nav [aria-current] time{color:#5b584c}
+.desk.small .list{width:auto;flex:1;font-size:1em}
+.desk.small .reading .list,.desk.small .reader:not(.reading) .post{display:none}
+.desk.desk.small .all{display:block;align-self:flex-start;height:1.5em;margin:4px;padding:0 .6em;line-height:1;border:2px solid;border-color:var(--up)}
+.desk.small .page .text{line-height:1.32;padding:.6em .7em 1em}

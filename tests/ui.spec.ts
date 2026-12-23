@@ -67,7 +67,7 @@ for (const [width, height] of [[1440, 900], [412, 915]]) {
       await expect(text.locator('.cursor')).toBeInViewport({ ratio: .9 }) // without scrolling, however long the text
       const b = (await page.locator('.desk').boundingBox())!
       expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width)
-      await page.getByRole('link', { name: 'cv', exact: true }).click({ trial: true }) // nothing lies over it
+      await page.locator('.desk [data-open=cv]:visible').first().click({ trial: true }) // nothing lies over it
       await page.getByRole('button', { name: 'Back' }).click()
       await expect(text).toBeHidden()
     })
@@ -309,8 +309,8 @@ test.describe('HUD on its own', () => {
         const w = [...r.getClientRects()].at(-1)!, b = c.getBoundingClientRect()
         return { last: e.textContent!.endsWith(word.textContent!), gap: b.left - w.right, level: Math.abs(b.top + b.height / 2 - w.top - w.height / 2) }
       })).toEqual({ last: true, gap: expect.closeTo(1.5, -1), level: expect.closeTo(0, -1) })
-      // One copy only: the engine shows the painted picture, and the letters on top of it are see-through.
-      expect(await text.locator('p').first().evaluate(p => getComputedStyle(p).color)).toBe('rgba(0, 0, 0, 0)')
+      // One copy only: the engine shows the painted picture, and the HTML on top of it is too thin to see.
+      expect(Number(await desk.evaluate(d => getComputedStyle(d).opacity))).toBeLessThan(.5 / 255)
       expect(await page.evaluate(() => window.FAKE_SCREEN!.cursor)).toHaveLength(4)
       await text.locator('p').first().scrollIntoViewIfNeeded()
       await expect(text.locator('p').first()).toBeInViewport()
@@ -320,12 +320,13 @@ test.describe('HUD on its own', () => {
 
     test('the computer is big enough to read and to press, and lies on the glass', async ({ page }) => {
       await go(page, 'pc')
-      const sizes = await page.locator('.desk .text p').evaluateAll(all => all.map(p => { // on screen, after the matrix
+      const sizes = await page.locator('.desk .text p:visible').evaluateAll(all => all.map(p => { // on screen, after the matrix
         const b = p.getBoundingClientRect(), e = p as HTMLElement
         return parseFloat(getComputedStyle(p).fontSize) * Math.min(b.width / e.offsetWidth, b.height / e.offsetHeight)
       }))
       expect(Math.min(...sizes)).toBeGreaterThanOrEqual(least)
-      for (const c of [page.getByRole('link', { name: 'cv', exact: true }), page.getByRole('button', { name: 'greeting.txt', exact: true })]) {
+      if (width < 500) await page.getByRole('button', { name: 'Close greeting.txt' }).click() // on a phone the icons are behind the window
+      for (const c of ['greeting.txt', 'cv', 'blog'].map(id => page.locator(`.icons [data-open="${id}"]`))) {
         const b = (await c.boundingBox())!
         expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
       }
@@ -341,8 +342,8 @@ test.describe('HUD on its own', () => {
       await page.keyboard.press('Shift')
       await go(page, 'pc')
       expect(await focus(page)).toBe('greeting.txt') // the text itself, so the arrows scroll it
-      expect(await page.locator('.desk :is(a,button,input,[tabindex])').evaluateAll(all => all.map(e => e.getAttribute('aria-label') ?? e.textContent!.trim()))).toEqual(['greeting.txt', 'cv', 'Close greeting.txt', 'greeting.txt'])
-      await expect(page.getByRole('link', { name: 'cv', exact: true })).toHaveAttribute('href', '/cv')
+      expect(await page.locator('.desk :is(a,button,input,[tabindex])').evaluateAll(all => all.filter(e => (e as HTMLElement).offsetWidth).map(e => e.getAttribute('aria-label') ?? e.textContent!.trim()))).toEqual([
+        ...width > 500 ? ['greeting.txt', 'cv', 'blog'] : [], 'Close greeting.txt', 'greeting.txt', ...['greeting.txt', ...width > 500 ? [] : ['cv', 'blog']].map(id => `${id} window`)])
       await page.getByRole('button', { name: 'Close greeting.txt' }).press('Enter')
       await expect(page.getByRole('region', { name: 'greeting.txt' })).toBeHidden()
       await page.keyboard.press('Enter')
