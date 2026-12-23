@@ -42,16 +42,16 @@ for (const [width, height] of [[1440, 900], [412, 915]]) {
 
     test('nothing shouts: the only words are the allowed ones', async ({ page }) => {
       await open(page, '/?still=1')
-      expect(await visibleWords(page)).toEqual(['Plain version'])
+      expect(await visibleWords(page)).toEqual(['Plain version', 'Sound on'])
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rustam Charles Nurgushev, Full-Stack Software Engineer')
       await open(page, '/?still=1&hold=cereal#cereal')
-      expect((await visibleWords(page)).filter(w => w !== 'Plain version')).toEqual(['Turn left', 'Turn right', 'Read', 'Put back'])
+      expect((await visibleWords(page)).filter(w => w !== 'Plain version' && w !== 'Sound on')).toEqual(['Turn left', 'Turn right', 'Read', 'Put back'])
     })
 
     test('every control is at least 44 px, on screen and clear of the others', async ({ page }) => {
       await open(page, '/?still=1&hold=cereal#cereal')
       const boxes = await Promise.all((await page.locator('.hud .control:visible').all()).map(async c => (await c.boundingBox())!))
-      expect(boxes.length).toBe(5)
+      expect(boxes.length).toBe(6)
       boxes.forEach((a, i) => {
         expect(Math.min(a.width, a.height)).toBeGreaterThanOrEqual(44)
         expect(a.x).toBeGreaterThanOrEqual(0); expect(a.x + a.width).toBeLessThanOrEqual(width); expect(a.y + a.height).toBeLessThanOrEqual(height)
@@ -214,16 +214,16 @@ test.describe('HUD on its own', () => {
   const focus = (page: Page) => page.evaluate(() => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent!.trim())
   const go = (page: Page, id: ViewId, close?: boolean) => page.evaluate(([i, c]) => window.FAKE.go(i as ViewId, c as boolean), [id, close] as const)
 
-  test('the intro hides every control from sight and focus, then brings them back', async ({ page }) => {
+  test('the intro hides every control but the sound switch from sight and focus, then brings them back', async ({ page }) => {
     await page.evaluate(() => { window.FAKE.hud.say('A line.'); window.FAKE.hud.intro(true) })
-    expect(await visibleWords(page)).toEqual([])
-    expect(await page.locator('.hud :is(a,button)').evaluateAll(all => all.filter(e => e.checkVisibility()).length)).toBe(0)
+    expect(await visibleWords(page)).toEqual(['Sound on'])
+    expect(await page.locator('.hud :is(a,button)').evaluateAll(all => all.filter(e => e.checkVisibility()).length)).toBe(1)
     await page.evaluate(() => { window.FAKE.go('hub'); window.FAKE.hud.intro(false) })
-    expect(await visibleWords(page)).toEqual(['Back', 'Plain version'])
+    expect(await visibleWords(page)).toEqual(['Back', 'Plain version', 'Sound on'])
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true) // nobody touched the keyboard
   })
 
-  for (const key of ['Enter', 'Space', 'Escape', 'Tab', 'x']) test(`${key} skips the intro once and does nothing else, even held down`, async ({ page }) => {
+  for (const key of ['Enter', 'Space', 'Escape', 'x']) test(`${key} skips the intro once and does nothing else, even held down`, async ({ page }) => {
     await page.locator('.spot[aria-label=handle]').focus()
     await page.keyboard.down('Enter')
     await page.evaluate(() => window.FAKE.hud.intro(true))
@@ -236,6 +236,15 @@ test.describe('HUD on its own', () => {
     expect(await focus(page)).toBe('pc')
     await page.keyboard.press('Enter') // a fresh press works again
     expect(await log(page)).toEqual(['activate handle', 'skip', 'activate pc'])
+  })
+
+  test('Tab reaches the sound switch during the intro without ending it', async ({ page }) => {
+    await page.evaluate(() => window.FAKE.hud.intro(true))
+    await page.keyboard.press('Tab')
+    expect(await focus(page)).toBe('Sound on')
+    await page.keyboard.press('Enter')
+    expect(await focus(page)).toBe('Sound off')
+    expect(await log(page)).toEqual([])
   })
 
   test('keyboard focus follows from place to place', async ({ page }) => {

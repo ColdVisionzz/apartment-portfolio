@@ -392,12 +392,12 @@ test('TV: a still picture is the same every time', async ({ page }) => {
 })
 
 // ---------- light and weather ----------
-/** How bright the middle of the left pane is, 0 to 255. */
+/** How bright the sky in the left pane is, 0 to 255. */
 const pane = (page: Page) => page.evaluate(() => {
   window.__STAGE!.look({})
   const src = document.querySelector('canvas')!, c = document.createElement('canvas'), k = src.width / innerWidth
   c.width = c.height = 60
-  const g = c.getContext('2d')!; g.drawImage(src, 450 * k, 250 * k, 60 * k, 60 * k, 0, 0, 60, 60)
+  const g = c.getContext('2d')!; g.drawImage(src, 450 * k, 170 * k, 60 * k, 60 * k, 0, 0, 60, 60)
   const d = g.getImageData(0, 0, 60, 60).data
   let sum = 0
   for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3
@@ -642,7 +642,8 @@ test.describe('phone', () => {
     }, slide)
     const left = await seen(0), desk = await seen(1), right = await seen(2)
     expect(left.bookshelf).toBeGreaterThan(.99); expect(left.window).toBeGreaterThan(.1); expect(left.window).toBeLessThan(.99)
-    for (const id of ['window', 'cereal', 'pc']) expect(desk[id], id).toBeGreaterThan(.9)
+    for (const id of ['window', 'cereal']) expect(desk[id], id).toBeGreaterThan(.9)
+    expect(desk.pc).toBeGreaterThan(.55) // the monitor whole; its case stands on the floor behind the TV
     expect(desk.bookshelf).toBeGreaterThan(0); expect(desk.bookshelf).toBeLessThan(.5); expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)
     for (const id of ['tv', 'figurines']) expect(right[id], id).toBeGreaterThan(.99)
     expect(right.pc).toBeGreaterThan(.1)

@@ -320,7 +320,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   // ---------- pointer ----------
   // Presses live on the canvas, so the HUD's own buttons above it never turn or put back anything.
-  type Press = { /** What was under it when it went down. */ on: Spot | null; x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number }
+  type Press = { /** What was under it when it went down. */ on: Spot | null; x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number; /** Where the room stood then. */ slid: number }
   const down = new Map<number, Press>()
   let pinch = 0, tapAt = 0, aimed: { on: Spot | null; x: number; y: number; t: number } | null = null
   const at = (x: number, y: number, touch: boolean) => (view && !held && still() ? (aim(), pick(view.scene, camera, spots(), x, y, W, H, touch)) : null)
@@ -333,12 +333,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   canvas.addEventListener('pointerdown', e => {
     if (e.button) return
     if (intro) return stage.skip() // and this press does nothing else
+    const stopped = !!sweep // this press only ends the look round
     stand(slid)
     const touched = e.pointerType !== 'mouse'
     canvas.setPointerCapture(e.pointerId)
     // The view starts to lean the moment the mouse moves, so a quick click means what the mouse was moved to.
     const quick = !touched && aimed && aimed.x === e.clientX && aimed.y === e.clientY && performance.now() - aimed.t < QUICK ? aimed.on : null
-    down.set(e.pointerId, { on: held ? null : quick ?? find(e), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: false, vx: 0, vy: 0, t: e.timeStamp })
+    down.set(e.pointerId, { on: held || stopped ? null : quick ?? find(e), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: stopped, vx: 0, vy: 0, t: e.timeStamp, slid })
     if (!held) { if (touched) over(down.get(e.pointerId)!.on); return }
     inspect.stop()
     if (down.size === 2) { pinch = spread(); down.forEach(p => { p.far = true }) }
@@ -366,8 +367,11 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       over(find(e))
     }
   })
-  /** The resting place a finger means when it lets go: the nearest, or the next one after a quick swipe. */
-  const rest0 = (p: Press, now: number) => { const run = p.far && now - p.t < 60 ? -p.vx / TURN * FLING / innerWidth * (framing().drag ?? 1) : 0; return clamp(Math.round(wantSlid + run), Math.ceil(wantSlid) - 1, Math.floor(wantSlid) + 1) }
+  /** The resting place a finger means when it lets go: the next one after a quick swipe or a quarter of the way there, else the nearest. */
+  const rest0 = (p: Press, now: number) => {
+    const run = p.far && now - p.t < 60 ? -p.vx / TURN * FLING / innerWidth * (framing().drag ?? 1) : 0, to = wantSlid + run
+    return to - p.slid > .25 ? Math.floor(p.slid + .1) + 1 : p.slid - to > .25 ? Math.ceil(p.slid - .1) - 1 : Math.round(to)
+  }
   /** A click on something that never lights up. */
   function secret(x: number, y: number) { aim(); const s = pick(view!.scene, camera, view!.secrets, x, y, W, H, false); if (s) hud.say(s.line) }
   const up = (e: PointerEvent) => {
@@ -451,8 +455,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     }
     // The rest of the page follows once the view stands still. What lies under a resting mouse is looked up now and then.
     if (sway ? !down.size && now - lookAt > LOOK : swaying) { lookAt = now; rest() }
-    if (swaying && !sway) hud.moved()
-    swaying = sway
+    if (swaying && !sway && !down.size) hud.moved()
+    swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) lamp(true)
     hints(now, dt); listen(); alive(now)

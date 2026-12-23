@@ -18,8 +18,8 @@ const go = async (page: Page, view: string) => {
 }
 /** The level once it has stopped changing. */
 async function level(page: Page) {
-  let last = await heard(page)
-  await expect.poll(async () => { const now = await heard(page), same = now.level > .0005 && Math.abs(now.level / last.level - 1) < .02 && Math.abs(now.pan - last.pan) < .005; last = now; return same }, { intervals: [250], timeout: 15_000 }).toBe(true)
+  let last = await heard(page), calm = 0 // twice in a row, or a stutter in a fade looks like the end of it
+  await expect.poll(async () => { const now = await heard(page), same = now.level > .0005 && Math.abs(now.level / last.level - 1) < .02 && Math.abs(now.pan - last.pan) < .005; last = now; calm = same ? calm + 1 : 0; return calm > 1 }, { intervals: [250], timeout: 15_000 }).toBe(true)
   return last
 }
 const silent = (page: Page) => expect.poll(async () => (await heard(page)).peak, { timeout: 10_000 }).toEqual([0, 0])
