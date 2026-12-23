@@ -197,17 +197,19 @@ export function createDesktop(still: boolean, changed: (p: ScreenPicture) => voi
   const inside = (e: PointerEvent) => { const p = new DOMMatrix(el.style.transform).inverse().transformPoint({ x: e.clientX, y: e.clientY }); return { x: p.x / p.w, y: p.y / p.w } }
   let drag: ((e: PointerEvent) => void) | null = null, again = 0
   const stop = () => { drag = null; clearInterval(again); later() }
+  let start: [Node, number] | null = null // where a drag over the words began
   el.addEventListener('pointerdown', e => {
     const on = e.target as Element, w = on.closest<HTMLElement>('.win'), bar = on.closest<HTMLElement>('.sbar'), title = on.closest('.title')
     if (e.button) return
+    start = null
     if (on.closest('a,button,.sbar,.title')) play('click')
     if (w) front(w.dataset.win!)
     later()
     const from = inside(e)
     if (bar) {
-      const t = bar.previousElementSibling as HTMLElement, track = find('i', bar), thumb = find('.thumb', bar), by = Number(on.closest<HTMLElement>('[data-by]')?.dataset.by ?? 0), start = t.scrollTop
+      const t = bar.previousElementSibling as HTMLElement, track = find('i', bar), thumb = find('.thumb', bar), by = Number(on.closest<HTMLElement>('[data-by]')?.dataset.by ?? 0), top0 = t.scrollTop
       if (t.tabIndex === 0) t.focus({ preventScroll: true })
-      if (on === thumb) drag = e => { t.scrollTop = start + (inside(e).y - from.y) * (t.scrollHeight - t.clientHeight) / (track.clientHeight - thumb.offsetHeight) }
+      if (on === thumb) drag = e => { t.scrollTop = top0 + (inside(e).y - from.y) * (t.scrollHeight - t.clientHeight) / (track.clientHeight - thumb.offsetHeight) }
       else {
         // Measured now, with the desktop flat, so that it holds however the glass leans.
         let y = from.y
@@ -229,7 +231,11 @@ export function createDesktop(still: boolean, changed: (p: ScreenPicture) => voi
     } else return
     el.setPointerCapture(e.pointerId)
   })
-  el.addEventListener('pointermove', e => drag?.(e))
+  el.addEventListener('pointermove', e => {
+    drag?.(e)
+    const s = getSelection()
+    if (e.buttons & 1 && !drag && !start && s?.anchorNode) start = [s.anchorNode, s.anchorOffset]
+  })
   for (const e of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(e, stop)
   // A press on a bar must not take the keyboard away from the text, or start to select it.
   el.addEventListener('mousedown', e => { if ((e.target as Element).closest('.sbar,.title') && !(e.target as Element).closest('button')) e.preventDefault() })
@@ -260,7 +266,10 @@ export function createDesktop(still: boolean, changed: (p: ScreenPicture) => voi
   })
   let marked = false
   document.addEventListener('selectionchange', () => {
-    const s = getSelection(), now = !!s && !s.isCollapsed && el.contains(s.anchorNode)
+    const s = getSelection()
+    // Under perspective Chromium lets the start follow the mouse from about one place in eight, and nothing gets marked. So hold it.
+    if (start && s?.isCollapsed && s.focusNode && el.contains(start[0]) && (s.focusNode !== start[0] || s.focusOffset !== start[1])) return s.setBaseAndExtent(...start, s.focusNode, s.focusOffset)
+    const now = !!s && !s.isCollapsed && el.contains(s.anchorNode)
     if (now || marked) later()
     marked = now
   })

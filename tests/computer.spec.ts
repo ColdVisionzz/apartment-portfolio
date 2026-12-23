@@ -133,8 +133,8 @@ test.describe('on a big screen', () => {
     await page.mouse.move(b.x + 100, b.y + 100); await page.mouse.wheel(0, 150); at = await more(at)
     await page.keyboard.press('Home'); await expect.poll(top).toBe(0)
     for (const key of ['ArrowDown', 'PageDown', 'End']) { const was = await top(); await page.keyboard.press(key); await expect.poll(top).toBeGreaterThan(was + 10); await page.waitForTimeout(300) }
-    expect(await text.evaluate(t => t.scrollHeight - t.clientHeight - t.scrollTop)).toBeLessThan(2)
-    expect(await page.locator('.count').textContent()).toMatch(/^Page (\d+) of \1$/)
+    await expect.poll(() => text.evaluate(t => t.scrollHeight - t.clientHeight - t.scrollTop)).toBeLessThan(2) // Chromium glides there, slowly on a slow machine
+    await expect(page.locator('.count')).toHaveText(/^Page (\d+) of \1$/)
   })
 
   test('text can be marked, seen marked, and copied', async ({ page }) => {
@@ -150,9 +150,12 @@ test.describe('on a big screen', () => {
     expect(await picture(page)).not.toBe(before)
     await page.mouse.click(line.x + 5, line.y + 8)
     await expect.poll(() => picture(page)).toBe(before)
-    await page.mouse.move(line.x + 20, line.y + 31); await page.mouse.down(); await page.mouse.move(line.x + 200, line.y + 32, { steps: 5 }); await page.mouse.up()
-    const part = await page.evaluate(() => getSelection()!.toString())
-    expect(part.length).toBeGreaterThan(8); expect(squeeze((await page.locator('.flow section p').first().textContent())!)).toContain(squeeze(part))
+    for (const x of [2, 8, 14, 20, 26, 32, 40, 60]) { // Chromium lost the start of the drag from some of these
+      await page.evaluate(() => getSelection()!.removeAllRanges()); await page.waitForTimeout(550) // or it is a double click
+      await page.mouse.move(line.x + x, line.y + 31); await page.mouse.down(); await page.mouse.move(line.x + x + 180, line.y + 32, { steps: 5 }); await page.mouse.up()
+      const part = await page.evaluate(() => getSelection()!.toString())
+      expect(part.length, `from ${x}`).toBeGreaterThan(8); expect(squeeze((await page.locator('.flow section p').first().textContent())!)).toContain(squeeze(part))
+    }
   })
 
   test('by keyboard: everything can be reached, focus shows in the picture, Escape leaves', async ({ page }) => {
