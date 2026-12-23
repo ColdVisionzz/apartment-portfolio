@@ -6,11 +6,11 @@ const LANDED = "It landed on the floor. I'll find it."
 
 // One slip for the whole visit. Closing it keeps what was written, and a note on its way stays on its way.
 let slip: HTMLDialogElement | undefined
-let tell: (line: string) => void
+let tell: (line: string) => void, drop: () => void
 
-/** The note for the letter slot. `say` gets the dry line once the server has accepted it. */
-export function openNote(root: HTMLElement, say: (line: string) => void): void {
-  tell = say
+/** The note for the letter slot. `say` gets the dry line once the server has accepted it, and `posted` is called as it falls through. */
+export function openNote(root: HTMLElement, say: (line: string) => void, posted = () => {}): void {
+  tell = say; drop = posted
   slip ??= write()
   if (slip.open) return
   root.append(slip)
@@ -80,6 +80,7 @@ function write() {
     if (landed) {
       form.reset(); tally()
       d.close() // first, because it moves focus, and that clears the line
+      drop()
       return tell(LANDED)
     }
     complain(status === 429 ? "It didn't get through. That was a lot of notes, so wait ten minutes." : "It didn't get through. Your note is still here.", true)

@@ -12,3 +12,6 @@ playwright-report/
 
 # Font files and licences name their designers by email address. Sources are in ASSETS.md
 assets-src/print/fonts/
+
+# A commercial recording without a known licence for a public site: npm run audio makes it from assets-raw/
+public/audio/music.mp3

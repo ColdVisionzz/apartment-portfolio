@@ -1,4 +1,4 @@
-import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, Vector4, VideoTexture, type Object3D } from 'three'
+import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector4, VideoTexture, type Object3D } from 'three'
 import list from '../content/clips.json'
 import { TINT } from '../engine/assets'
 import type { Sound } from '../engine/sound'
@@ -104,7 +104,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   return {
     glow, box,
     /** Gives the set its voice. Calling again changes nothing. */
-    connect(s: Sound) { if (sound) return; sound = s; s.tv(video, box.getCenter(new Vector3()).toArray()) },
+    connect(s: Sound) { if (sound) return; sound = s; s.tv(video) },
     /** A button on the set. */
     press(by: 1 | -1) { fails = 0; asked = true; refused = false; tune(by) },
     /** `seen` while the visitor can see it and holds nothing. While it is heard it plays on unseen. True if there is something new to draw. */

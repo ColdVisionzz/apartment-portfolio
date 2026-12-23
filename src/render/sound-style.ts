@@ -9,7 +9,18 @@ export const MASTER = {
   ceiling: -9,
 }
 
-/** How sound spreads in the room. */
+/** The music in the apartment. The file is at about -20 LUFS. */
+export const MUSIC = {
+  /** Low background, everywhere inside. */
+  volume: .16,
+  /** What is left of it in front of the TV. */
+  beside: .05,
+}
+
+/** How much lower everything in the room is while something is held or read, and how quickly it gets there. */
+export const DUCK = { volume: .5, time: .18 }
+
+/** How the small sounds of the room spread. */
 export const PLACE = {
   /** Metres from which a thing is at its own full volume. Closer is no louder. */
   near: 1.6,
@@ -31,26 +42,36 @@ export const SPEAKER = {
   middle: { at: 1400, lift: 3.5, narrow: .8 },
   /** Distortion: 0 is clean, 1 a touch, 4 broken. Only the loud parts change. */
   drive: 1.2,
-  /** Volume while something is held or read, and how quickly it gets there. */
-  ducked: .3, duck: .18,
 }
 
 /** Static between two channels. */
-export const BURST = { volume: .11, time: .34, rise: .015 }
+export const BURST = { volume: .6, time: .34, rise: .015 }
 
 /** The tube's hum under a clip without sound: mains overtones the speaker lets through, [Hz, strength]. */
 export const HUM = { volume: .05, tones: [[200, 1], [300, .6], [400, .35], [600, .2]] as [number, number][], fade: .15 }
 
-/** The house itself. `volume` as heard close by, `time` how long the made sound is in seconds, `echo` answers in the stairwell.
- *  The order is the order they are made in. A recording with the same name in `assets-raw/audio/` takes over after `npm run audio`. */
-type Small = { volume: number; time: number; loop?: true; echo?: true }
+/** The small sounds. Every recording is brought to the same level (its loudest twentieth of a second at -20 dB, or less for a sharp one), so `volume` says how loud a sound is next to the others.
+ *  `loop` goes round and round, `echo` answers in the stairwell, `soon` is needed at the closed door, before the rest is in.
+ *  A recording with the same name in `assets-raw/audio/` takes over after `npm run audio`. */
+type Small = { volume: number; loop?: true; echo?: true; soon?: true }
 const small = <K extends string>(all: Record<K, Small>): Record<K, Small> => all
 export const EFFECTS = small({
-  lock: { volume: .12, time: .3, echo: true }, door: { volume: .1, time: 1.4, echo: true }, timer: { volume: .1, time: .12, echo: true },
-  hum: { volume: .012, time: 1, loop: true }, fan: { volume: .014, time: 2, loop: true }, stairwell: { volume: .02, time: 4, loop: true },
-  radiator: { volume: .03, time: .12 }, box: { volume: .07, time: .45 }, key: { volume: .05, time: .08 }, static: { volume: 1, time: .34 },
-  sigh: { volume: .25, time: 1.5 },
+  // The front door
+  lock: { volume: .18, echo: true, soon: true }, door: { volume: .15, echo: true, soon: true }, shut: { volume: .2, soon: true }, stone: { volume: .17, echo: true, soon: true },
+  timer: { volume: .2, echo: true, soon: true }, flap: { volume: .16, echo: true, soon: true }, paper: { volume: .17, soon: true },
+  // What always sounds. `stairwell` is made in code
+  stairwell: { volume: .02, loop: true }, hum: { volume: .02, loop: true }, fan: { volume: .025, loop: true }, radiator: { volume: .1 },
+  // In the hand
+  card: { volume: .2 }, card_down: { volume: .19 }, slide: { volume: .15 }, book: { volume: .18 }, book_down: { volume: .18 }, plastic: { volume: .16 }, plastic_down: { volume: .18 },
+  box: { volume: .15 }, page: { volume: .18 }, calendar: { volume: .18 }, frame: { volume: .18 }, lino: { volume: .16 },
+  // The computer and the TV
+  click: { volume: .16 }, key: { volume: .14 }, disk: { volume: .12 }, button: { volume: .18 }, static: { volume: 1 },
+  // Useless things
+  rustle: { volume: .15 }, chair: { volume: .16 }, mug: { volume: .16 }, vhs: { volume: .16 },
+  sigh: { volume: .25 },
 })
+/** How much faster or slower a sound may be each time, so it is never quite the same. */
+export const VARY = .08
 /** The stairwell's answer: how long it rings, and how loud. */
 export const ECHO = { time: 1.6, volume: .35 }
 /** Seconds between two ticks of the radiator, at least and at most. */

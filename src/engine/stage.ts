@@ -19,6 +19,10 @@ const FLING = .2 // seconds a swipe is thought to run on, to tell which resting 
 const SAG = .12 // resting places a finger can pull past the last one
 const RATTLE = .5 // seconds the locked handle shakes
 const BEEN = 'been-home'
+/** What the things that never light up sound like when they are pressed. */
+const USELESS: Record<string, string> = { curtains: 'rustle', chair: 'chair', radiator: 'radiator', mug: 'mug', vhs: 'vhs', floor: 'lino', calendar: 'calendar' }
+const PULLED = 350 // ms the CV takes out of the slot before it opens
+const SLID = .3 // seconds a book takes out of the row before it is in the hand
 const LOOK = 90 // ms at least between two looks at what lies under a resting mouse
 
 const { lerp, clamp, degToRad: rad } = MathUtils
@@ -190,7 +194,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   // ---------- the front door ----------
   /** Steps are steadier than a glide. */
-  const walked = (t: number) => MathUtils.smoothstep(t, .17, .66)
+  const walked = (t: number) => MathUtils.smoothstep(t, .17, .66), /** When he has come this far. */ walkedAt = (w: number) => lerp(.17, .66, .5 - Math.sin(Math.asin(1 - 2 * w) / 3))
   /** Angles of the open door and the pressed handle, in degrees. */
   function hinge(door: number, lever: number) {
     const d = view!.scene.getObjectByName('door'), h = view!.scene.getObjectByName('handle')
@@ -210,7 +214,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const p = goal()
     intro = { from: { ...p, pos: [p.pos[0], p.pos[1], p.pos[2] + ROOM.doorway] }, start: performance.now(), time, t: 0 }
     introAt(0); hud.intro(true)
-    sound.play('lock'); if (time) { sound.play('door', .07 * time); sound.play('sigh', .62 * time) } // without a recording of a sigh it is a pause
+    sound.play('lock')
+    if (!time) return
+    sound.play('door', .07 * time); sound.play('sigh', .62 * time) // without a recording of a sigh it is a pause
+    // A foot comes down each time the view is at its lowest: on stone out there, on lino past the threshold. The last one after the breath.
+    const z = ROOM.step[portrait() ? 'portrait' : 'landscape'].pos[2]
+    for (const w of [1, 3, 5, 7].map(n => n / 8)) sound.play(lerp(intro.from.pos[2], z, w) > ROOM.doorway ? 'stone' : 'lino', walkedAt(w) * time)
+    sound.play('lino', .95 * time)
   }
   function endIntro() {
     if (!intro) return
@@ -222,7 +232,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (!home) { sound.play('lock'); if (!calm) rattle = performance.now(); return hud.say(lines.loading(Math.min(99, assets.percent()))) }
     let been = false
     try { been = !!localStorage.getItem(BEEN) } catch { /* as above */ }
-    if (calm) arrive(); else startIntro(been ? INTRO.again : INTRO.first)
+    if (calm) { sound.play('lock'); arrive() } else startIntro(been ? INTRO.again : INTRO.first)
   }
   /** Home, at once. The hash follows, and finds the view already there. */
   function arrive() { void stage.show(home!); location.hash = '#hub' }
@@ -239,6 +249,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   let shaken = 0
   /** The box rattles when it is picked up, put back or turned far enough. */
   function shake(by: number) { if (held?.id !== 'cereal') return; shaken += Math.abs(by); if (!by || shaken > RATTLES) { shaken = 0; sound.play('box') } }
+  /** What it is made of. */
+  const stuff = (id: string) => (id === 'cereal' ? 'card' : id.startsWith('book') ? 'book' : 'plastic')
   async function lift(s: Spot) {
     const [object] = meshes(view!.scene, s)
     dim(); held = s
@@ -246,6 +258,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     shadows(view!, s.id, false)
     const sharp = inspect.lift(object, camera)
     dirty = true; hud.held(s); shake(0)
+    if (stuff(s.id) === 'book') { sound.play('slide'); sound.play('book', SLID) } else sound.play(stuff(s.id))
     await sharp
     draw()
   }
@@ -264,13 +277,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     activate(id) {
       const s = spot(id)
       if (!s || held || !still()) return
-      if (s.does === 'link') location.href = s.href!
+      if (s.does === 'link') { const go = () => { location.href = s.href! }; if (sound.play('paper')) setTimeout(go, PULLED); else go() }
       else if (s.does === 'hold') void lift(s)
-      else if (s.does === 'close') moveTo(view!, s)
+      else if (s.does === 'close') { sound.play(view!.id === 'diplomas' ? 'frame' : 'flap'); moveTo(view!, s) }
       else if (s.does === 'go') location.hash = `#${s.to}`
       else if (s.does === 'enter') goIn()
-      else if (s.does === 'note') hud.note()
-      else if (s.does === 'channel') view!.tv!.press(s.by)
+      else if (s.does === 'note') { sound.play('paper'); hud.note() }
+      else if (s.does === 'channel') { sound.play('button'); view!.tv!.press(s.by) }
       else { lamp(!dark); sound.play('timer') }
     },
     turn(dx, dy) { if (held) { inspect.stop(); inspect.rotate(dx, dy); shake(Math.abs(dx) + Math.abs(dy)); dirty = true } },
@@ -278,7 +291,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     putBack() {
       if (!held || busy) return
       busy = true; dirty = true; shake(0)
-      void inspect.putBack().then(() => { if (held) { letGo(); draw() } })
+      void inspect.putBack().then(() => { if (held) { sound.play(`${stuff(held.id)}_down`); letGo(); draw() } })
     },
     back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' || view.off ? '#door' : '#hub' },
     step(by) {
@@ -377,7 +390,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     return to - p.slid > .25 ? Math.floor(p.slid + .1) + 1 : p.slid - to > .25 ? Math.ceil(p.slid - .1) - 1 : Math.round(to)
   }
   /** A click on something that never lights up. */
-  function secret(x: number, y: number) { aim(); const s = pick(view!.scene, camera, view!.secrets, x, y, W, H, false); if (s) hud.say(s.line) }
+  function secret(x: number, y: number) { aim(); const s = pick(view!.scene, camera, view!.secrets, x, y, W, H, false); if (s) { sound.play(USELESS[s.id] ?? ''); hud.say(s.line) } }
   const up = (e: PointerEvent) => {
     const p = down.get(e.pointerId)
     down.delete(e.pointerId); p && !down.size && !held && slideTo(rest0(p, e.timeStamp))
@@ -432,7 +445,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const dt = Math.min(.1, (now - last) / 1000); last = now
     if (intro?.time) {
       const t = (now - intro.start) / 1000 / intro.time
-      if (t >= 1) { arrive(); lookRound() } else introAt(Math.max(0, t))
+      if (t >= 1) { arrive(); lookRound(); sound.play('shut') } else introAt(Math.max(0, t))
     } else if (sweep) {
       const t = (now - sweep) / 1000, end = framing().rests!.length - 1, desk = start(framing())
       slid = wantSlid = lerp(end * MathUtils.smootherstep(t, 0, SWEEP.out), desk, MathUtils.smootherstep(t, SWEEP.out, SWEEP.out + SWEEP.home))
@@ -471,10 +484,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   // Any press or key starts it, but not one on its own switch, or there would be a blip before silence. A finger only counts for the browser when it lifts.
   for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, ev => { if (!(ev.target as Element).closest?.('.sound')) sound.press() }, true)
   addEventListener('keydown', e => { if (view?.id === 'pc' && !e.repeat) sound.play('key') })
-  /** Behind the closed door nothing is heard. It swells as the door opens. */
+  /** The music swells as the door opens, and nothing of the room is heard in the stairwell, which has no TV. The TV's sound follows the glide to it and from it. */
+  let sat = 0, satFrom = 0, satIn: StageView | null = null
   function listen() {
     ;(intro ? home : view)?.tv?.connect(sound)
-    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : view && !view.off ? 1 : 0)
+    if (view !== satIn) { satIn = view; satFrom = sat }
+    sat = lerp(satFrom, Number(view?.id === 'tv'), glide)
+    if (glide === 1) satFrom = sat
+    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : Number(!!view?.tv), sat)
     sound.duck(!!held || !!close)
   }
   addEventListener('resize', resize)
@@ -487,7 +504,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     ready(hub: StageView) {
       hub.own(); home = hub
       const at = (name: string) => { const o = hub.scene.getObjectByName(name); return o ? new Box3().setFromObject(o).getCenter(new Vector3()).toArray() : undefined }
-      sound.at({ hum: at('strip'), fan: at('prop:pc'), radiator: at('prop:radiator') })
+      sound.ready({ hum: at('strip'), fan: at('prop:pc'), radiator: at('prop:radiator') })
       if (view?.id !== 'door' || !still()) return
       const was = pose
       pose = goal(hub.camera); aim(); pipe.room(hub.scene, camera, 0, 1); pose = was; draw()

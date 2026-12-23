@@ -131,7 +131,7 @@ export const mountHud: MountHud = (root, stage) => {
   })
   pair.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.onclick = () => stage.step(Number(b.dataset.step) as 1 | -1) })
   const reading = () => document.querySelector('dialog[open]') !== null
-  const openText = () => { if (inHand && !reading()) { release(); openRead(root, inHand.id) } }
+  const openText = () => { if (inHand && !reading()) { release(); stage.sound.play('page'); openRead(root, inHand.id) } }
   read.onclick = openText
   find('[data-do=put]').onclick = () => stage.putBack()
   back.onclick = () => stage.back()
@@ -213,7 +213,7 @@ export const mountHud: MountHud = (root, stage) => {
       if (opened && byKey) pair.querySelector<HTMLElement>('[data-step="1"]')!.focus({ preventScroll: true })
       backToFrame()
     },
-    note: () => openNote(root, say),
+    note: () => openNote(root, say, () => stage.sound.play('flap')),
     say,
   }
 }

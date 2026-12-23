@@ -1,1 +1,147 @@
-{}
+{
+  "files": {
+    "lock": [
+      "lock-1.mp3",
+      "lock-2.mp3"
+    ],
+    "door": [
+      "door-1.mp3"
+    ],
+    "shut": [
+      "shut-1.mp3"
+    ],
+    "stone": [
+      "stone-1.mp3",
+      "stone-2.mp3",
+      "stone-3.mp3",
+      "stone-4.mp3"
+    ],
+    "timer": [
+      "timer-1.mp3",
+      "timer-2.mp3",
+      "timer-3.mp3"
+    ],
+    "flap": [
+      "flap-1.mp3",
+      "flap-2.mp3"
+    ],
+    "paper": [
+      "paper-1.mp3",
+      "paper-2.mp3",
+      "paper-3.mp3"
+    ],
+    "lino": [
+      "lino-1.mp3",
+      "lino-2.mp3",
+      "lino-3.mp3"
+    ],
+    "hum": [
+      "hum-1.mp3"
+    ],
+    "fan": [
+      "fan-1.mp3"
+    ],
+    "radiator": [
+      "radiator-1.mp3",
+      "radiator-2.mp3",
+      "radiator-3.mp3"
+    ],
+    "card": [
+      "card-1.mp3",
+      "card-2.mp3"
+    ],
+    "card_down": [
+      "card_down-1.mp3",
+      "card_down-2.mp3"
+    ],
+    "slide": [
+      "slide-1.mp3",
+      "slide-2.mp3"
+    ],
+    "book": [
+      "book-1.mp3",
+      "book-2.mp3"
+    ],
+    "book_down": [
+      "book_down-1.mp3",
+      "book_down-2.mp3"
+    ],
+    "plastic": [
+      "plastic-1.mp3",
+      "plastic-2.mp3"
+    ],
+    "plastic_down": [
+      "plastic_down-1.mp3",
+      "plastic_down-2.mp3",
+      "plastic_down-3.mp3"
+    ],
+    "box": [
+      "box-1.mp3",
+      "box-2.mp3",
+      "box-3.mp3"
+    ],
+    "page": [
+      "page-1.mp3",
+      "page-2.mp3",
+      "page-3.mp3"
+    ],
+    "calendar": [
+      "calendar-1.mp3",
+      "calendar-2.mp3"
+    ],
+    "frame": [
+      "frame-1.mp3",
+      "frame-2.mp3"
+    ],
+    "click": [
+      "click-1.mp3",
+      "click-2.mp3"
+    ],
+    "key": [
+      "key-1.mp3",
+      "key-2.mp3",
+      "key-3.mp3"
+    ],
+    "disk": [
+      "disk-1.mp3",
+      "disk-2.mp3"
+    ],
+    "button": [
+      "button-1.mp3",
+      "button-2.mp3",
+      "button-3.mp3"
+    ],
+    "static": [
+      "static-1.mp3"
+    ],
+    "rustle": [
+      "rustle-1.mp3",
+      "rustle-2.mp3"
+    ],
+    "chair": [
+      "chair-1.mp3",
+      "chair-2.mp3"
+    ],
+    "mug": [
+      "mug-1.mp3"
+    ],
+    "vhs": [
+      "vhs-1.mp3",
+      "vhs-2.mp3"
+    ]
+  },
+  "loops": {
+    "music": [
+      5.88,
+      59.71167800453515
+    ],
+    "hum": [
+      0.2,
+      3.096371882086168
+    ],
+    "fan": [
+      0.2,
+      2.007891156462585
+    ]
+  }
+}
