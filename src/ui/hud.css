@@ -10,7 +10,7 @@
 .hud :is(a,button){position:absolute;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .hud .spot{pointer-events:none;outline:none}
 /* With the keyboard a thing has a thin line as well as its colour, so it is easy to find. */
-.hud .spot:focus-visible{outline:1px solid #f3eedd;outline-offset:3px;box-shadow:0 0 0 5px #14110b80,inset 0 0 3px #14110b80}
+.hud:not(.mouse) .spot:focus-visible{outline:1px solid #f3eedd;outline-offset:3px;box-shadow:0 0 0 5px #14110b80,inset 0 0 3px #14110b80}
 /* A tight dark edge around the letters, so they read on pale walls and dark wallpaper without a box. */
 .hud :is(.word,.control){text-shadow:0 0 2px #14110b,0 0 2px #14110b,0 0 3px #14110b,0 1px 4px #14110bcc}
 .hud .word{position:absolute;left:50%;bottom:calc(var(--bottom) + .75rem);transform:translateX(-50%);width:max-content;max-width:calc(100% - 14rem);margin:0;text-align:center;text-wrap:balance}
@@ -20,7 +20,7 @@
 .hud .control:hover{text-decoration:underline;text-underline-offset:.2em}
 /* One thin line, with the same dark edge as the letters. */
 .hud .control:focus-visible{outline:none}
-.hud .control:focus-visible::after{content:"";position:absolute;inset:8px 3px;border:1px solid #f3eedd;box-shadow:0 0 3px #14110b,inset 0 0 3px #14110b;pointer-events:none}
+.hud:not(.mouse) .control:focus-visible::after{content:"";position:absolute;inset:8px 3px;border:1px solid #f3eedd;box-shadow:0 0 3px #14110b,inset 0 0 3px #14110b;pointer-events:none}
 .hud .hold:focus{outline:none}
 .hud .back{left:var(--edge);top:var(--top)}
 .hud .plain{right:max(.375rem,env(safe-area-inset-right));bottom:var(--bottom);display:grid;place-items:center;opacity:.85}
@@ -28,12 +28,15 @@
 .hud .hold{position:absolute;left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex;gap:.25rem}
 .hud .hold .control{position:relative;white-space:nowrap}
 .hud :is(.holding,.closeup) .word{bottom:calc(var(--bottom) + 3.25rem)}
+.hud.split :is(.hold,.word){left:25%;max-width:50%}
+/* On a standing phone a tap on the figurine reads it. The button is for keyboards and screen readers. */
+.hud .control.quiet:not(:focus-visible),.hud.mouse .control.quiet{position:absolute;width:1px;min-width:0;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
 .hud .leafing .word{bottom:calc(var(--bottom) + 2.75rem)}
 .hud [hidden]{display:none}
 .hud .vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:40rem){.hud :is(.holding,.closeup,.leafing) .plain{bottom:auto;top:calc(var(--top) + 2.75rem)}}
 /* A lying phone. */
-@media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}
+@media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}.hud.split .sound{top:var(--top);bottom:auto}
  /* Beside the sheet, which needs all the height. */
  .hud .leaf{left:calc(50% + 13.5rem);bottom:50%;transform:translateY(50%)}.hud .leafing .word{bottom:calc(var(--bottom) + .5rem)}}
 @media (max-width:30rem){.hud .word{bottom:calc(var(--bottom) + 3rem);max-width:calc(100% - 2rem)}}

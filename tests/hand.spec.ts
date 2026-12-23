@@ -1,0 +1,209 @@
+import { expect, test, type Page } from '@playwright/test'
+import { label, lines, projects } from '../src/content/content'
+import type {} from '../src/engine/stage'
+
+// Putting things back, and reading a project beside its figurine.
+const open = async (page: Page, url: string) => { await page.goto(url); await page.waitForFunction(() => window.__READY === true) }
+const state = (page: Page) => page.evaluate(() => window.__STAGE!.state())
+const middle = async (page: Page, id: string) => { const b = (await page.evaluate(i => window.__STAGE!.box(i), id))!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+const held = (page: Page) => page.evaluate(() => window.__STAGE!.holding())
+/** What anyone could see of keyboard focus or a highlight. */
+const marks = (page: Page) => page.evaluate(() => ({
+  lines: [...document.querySelectorAll('.hud .spot, .hud .control')].filter(e => (e as HTMLElement).checkVisibility() && (getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(e, '::after').content !== 'none')).length,
+  lit: window.__STAGE!.state().lit, glow: Object.keys(window.__STAGE!.state().glow), word: document.querySelector('.hud .word')!.textContent,
+}))
+const NOTHING = { lines: 0, lit: null, glow: [], word: '' }, EMPTY = { x: 640, y: 60 }
+
+test.describe('put back', () => {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_2'], ['bookshelf', 'book_1']]) for (const way of ['Esc', 'the button', 'Esc after its text', 'the button after its text']) {
+    if (id.startsWith('figurine') && way.includes('text')) continue // there it is always open
+    test(`${id} with a mouse and ${way}: no line, and nothing lit that isn't under the mouse`, async ({ page }) => {
+      await open(page, `/?still=1#${view}`)
+      const p = await middle(page, id)
+      await page.mouse.click(p.x, p.y)
+      expect((await state(page)).held).toBe(id)
+      if (way.includes('text')) {
+        await page.getByRole('button', { name: 'Read' }).click()
+        await page.mouse.move(EMPTY.x, EMPTY.y); await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        expect((await marks(page)).lines).toBe(0)
+      }
+      await page.mouse.move(EMPTY.x, EMPTY.y)
+      if (way.startsWith('Esc')) await page.keyboard.press('Escape'); else await page.getByRole('button', { name: 'Put back' }).click()
+      await expect.poll(async () => (await state(page)).held).toBeNull()
+      expect(await marks(page)).toEqual(NOTHING)
+      await page.mouse.move(EMPTY.x + 5, EMPTY.y)
+      expect(await marks(page)).toEqual(NOTHING)
+    })
+  }
+
+  test('a mouse that rests on the object finds it lit, and one that turns it with the arrow keys is still a mouse', async ({ page }) => {
+    await open(page, '/?still=1#cereal')
+    const p = await middle(page, 'cereal')
+    await page.mouse.click(p.x, p.y); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Escape')
+    await expect.poll(async () => (await state(page)).held).toBeNull()
+    expect(await marks(page)).toEqual({ lines: 0, lit: 'cereal', glow: ['cereal'], word: label('cereal') })
+  })
+
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_1']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
+    await open(page, `/?still=1#${view}`)
+    await page.mouse.move(EMPTY.x, EMPTY.y)
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter')
+    await expect.poll(async () => (await state(page)).held).toBe(id)
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await state(page)).held).toBeNull()
+    expect(await marks(page)).toEqual({ lines: 1, lit: id, glow: [id], word: label(id) })
+    await page.mouse.move(EMPTY.x + 5, EMPTY.y)
+    expect(await marks(page)).toEqual(NOTHING)
+  })
+
+  test('Back, a diploma and the note form leave nothing behind for a mouse', async ({ page }) => {
+    await open(page, '/?still=1#diplomas')
+    const p = await middle(page, 'frame_1')
+    await page.mouse.click(p.x, p.y); await expect.poll(async () => (await state(page)).at).toBe('frame_1')
+    await page.mouse.move(EMPTY.x, EMPTY.y); await page.keyboard.press('Escape')
+    await expect.poll(async () => (await state(page)).at).toBeNull()
+    expect(await marks(page)).toEqual(NOTHING)
+    await page.keyboard.press('Escape'); await expect.poll(async () => (await state(page)).view).toBe('hub')
+    expect((await marks(page)).lines).toBe(0)
+    await open(page, '/?still=1&again#door')
+    await page.evaluate(() => window.__STAGE!.activate('slot'))
+    await expect.poll(async () => (await state(page)).at).toBe('slot')
+    const n = await middle(page, 'note'); await page.mouse.click(n.x, n.y)
+    if (!await page.getByRole('dialog').count()) await page.evaluate(() => window.__STAGE!.activate('note'))
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.mouse.move(EMPTY.x, EMPTY.y); await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await marks(page)).toEqual(NOTHING)
+  })
+})
+
+for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figurine and its leaflet at ${width}x${height}`, () => {
+  test.use({ viewport: { width, height } })
+  const leaflet = (page: Page) => page.locator('aside.read')
+
+  test('it stands in the left half and its text is always there on the right, without Read or Close', async ({ page }) => {
+    for (const [i, project] of projects.entries()) {
+      await open(page, `/?still=1&hold=figurine_${i + 1}&n=${i}#figurines`)
+      await expect(leaflet(page).getByRole('heading')).toHaveText(project.name)
+      await expect(leaflet(page)).toContainText(project.about)
+      await expect(page.getByRole('button', { name: /^(Read|Close)$/ })).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const text = (await leaflet(page).boundingBox())!
+      expect(text.x).toBeGreaterThanOrEqual(width / 2); expect(text.x + text.width).toBeLessThanOrEqual(width); expect(text.y).toBeGreaterThanOrEqual(0); expect(text.y + text.height).toBeLessThanOrEqual(height)
+      const b = (await held(page))!
+      expect(Math.abs(b.x + b.width / 2 - width / 4)).toBeLessThan(width * .04)
+      for (const c of await page.locator('.hud .control:visible').all()) { const k = (await c.boundingBox())!; expect(k.x + k.width <= text.x || k.y >= text.y + text.height || k.y + k.height <= text.y).toBe(true) }
+    }
+  })
+
+  test('at every angle and as near as it comes, it stays clear of the text and in the picture', async ({ page }) => {
+    for (const id of ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']) {
+      await open(page, `/?still=1&hold=${id}&n=${id}#figurines`)
+      const text = (await leaflet(page).boundingBox())!
+      await page.mouse.move(width / 4, height / 2)
+      for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -400)
+      for (const [x, y] of [[0, 0], [45, 0], [45, 0], [45, 0], [45, 0], [0, 45], [0, 45], [30, 45], [60, 45], [45, -30], [45, 60]]) {
+        await page.evaluate(([x, y]) => window.__STAGE!.turn(x, y), [x, y]); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+        const b = (await held(page))!
+        expect(b.x + b.width).toBeLessThan(text.x); expect(b.x).toBeGreaterThanOrEqual(-1)
+      }
+    }
+  })
+
+  test('it turns freely while the text is scrolled, marked and followed, and a drag in the text never turns it', async ({ page }) => {
+    await open(page, '/?still=1&hold=figurine_1#figurines')
+    const angle = async () => (await state(page)).angle, x = width / 4, y = height / 2
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 4 }); await page.mouse.up()
+    expect(await angle()).toBeGreaterThan(30)
+    await expect(leaflet(page)).toBeVisible()
+    const was = await angle(), p = (await leaflet(page).locator('.about').boundingBox())!
+    await page.mouse.move(p.x + 24, p.y + p.height / 2); await page.mouse.down(); await page.mouse.move(p.x + 200, p.y + p.height / 2, { steps: 5 }); await page.mouse.up()
+    expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(5)
+    await page.mouse.wheel(0, 200)
+    if (height < 500) await expect.poll(() => leaflet(page).locator('.print').evaluate(e => e.scrollTop)).toBeGreaterThan(20)
+    expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_1')
+    const [popup] = await Promise.all([page.waitForEvent('popup'), leaflet(page).getByRole('link', { name: 'Code' }).click()]); await popup.close()
+    expect((await state(page)).held).toBe('figurine_1')
+  })
+
+  for (const way of ['Esc', 'Put back', 'a press on the empty room']) test(`${way} puts it back, and the leaflet leaves with it`, async ({ page }) => {
+    await open(page, '/?still=1&hold=figurine_1#figurines')
+    await page.mouse.click(width / 4, height / 2) // a click on the figurine itself does nothing
+    expect((await state(page)).held).toBe('figurine_1')
+    if (way === 'Esc') await page.keyboard.press('Escape'); else if (way === 'Put back') await page.getByRole('button', { name: way }).click(); else await page.mouse.click(width * .47, 20)
+    await expect.poll(async () => (await state(page)).held).toBeNull()
+    await expect(leaflet(page)).toHaveCount(0)
+  })
+
+  test('by keyboard: arrows turn it, but scroll the text when that has the focus', async ({ page }) => {
+    await open(page, '/?still=1#figurines')
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Put back' })).toBeFocused()
+    await page.keyboard.press('ArrowRight', { delay: 60 }); await expect.poll(async () => (await state(page)).angle).toBeGreaterThan(1)
+    const was = (await state(page)).angle
+    await leaflet(page).getByRole('region').focus(); await page.keyboard.press('ArrowDown', { delay: 60 })
+    expect((await state(page)).angle).toBe(was)
+  })
+})
+
+test.describe('a figurine on a standing phone', () => {
+  test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
+
+  test('a drag turns it and never opens the text, a tap opens it, and it closes', async ({ page }) => {
+    await open(page, '/?still=1&hold=figurine_2#figurines')
+    await expect(page.locator('.hud .word')).toHaveText(lines.turn)
+    await expect(page.locator('.read')).toHaveCount(0)
+    const read = (await page.getByRole('button', { name: 'Read' }).boundingBox())!; expect(read.width).toBeLessThanOrEqual(1) // for screen readers only
+    const cdp = await page.context().newCDPSession(page), touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    await touch('touchStart', 200, 450); for (let i = 1; i <= 6; i++) await touch('touchMove', 200 + i * 15, 450); await touch('touchEnd')
+    expect((await state(page)).angle).toBeGreaterThan(25)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await touch('touchStart', 206, 450); await page.waitForTimeout(600); await touch('touchEnd') // still, but not short
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.touchscreen.tap(206, 450)
+    const dialog = page.getByRole('dialog', { name: projects[1].name })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toHaveCount(0); expect((await state(page)).held).toBe('figurine_2')
+    await page.getByRole('button', { name: 'Put back' }).click()
+    await expect.poll(async () => (await state(page)).held).toBeNull()
+    expect(await marks(page)).toMatchObject({ lines: 0, lit: null, glow: [] })
+  })
+
+  test('the line about tapping comes once on a device', async ({ page }) => {
+    await open(page, '/?still=1&hold=figurine_1#figurines'); await expect(page.locator('.hud .word')).toHaveText(lines.turn)
+    await page.reload(); await page.waitForFunction(() => window.__READY === true)
+    expect((await state(page)).held).toBe('figurine_1'); await expect(page.locator('.hud .word')).toBeEmpty()
+  })
+
+  test('turned on its side the open text becomes the leaflet beside it, and back', async ({ page }) => {
+    await open(page, '/?still=1&hold=figurine_1#figurines')
+    await page.touchscreen.tap(206, 450); await expect(page.getByRole('dialog')).toBeVisible()
+    await page.setViewportSize({ width: 915, height: 412 })
+    await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('aside.read')).toBeVisible()
+    await page.setViewportSize({ width: 412, height: 915 }); await expect(page.locator('aside.read')).toHaveCount(0)
+  })
+
+  test('in the room, things fill at least 60% of the height at every resting place', async ({ page }) => {
+    await open(page, '/?still=1#hub')
+    for (const [slide, all] of ([[0, ['prop:frames', 'prop:bookcase']], [1, ['curtains', 'prop:radiator']], [2, ['prop:calendar', 'prop:desk']], [3, ['prop:figurine_2', 'prop:tv_stand']]] as [number, string[]][])) {
+      const part = await page.evaluate(([slide, all]) => {
+        window.__STAGE!.look({ slide: slide as number })
+        const b = (all as string[]).map(n => window.__STAGE!.outline(n)!)
+        return (Math.min(innerHeight, Math.max(...b.map(b => b.y + b.height))) - Math.max(0, Math.min(...b.map(b => b.y)))) / innerHeight
+      }, [slide, all] as const)
+      console.log(`hub, resting place ${slide}: ${all.join(' to ')} fill ${Math.round(part * 100)}% of the height`)
+      expect(part).toBeGreaterThanOrEqual(.6)
+    }
+  })
+})
+
+test('the site, its links and the CV have their own names', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle("Rustam's Apartment")
+  for (const p of ['og:title', 'og:site_name']) await expect(page.locator(`meta[property="${p}"]`)).toHaveAttribute('content', "Rustam's Apartment")
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /^Rustam Charles Nurgushev, Full-Stack Software Engineer/)
+  await expect(page.locator('h1')).toHaveText('Rustam Charles Nurgushev, Full-Stack Software Engineer')
+  await page.goto('/cv'); await expect(page).toHaveTitle('Rustam Charles Nurgushev, Full-Stack Software Engineer')
+})

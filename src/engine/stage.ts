@@ -15,6 +15,7 @@ import { createSound } from './sound'
 const FINE: Partial<Record<ViewId, string>> = { calendar: 'prop:calendar', noticeboard: 'prop:noticeboard' } // what is read there, drawn in the screen's own pixels
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
+const TAP = 350 // ms a press on a held thing may last and still be a tap
 const QUICK = 300 // ms after the last mouse move in which a press still means what was lit then
 const LAMP = 60 // seconds the stairwell light stays on
 const FLING = .2 // seconds a swipe is thought to run on, to tell which resting place it means
@@ -53,7 +54,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   const pipe = createPipeline(renderer, opts.edges, calm), camera = new PerspectiveCamera(50, 1, .05, 20)
   const sound = createSound()
-  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm), leaf = createLeaf(renderer, calm)
+  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm, () => !!held?.id.startsWith('figurine') && !portrait()), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm), leaf = createLeaf(renderer, calm)
 
   let view: StageView | null = null, close: Extract<Spot, { does: 'close' }> | null = null, held: Spot | null = null
   let lit: Spot | null = null, under: Spot | null = null
@@ -170,7 +171,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   function letGo() {
     if (!held) return
     shadows(view!, held.id, true)
-    held = null; busy = false; hud.held(null)
+    held = null; busy = false; hud.held(null); rest()
   }
 
   /** On the way from a pose to where the view wants to be. */
@@ -295,7 +296,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     resetTurn() { inspect.reset(); dirty = true },
     putBack() {
       if (!held || busy) return
-      busy = true; dirty = true; shake(0)
+      busy = true; dirty = true; shake(0); hud.putting()
       void inspect.putBack().then(() => { if (held) { sound.play(`${stuff(held.id)}_down`); letGo(); draw() } })
     },
     back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' || view.off ? '#door' : '#hub' },
@@ -343,14 +344,21 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   // ---------- pointer ----------
   // Presses live on the canvas, so the HUD's own buttons above it never turn or put back anything.
-  type Press = { /** What was under it when it went down. */ on: Spot | null; x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number; /** Where the room stood then. */ slid: number }
+  type Press = { /** What was under it when it went down. */ on: Spot | null; x: number; y: number; x0: number; y0: number; far: boolean; vx: number; vy: number; t: number; /** When it went down. */ t0: number; /** Where the room stood then. */ slid: number }
   const down = new Map<number, Press>()
   let pinch = 0, tapAt = 0, aimed: { on: Spot | null; x: number; y: number; t: number } | null = null
   const at = (x: number, y: number, touch: boolean) => (view && !held && still() ? (aim(), pick(view.scene, camera, spots(), x, y, W, H, touch)) : null)
   const find = (e: PointerEvent) => at(e.clientX, e.clientY, e.pointerType !== 'mouse')
   const over = (s: Spot | null) => { if (s !== under || (s && lit !== s)) { under = s; light(s) } }
-  /** The view moved under a resting mouse. Only a change counts, so keyboard focus keeps its light. */
-  function rest() { if (mouse && !down.size && still()) { const s = at(mouse.x, mouse.y, false); if (s !== under) over(s) } }
+  /** The view moved under a resting mouse, or something that lay over it is gone. An object with keyboard focus keeps its light. */
+  function rest() {
+    if (!mouse || down.size || !still() || document.activeElement?.classList.contains('spot')) return
+    const s = document.elementFromPoint(mouse.x, mouse.y) === canvas ? at(mouse.x, mouse.y, false) : null
+    if (s !== under) over(s)
+  }
+  addEventListener('pointermove', e => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null }, true)
+  document.documentElement.addEventListener('pointerleave', () => { mouse = null })
+  document.addEventListener('close', rest, true) // a dialog
   const spread = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
 
   canvas.addEventListener('pointerdown', e => {
@@ -362,13 +370,12 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     canvas.setPointerCapture(e.pointerId)
     // The view starts to lean the moment the mouse moves, so a quick click means what the mouse was moved to.
     const quick = !touched && aimed && aimed.x === e.clientX && aimed.y === e.clientY && performance.now() - aimed.t < QUICK ? aimed.on : null
-    down.set(e.pointerId, { on: held || stopped ? null : quick ?? find(e), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: stopped, vx: 0, vy: 0, t: e.timeStamp, slid })
+    down.set(e.pointerId, { on: held || stopped ? null : quick ?? find(e), x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, far: stopped, vx: 0, vy: 0, t: e.timeStamp, t0: e.timeStamp, slid })
     if (!held) { if (touched) over(down.get(e.pointerId)!.on); return }
     inspect.stop()
     if (down.size === 2) { pinch = spread(); down.forEach(p => { p.far = true }) }
   })
   canvas.addEventListener('pointermove', e => {
-    mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null
     const p = down.get(e.pointerId), dx = p ? e.clientX - p.x : 0, dy = p ? e.clientY - p.y : 0
     if (p) {
       const dt = Math.max(1, e.timeStamp - p.t) / 1000
@@ -403,6 +410,11 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (held) {
       if (!p || down.size) return
       // Coast only if it was still moving when let go. Two quick taps turn it back to the front.
+      if (!p.far && e.type === 'pointerup' && held.id.startsWith('figurine')) {
+        const on = inspect.hit(p.x0, p.y0, W, H, e.pointerType !== 'mouse')
+        if (!portrait() && !on) return stage.putBack() // a press on the empty room
+        if (portrait()) { if (on && e.timeStamp - p.t0 < TAP) hud.tapped(); return }
+      }
       if (p.far) { tapAt = 0; if (e.timeStamp - p.t < 60) inspect.coast(p.vx, p.vy) } else if (e.timeStamp - tapAt < 320) { tapAt = 0; stage.resetTurn() } else tapAt = e.timeStamp
       return
     }
@@ -413,7 +425,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (s.href && (e.ctrlKey || e.metaKey)) window.open(s.href, '_blank', 'noopener'); else stage.activate(s.id)
   }
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up)
-  canvas.addEventListener('pointerleave', e => { mouse = null; if (e.pointerType === 'mouse' && !down.size && !held) over(null) })
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !down.size && !held) over(null) })
   canvas.addEventListener('wheel', e => { if (held) { e.preventDefault(); inspect.zoomBy(Math.exp(-e.deltaY * .0012)); dirty = true } }, { passive: false })
 
   // ---------- time ----------
@@ -535,6 +547,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     },
     /** For tests: what lies under a point, how a thing lies in the picture, and the colours of the highlights. */
     under: (x: number, y: number) => { aim(); return names(view!.scene, camera, x, y, W, H) },
+    holding: () => inspect.box(W, H),
     outline: (name: string) => { const o = view?.scene.getObjectByName(name); aim(); return o ? bounds(o, camera, W, H) : null },
     colours: () => Object.fromEntries((view?.spots ?? []).map(s => [s.id, s.colour])),
     state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, glow: Object.fromEntries([...glow].map(([s, l]) => [s.id, l])), held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, sweep: !!sweep, shift: pipe.shift(), pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov, tv: (view?.tv ?? home?.tv)?.state() ?? null, at: close?.id ?? null }),

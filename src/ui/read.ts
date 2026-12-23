@@ -22,6 +22,16 @@ export function openRead(root: HTMLElement, id: string) {
   d.showModal()
 }
 
+/** The leaflet of a held figurine, open beside it. Part of the page, not a dialog: turning the figurine goes on while this is read. */
+export function openBeside(root: HTMLElement, id: string) {
+  const a = document.createElement('aside')
+  a.className = `read figurine beside ${id}`
+  a.setAttribute('aria-labelledby', 'read-title')
+  a.innerHTML = leaflet(Number(id.at(-1)), false)
+  root.append(a)
+  return a
+}
+
 const CLOSE = '<button type="button">Close</button>'
 const SCROLLS = 'tabindex="0" role="region" aria-labelledby="read-title"'
 
@@ -57,12 +67,12 @@ const TOYS = [
 ]
 
 /** The folded leaflet that came with the toy. */
-function leaflet(n: number) {
+function leaflet(n: number, closes = true) {
   const p = projects[n - 1]
   if (!p) return ''
   const link = (url: string, label: string) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}<span class="vh"> (opens in a new tab)</span></a>`
   return `
-    <header><h2 id="read-title">${esc(p.name)}</h2>${CLOSE}</header>
+    <header><h2 id="read-title">${esc(p.name)}</h2>${closes ? CLOSE : ''}</header>
     <div class="print" ${SCROLLS}>
       <p class="about">${esc(p.about)}</p>
       ${p.worthKnowing ? `<p class="fold"><b>Worth knowing:</b> ${esc(p.worthKnowing)}</p>` : ''}

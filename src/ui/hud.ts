@@ -1,12 +1,13 @@
-import { diplomas, identity, names, notes } from '../content/content'
+import { diplomas, identity, lines, names, notes } from '../content/content'
 import type { Hotspot, MountHud, ViewId } from '../types'
 import { mountCalendar } from './calendar'
 import { mountDesktop } from './desktop'
 import './hud.css'
 import { openNote } from './note'
-import { openRead } from './read'
+import { openBeside, openRead } from './read'
 
 const SPEED = 130 // degrees a second while a key or button is held down
+const TOLD = 'knows-tap' // on this device the line about tapping has been shown
 const STEP = 30 // degrees for one press of a turn button
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
@@ -144,14 +145,33 @@ export const mountHud: MountHud = (root, stage) => {
   // The camera leaves before the engine has a new view to name.
   addEventListener('hashchange', () => { if (location.hash !== '#calendar') leaf.hidden = true })
   const reading = () => document.querySelector('dialog[open]') !== null
-  const openText = () => { if (inHand && !reading()) { release(); stage.sound.play('page'); openRead(root, inHand.id) } }
+  /** On a wide screen the leaflet stands beside the figurine as long as it is held. On a standing phone a tap opens it. */
+  let beside: HTMLElement | null = null
+  function unfold() {
+    const toy = !!inHand?.id.startsWith('figurine'), wide = toy && innerWidth >= innerHeight
+    if (wide && !beside) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+    if (!wide) { beside?.remove(); beside = null } else beside ??= openBeside(root, inHand!.id)
+    el.classList.toggle('split', wide)
+    read.hidden = wide; read.classList.toggle('quiet', toy) // still there for keyboards and screen readers
+  }
+  addEventListener('resize', () => { if (inHand) unfold() })
+  const openText = () => { if (inHand && !reading() && !beside) { release(); stage.sound.play('page'); openRead(root, inHand.id) } }
   read.onclick = openText
-  find('[data-do=put]').onclick = () => stage.putBack()
+  const put = find('[data-do=put]')
+  put.onclick = () => stage.putBack()
   back.onclick = () => stage.back()
 
-  addEventListener('pointerdown', () => { byKey = false }, true)
+  // Only Tab, or an arrow or Enter on a focused object, makes someone a keyboard user. Any movement or press of the mouse ends it, with its line and its light.
+  const keyboard = (on: boolean) => { byKey = on; el.classList.toggle('mouse', !on); if (!on && [...buttons.values()].includes(document.activeElement as HTMLElement)) (document.activeElement as HTMLElement).blur() }
+  let pointer = ''
+  for (const type of ['pointerdown', 'pointermove'] as const) addEventListener(type, e => {
+    // Browsers also send a move when only the page under the mouse has changed.
+    const at = `${e.clientX} ${e.clientY}`
+    if (type === 'pointerdown' || at !== pointer) keyboard(false)
+    pointer = at
+  }, true)
   addEventListener('keydown', e => {
-    byKey = true
+    if (e.key === 'Tab' || ((e.key === 'Enter' || KEYS[e.key]) && (document.activeElement as HTMLElement).classList.contains('spot'))) keyboard(true)
     if (playing && (e.key === 'Tab' || document.activeElement === sound)) return // the sound switch works at any time
     if (playing || (e.repeat && e.key === spent)) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return // the browser's own keys
@@ -161,6 +181,7 @@ export const mountHud: MountHud = (root, stage) => {
       return
     }
     if (reading() || e.ctrlKey || e.metaKey || e.altKey) return
+    if (beside?.contains(document.activeElement) && e.key !== 'Escape') return // scrolling the text
     // The press that picks something up must not go on to read it when the key repeats.
     if (e.repeat && !KEYS[e.key]) { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(); return }
     if (e.key === 'Escape') {
@@ -210,11 +231,17 @@ export const mountHud: MountHud = (root, stage) => {
       spots.hidden = !!spot; hold.hidden = !spot
       back.hidden = !!spot || !canGoBack // Put back does that job while something is held
       layer.classList.toggle('holding', !!spot)
-      if (spot) { hold.setAttribute('aria-label', spot.name); (byKey ? read : hold).focus({ preventScroll: true }) }
+      unfold()
+      if (spot) { hold.setAttribute('aria-label', spot.name); (!byKey ? hold : beside ? put : read).focus({ preventScroll: true }) }
       // Back to the object for the keyboard. With a mouse that would leave it lit for no reason.
       else if (was && byKey) buttons.get(was.id)?.focus({ preventScroll: true })
       show()
+      if (!spot || beside || !read.classList.contains('quiet')) return
+      try { if (localStorage.getItem(TOLD)) return; localStorage.setItem(TOLD, '1') } catch { /* private window: told every time */ }
+      say(lines.turn)
     },
+    putting() { beside?.classList.add('leaving') },
+    tapped: openText,
     moved,
     intro(on) {
       playing = on; layer.hidden = on

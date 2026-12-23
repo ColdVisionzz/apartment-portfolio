@@ -44,6 +44,10 @@ export interface Hud {
   view(id: ViewId, canBack: boolean): void
   highlight(spot: Hotspot | null): void
   held(spot: Hotspot | null): void
+  /** It is on its way back to its place. */
+  putting(): void
+  /** A held thing was tapped, on a standing phone. */
+  tapped(): void
   /** A diploma is close (its spot id), or no longer. */
   close(id: string | null): void
   /** The visitor wants to write a note for the letter slot. */

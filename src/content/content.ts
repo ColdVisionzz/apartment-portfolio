@@ -113,6 +113,7 @@ export const label = (id: string) => [names[id as keyof typeof names], purposes[
 
 /** Dry lines for things that never light up, but answer a click. */
 export const lines = {
+  turn: 'Tap to read, drag to turn',
   loading: (percent: number) => `It rattles. ${Math.floor(percent)}% loaded.`,
   radiator: "It's warm. That's all it does.",
   curtains: 'They came with the place.',

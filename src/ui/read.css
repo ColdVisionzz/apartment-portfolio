@@ -78,3 +78,9 @@
 .read.figurine svg .cut{stroke:#dcd6c2;stroke-width:2.5}
 .read.figurine svg .hole{fill:#dcd6c2}
 @media (max-width:30rem){.read.figurine header,.read.figurine .print>*{padding-left:1.125rem}.read.figurine .series{gap:.625rem}}
+/* Beside the figurine on a wide screen, in the middle of the right half and clear of the words in the corner. */
+.read.beside{position:absolute;display:flex;flex-direction:column;pointer-events:auto;left:75%;top:calc(50% - 1rem);transform:translate(-50%,-50%);margin:0;width:min(35rem,calc(50% - 1.5rem));max-height:calc(100% - 6rem);letter-spacing:normal;animation:unfold .35s ease-out}
+.read.beside.leaving{opacity:0;transition:opacity .3s}
+@keyframes unfold{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.read.beside{animation:none;transition:none}}
+@media (max-height:31.25rem){.read.beside{top:.75rem;transform:translateX(-50%);max-height:calc(100% - 4.5rem);font-size:1.0625rem}.read.beside header{padding-block:.375rem}.read.beside .print>*{padding-block:.75rem}}

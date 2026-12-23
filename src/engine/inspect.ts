@@ -1,19 +1,21 @@
-import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type Material, type Object3D, type WebGLRenderer } from 'three'
+import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type Material, type Object3D, type WebGLRenderer } from 'three'
 import { HELD, LOW } from '../render/style'
 import type { Assets } from './assets'
+import { bounds } from './pick'
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
-const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), rad = Math.PI / 180
+const FINGER = 22, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), rad = Math.PI / 180
 
-/** Holding an object. Drawn in its own pass at full resolution, on top of the finished room. Shared by everything that can be held. */
-export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boolean) {
+/** Holding an object. Drawn in its own pass at full resolution, on top of the finished room. Shared by everything that can be held.
+ *  `beside`: its text stands to the right of it, so it has the left half to itself. */
+export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boolean, beside: () => boolean) {
   const scene = new Scene(), camera = new PerspectiveCamera(HELD.fov, 1, .02, 20)
   const key = new DirectionalLight('#fffaf0', HELD.key * Math.PI); key.position.set(-.5, .8, 1.5)
   scene.add(new AmbientLight('#fffaf0', HELD.ambient * Math.PI), key)
 
   let source: Object3D | null = null, pivot: Object3D | null = null
   let lift = 0, goal = 0, zoom = 1, reset = false, done: (() => void) | null = null
-  const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), start = { pos: new Vector3(), q: new Quaternion() }
+  const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), start = { pos: new Vector3(), q: new Quaternion() }, points: Vector3[] = [], p = new Vector3(), ray = new Raycaster()
 
   const rotate = (dx: number, dy: number) => {
     // About the screen's own axes, applied last: no poles, no stops.
@@ -23,8 +25,11 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     if (!pivot) return
     const { fill, rise } = innerWidth > innerHeight && innerHeight <= LOW ? HELD.low : HELD
     const t = smooth(lift), half = Math.tan(HELD.fov / 2 * rad)
-    const far = Math.max(size.y / fill, size.x / HELD.fillWidth / camera.aspect) / 2 / half + size.z / 2
-    pivot.position.lerpVectors(start.pos, new Vector3(0, rise * 2 * half * far / zoom, -far / zoom), t)
+    const room = camera.aspect * (beside() ? .5 : 1), far = Math.max(size.y / fill, size.x / HELD.fillWidth / room) / 2 / half + size.z / 2
+    let away = far / zoom
+    // However it is turned and however close it comes, no corner of it reaches the text.
+    if (beside()) for (const q of points) { p.copy(q).applyQuaternion(turn); away = Math.max(away, Math.abs(p.x) / (half * room * HELD.beside) + p.z) }
+    pivot.position.lerpVectors(start.pos, new Vector3(0, rise * 2 * half * away, -away), t)
     pivot.quaternion.slerpQuaternions(start.q, turn, t)
   }
 
@@ -50,6 +55,10 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       box.setFromObject(copy); box.getCenter(centre); box.getSize(size)
       copy.position.sub(centre)
       pivot = new Group().add(copy); scene.add(pivot)
+      points.length = 0
+      const seen = new Set<string>()
+      copy.updateMatrixWorld()
+      copy.traverse(o => { const at = o instanceof Mesh && o.geometry.attributes.position; if (at) for (let i = 0; i < at.count; i++) { const v = new Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld), id = v.toArray().map(n => n.toFixed(3)).join(); if (!seen.has(id)) { seen.add(id); points.push(v) } } })
 
       // Where it stands now, seen from this narrower lens: same place on screen, further away.
       const m = new Matrix4().multiplyMatrices(main.matrixWorldInverse, object.matrixWorld), s = new Vector3()
@@ -81,9 +90,22 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     },
     render(aspect: number) {
       if (!pivot) return
-      camera.aspect = aspect; camera.updateProjectionMatrix(); place()
+      camera.aspect = aspect
+      if (beside()) camera.setViewOffset(aspect, 1, smooth(lift) * .25 * aspect, 0, aspect, 1); else camera.clearViewOffset() // to the middle of the left half
+      camera.updateProjectionMatrix(); place()
       renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
     },
+    /** Whether it lies at (x, y) in CSS px, or a fingertip beside it. */
+    hit(x: number, y: number, w: number, h: number, touch: boolean) {
+      if (!pivot) return false
+      pivot.updateMatrixWorld(true)
+      return [[0, 0], ...(touch ? Array.from({ length: 12 }, (_, i) => [Math.cos(i / 6 * Math.PI) * FINGER, Math.sin(i / 6 * Math.PI) * FINGER]) : [])].some(([dx, dy]) => {
+        ray.setFromCamera(new Vector2((x + dx) / w * 2 - 1, 1 - (y + dy) / h * 2), camera)
+        return ray.intersectObject(pivot!, true).length > 0
+      })
+    },
+    /** For tests: where it is on the screen. */
+    box: (w: number, h: number) => { pivot?.updateMatrixWorld(true); return pivot && bounds(pivot, camera, w, h) },
     /** For tests: how far the object is turned from its front, in degrees. */
     get angle() { return 2 * Math.acos(Math.min(1, Math.abs(turn.w))) / rad },
   }
