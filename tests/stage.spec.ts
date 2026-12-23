@@ -795,7 +795,7 @@ test('the job books stand in order of time from left to right, and the keyboard 
 
 /** The table in NOTES.md, round three. */
 const TABLE = { door: { handle: ['Door', '(Come In)'], cv: ['Paper', '(CV)'], slot: ['Letter Slot', '(Leave a Note)'], light: ['Light', '(On and Off)'] },
-  hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'], calendar: ['Calendar', '(GitHub Activity)'] }, calendar: { page: ['Turn the page', ''] },
+  hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'], calendar: ['Calendar', '(GitHub Activity)'] }, calendar: { page: ['', ''] },
   bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_2: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-line names at ${width}x${height}: as in the table, the second smaller and softer, whole and clear of the buttons`, async ({ page }) => {
   await page.setViewportSize({ width, height })
@@ -807,7 +807,7 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-l
       const now = await page.evaluate(() => {
         const w = document.querySelector<HTMLElement>('.hud .word')!, s = w.querySelector('small'), b = w.getBoundingClientRect(), under = s?.getBoundingClientRect()
         const near = [...document.querySelectorAll('.hud .control')].filter(c => (c as HTMLElement).offsetParent).some(c => { const r = c.getBoundingClientRect(); return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top })
-        return { first: w.firstChild!.textContent, second: s?.textContent ?? '', lower: !under || under.top > b.top + 8, smaller: !s || parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(w).fontSize), softer: !s || getComputedStyle(s).color !== getComputedStyle(w).color, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, near }
+        return { first: w.firstChild?.textContent ?? '', second: s?.textContent ?? '', lower: !under || under.top > b.top + 8, smaller: !s || parseFloat(getComputedStyle(s).fontSize) < parseFloat(getComputedStyle(w).fontSize), softer: !s || getComputedStyle(s).color !== getComputedStyle(w).color, inside: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, near }
       })
       expect(now, `${view} ${id}`).toEqual({ first, second, lower: true, smaller: true, softer: true, inside: true, near: false })
     }

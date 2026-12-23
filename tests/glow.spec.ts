@@ -52,7 +52,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
         if (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', p)) continue // one of the page's own controls
         await page.mouse.move(p.x, p.y)
         const now = await page.evaluate(() => { const { lit, glow } = window.__STAGE!.state(); return { lit, glow: Object.keys(glow), word: document.querySelector('.hud .word')!.textContent, cursor: document.querySelector('canvas')!.style.cursor } })
-        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: [p.owner], word: label(p.owner), cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
+        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: [p.owner], word: p.owner === 'page' ? '' : label(p.owner), cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
         walked++
       }
       await page.mouse.move(-1, -1)
