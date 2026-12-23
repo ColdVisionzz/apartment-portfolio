@@ -1,4 +1,4 @@
-# Apartment portfolio
+# Rustam's Apartment
 
 Rustam's portfolio as a first-person point and click scene. You stand outside the door of an apartment in a Swedish concrete housing block, and the objects you find are his work. Point at something to light it up and click to look closer. The cereal box, the books and the figurines can be picked up, turned and read.
 

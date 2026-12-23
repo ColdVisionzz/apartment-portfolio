@@ -72,6 +72,9 @@ export const page = (title: string, description: string, body: string) => `<!doc
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
+<meta property="og:site_name" content="Rustam's Apartment">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
 <link rel="icon" href="data:,">
 <style>${css}</style>
 </head>
@@ -111,5 +114,5 @@ export function cvText(top = 1): { head: string; body: string } {
 
 export function renderCv(): string {
   const { name, title, city } = identity, { head, body } = cvText()
-  return page(`CV: ${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`)
+  return page(`${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`)
 }
