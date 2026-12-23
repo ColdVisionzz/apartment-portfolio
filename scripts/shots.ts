@@ -61,7 +61,7 @@ if (!views.length) { console.error(`--only: no view "${only}". Views: ${all.join
 if (flag('edges')) {
   // The clear colour is magenta, so a single magenta pixel means the set has an edge in view.
   // 90 degrees are more than any view allows: the stage stops at its own limits.
-  const leans: Look[] = [-90, 0, 90].flatMap(yaw => [-2, 2].map(pitch => ({ yaw, pitch }))), slides = [0, .5, 1, 1.5, 2].flatMap(slide => leans.map(l => ({ ...l, slide })))
+  const leans: Look[] = [-90, 0, 90].flatMap(yaw => [-2, 2].map(pitch => ({ yaw, pitch }))), slides = [0, .5, 1, 1.5, 2, 2.5, 3].flatMap(slide => leans.map(l => ({ ...l, slide })))
   const intro: Look[] = Array.from({ length: 21 }, (_, i) => ({ intro: i / 20 }))
   await pool(views.flatMap(v => [[412, 915], [360, 640], [1440, 900], [1680, 720], [915, 412], [740, 360], [1024, 1000]].map(([w, h]) => async () => {
     const name = `${v}-${w}x${h}`, { page } = await open(name, w, h, 'edges=1', v)
@@ -91,7 +91,7 @@ if (flag('edges')) {
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
     ...['slot', 'handle', 'light', 'noticeboard'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
     ...['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
-    ...[['hub', 'left', 0], ['hub', 'right', 2], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts in the middle, the others at the left
+    ...[['hub', 'left', 0], ['hub', 'window', 1], ['hub', 'right', 3], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts at the desk, the others at the left
     ...all.map(v => ({ name: `${v}-day`, v, query: 'time=day', size: lying })),
     { name: 'door-close', v: 'door', size: lying, near: 'slot' }, { name: 'cereal-held-front', v: 'cereal', query: 'hold=cereal', size: lying }, { name: 'diplomas-close-2', v: 'diplomas', size: lying, near: 'frame_2' },
     { name: 'bookshelf-held-front', v: 'bookshelf', query: 'hold=book_1', size: lying }, { name: 'figurines-held-front', v: 'figurines', query: 'hold=figurine_1', size: lying },

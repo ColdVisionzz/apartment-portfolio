@@ -629,13 +629,13 @@ test.describe('phone', () => {
     const touch = await finger(page), slid = async () => (await state(page)).slid
     const swipe = async (from: number, to: number) => { await touch('touchStart', from, 500); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 500); await touch('touchEnd') }
     const rests = (at: number) => expect.poll(async () => Math.abs(await slid() - at), { message: `rests at ${at}` }).toBeLessThan(.002)
-    await rests(1) // the desk
+    await rests(2) // the desk
+    await swipe(120, 290); await rests(1)
     await swipe(120, 290); await rests(0)
     await swipe(40, 380); await rests(0)
-    await swipe(290, 120); await rests(1)
-    await swipe(290, 120); await rests(2)
-    await swipe(380, 40); await rests(2)
-    await swipe(200, 225); await rests(2) // too little to mean the next one
+    for (const at of [1, 2, 3]) { await swipe(290, 120); await rests(at) }
+    await swipe(380, 40); await rests(3)
+    await swipe(200, 225); await rests(3) // too little to mean the next one
     expect(await state(page)).toMatchObject({ view: 'hub', moving: false, lit: null, glow: {} })
   })
 
@@ -645,11 +645,12 @@ test.describe('phone', () => {
       window.__STAGE!.look({ slide })
       return Object.fromEntries(window.__STAGE!.hotspots().map(({ id }) => { const b = window.__STAGE!.box(id); return [id, b ? (Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x)) / b.width : 0] }))
     }, slide)
-    const left = await seen(0), desk = await seen(1), right = await seen(2)
-    expect(left.bookshelf).toBeGreaterThan(.99); expect(left.window).toBeGreaterThan(.1); expect(left.window).toBeLessThan(.99)
-    for (const id of ['window', 'calendar', 'cereal']) expect(desk[id], id).toBeGreaterThan(.9)
+    const left = await seen(0), middle = await seen(1), desk = await seen(2), right = await seen(3)
+    expect(left.bookshelf).toBeGreaterThan(.99); expect(left.diplomas).toBeGreaterThan(.1)
+    expect(middle.window).toBeGreaterThan(.99); expect(middle.bookshelf).toBeGreaterThan(0); expect(middle.bookshelf).toBeLessThan(.5)
+    for (const id of ['calendar', 'cereal']) expect(desk[id], id).toBeGreaterThan(.99)
     expect(desk.pc).toBeGreaterThan(.55) // the monitor whole; its case stands on the floor behind the TV
-    expect(desk.bookshelf).toBeGreaterThan(0); expect(desk.bookshelf).toBeLessThan(.5); expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)
+    expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)
     for (const id of ['tv', 'figurines']) expect(right[id], id).toBeGreaterThan(.99)
     expect(right.pc).toBeGreaterThan(.1)
   })
@@ -683,9 +684,9 @@ test.describe('phone', () => {
     await page.evaluate(() => { const w = window as unknown as { way: number[] }; w.way = []; const f = () => { const s = window.__STAGE!.state(); if (s.sweep) w.way.push(s.slid); requestAnimationFrame(f) }; f(); window.__STAGE!.activate('handle') })
     await expect.poll(async () => { const s = await state(page); return s.view === 'hub' && !s.sweep && !s.moving }, { timeout: 25_000 }).toBe(true)
     const way = await page.evaluate(() => (window as unknown as { way: number[] }).way), top = way.indexOf(Math.max(...way))
-    expect(way[0]).toBeLessThan(.05); expect(way[top]).toBeGreaterThan(1.95)
+    expect(way[0]).toBeLessThan(.05); expect(way[top]).toBeGreaterThan(2.95)
     way.forEach((v, i) => { if (i) expect(i <= top ? v - way[i - 1] : way[i - 1] - v).toBeGreaterThanOrEqual(-1e-9) }) // there, and back, once
-    expect((await state(page)).slid).toBe(1)
+    expect((await state(page)).slid).toBe(2)
     const start = await page.evaluate(() => performance.now())
     await expect.poll(async () => (await state(page)).sweep, { intervals: [100], timeout: 1000 }).toBe(false)
     expect(start).toBeGreaterThan(0)
@@ -743,7 +744,7 @@ test.describe('phone', () => {
     expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
   })
 
-  for (const [view, last, slide] of [['figurines', 'figurine_4', 2], ['diplomas', 'frame_7', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
+  for (const [view, last, slide] of [['figurines', 'figurine_4', 3], ['diplomas', 'frame_7', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
     await open(page, '/?still=1#hub')
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
     const hub = await camera(page)
