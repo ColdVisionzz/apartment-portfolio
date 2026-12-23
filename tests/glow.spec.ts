@@ -88,9 +88,10 @@ test('every line has its own colour, light, and never the same as what is beside
 })
 
 // ---------- the idle hint ----------
-/** Notes how strongly everything glows, every frame. */
+/** Notes how strongly everything glows, every frame, and when the last input came. */
 const watch = (page: Page) => page.evaluate(() => {
-  const w = window as unknown as { seen: { t: number; glow: Record<string, number> }[] }; w.seen = []
+  const w = window as unknown as { seen: { t: number; glow: Record<string, number> }[]; input: number }; w.seen = []
+  for (const e of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(e, () => { w.input = performance.now() }, true)
   const f = () => { w.seen.push({ t: performance.now(), glow: window.__STAGE!.state().glow }); requestAnimationFrame(f) }; f()
 })
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { t: number; glow: Record<string, number> }[] }).seen)
@@ -98,25 +99,31 @@ const glowing = async (page: Page) => Object.values((await state(page)).glow).fi
 
 for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hint on a computer', () => {
   test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : { viewport: { width: 800, height: 520 } }) // small, so a slow machine keeps time
-  for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 4], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after 5 seconds one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
+  for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 4], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
     await open(page, `/#${view}`)
-    if (!phone) await page.mouse.move(400, 515)
-    const start = await page.evaluate(() => performance.now())
-    await watch(page)
+    await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 }) // loading the rest of the room holds up frames
+    // An input that opens nothing starts the clock. The one before it puts out a hint that came while the page was still loading.
+    const nudge = (x: number) => phone ? page.touchscreen.tap(206, 880) : page.mouse.move(x, 515)
+    await nudge(400)
+    await expect.poll(async () => Object.keys((await state(page)).glow).length).toBe(0)
+    await watch(page); await nudge(401)
+    const start = await page.evaluate(() => (window as unknown as { input: number }).input)
     await expect.poll(() => glowing(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(least)
     await page.waitForTimeout(700)
     const all = await glowing(page)
     expect(await page.locator('.hud .word').textContent()).toBe('') // colours, not words
-    const film = await seen(page), first = new Map<string, number>()
+    const film = await seen(page), counted = film.filter(f => f.t >= start), first = new Map<string, number>()
     let lit: string[] = []
-    for (const { t, glow } of film) {
+    for (const { t, glow } of counted) {
       const now = Object.keys(glow)
       expect(now).toEqual(expect.arrayContaining(lit)) // whatever has come stays
       for (const id of now) if (!first.has(id)) first.set(id, t)
       lit = now
     }
     const times = [...first.values()], gaps = times.slice(1).map((t, i) => t - times[i])
-    expect(times[0] - start).toBeGreaterThan(4200); expect(times[0] - start).toBeLessThan(6500)
+    expect(times[0] - start).toBeGreaterThan(950)
+    // Soon after: no frame later than this is still dark. A slow machine may skip frames, so the first lit one says less.
+    expect(counted.findLast(f => !Object.keys(f.glow).length)!.t - start).toBeLessThan(1200)
     expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(300); expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(600)
     expect(all).toBe(first.size)
     // Input.
@@ -129,14 +136,14 @@ for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hi
 
 test('hint: never while something is held or read, and only where there is a choice', async ({ page }) => {
   await open(page, '/#cereal')
-  await page.waitForTimeout(6500)
+  await page.waitForTimeout(2500)
   expect((await state(page)).glow).toEqual({}) // one thing is no choice
   await open(page, '/?n#bookshelf')
   await page.evaluate(() => window.__STAGE!.activate('book_1'))
-  await page.waitForTimeout(6500)
+  await page.waitForTimeout(2500)
   expect(await state(page)).toMatchObject({ held: 'book_1', glow: {} })
   await page.getByRole('button', { name: 'Read', exact: true }).click()
-  await page.waitForTimeout(6000)
+  await page.waitForTimeout(2500)
   expect((await state(page)).glow).toEqual({})
 })
 
