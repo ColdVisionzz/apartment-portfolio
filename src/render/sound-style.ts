@@ -50,10 +50,32 @@ export const BURST = { volume: .6, time: .34, rise: .015 }
 /** The tube's hum under a clip without sound: mains overtones the speaker lets through, [Hz, strength]. */
 export const HUM = { volume: .05, tones: [[200, 1], [300, .6], [400, .35], [600, .2]] as [number, number][], fade: .15 }
 
+/** What is heard at the window, through the glass. How loud each recording is stands in EFFECTS; the numbers here are factors of that. */
+export const WINDOW = {
+  /** Hz. What the glass lets through, and what is left when snow or fog lies over everything. */
+  glass: 2800, muffled: 450,
+  /** What is left of the music while the visitor stands there. */
+  music: .7,
+  /** Heavy rain everywhere else in the room. */
+  room: .16,
+  /** How quickly it follows when the weather changes, in seconds. */
+  change: 1.2,
+  /** WMO codes that count as heavy rain: heavy rain, also freezing, violent showers and thunder. All other rain is light. */
+  heavy: [65, 67, 82, 95, 96, 99],
+  /** Wind in m/s: from where it is heard, and where it is at its loudest. In between it grows from half. */
+  wind: { from: 8, full: 14 },
+  /** The city: by day, from and until these hours, and what is left of it at night and under snow or fog. */
+  city: { from: 6, until: 21, night: .5, hushed: .35 },
+  /** Birds sing from sunrise until this hour, when the sky is clear or has some clouds (WMO code 2). */
+  morning: 10,
+  /** Seconds, at least and at most: until the first one after coming to the window, and between two. */
+  birds: { first: [2, 9], pause: [12, 45] }, cars: { first: [6, 30], pause: [40, 120] },
+} as const
+
 /** The small sounds. Every recording is brought to the same level (its loudest twentieth of a second at -20 dB, or less for a sharp one), so `volume` says how loud a sound is next to the others.
- *  `loop` goes round and round, `echo` answers in the stairwell, `soon` is needed at the closed door, before the rest is in.
+ *  `loop` goes round and round, `echo` answers in the stairwell, `soon` is needed at the closed door, before the rest is in, and `far` is only heard at the window and loads last, after the music.
  *  A recording with the same name in `assets-raw/audio/` takes over after `npm run audio`. */
-type Small = { volume: number; loop?: true; echo?: true; soon?: true }
+type Small = { volume: number; loop?: true; echo?: true; soon?: true; far?: true }
 const small = <K extends string>(all: Record<K, Small>): Record<K, Small> => all
 export const EFFECTS = small({
   // The front door
@@ -69,6 +91,9 @@ export const EFFECTS = small({
   // Useless things
   rustle: { volume: .15 }, chair: { volume: .16 }, mug: { volume: .16 }, vhs: { volume: .16 },
   sigh: { volume: .25 },
+  // Outside the window
+  rain: { volume: .085, loop: true, far: true }, downpour: { volume: .14, loop: true, far: true }, wind: { volume: .16, loop: true, far: true }, city: { volume: .045, loop: true, far: true },
+  bird: { volume: .1, far: true }, car: { volume: .05, far: true },
 })
 /** How much faster or slower a sound may be each time, so it is never quite the same. */
 export const VARY = .08

@@ -1,9 +1,11 @@
+import { WINDOW } from '../render/sound-style'
+
 export type Time = 'day' | 'dusk' | 'night'
 export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'fog'
 export type Sky = { time: Time; weather: Weather }
 export const TIMES: Time[] = ['day', 'dusk', 'night'], WEATHERS: Weather[] = ['clear', 'cloud', 'rain', 'snow', 'fog']
 /** What /api/weather says, as far as the window cares. */
-export type Answer = { code: number | null; sunrise: string | null; sunset: string | null; state: 'live' | 'stale' | 'none' }
+export type Answer = { code: number | null; /** km/h, as Open-Meteo gives it. */ wind?: number | null; sunrise: string | null; sunset: string | null; state: 'live' | 'stale' | 'none' }
 
 const DUSK = 40, DAY = 1440 // minutes
 const LAT = 59.33, LON = 18.07, rad = Math.PI / 180
@@ -41,4 +43,27 @@ export function sky(answer: Answer | null, now: Date): Sky {
   const rise = minutes(known?.sunrise) ?? about[0], set = minutes(known?.sunset) ?? about[1]
   const near = (m: number) => Math.min(wrap(t - m), wrap(m - t)) <= DUSK
   return { time: near(rise) || near(set) ? 'dusk' : t > rise && t < set ? 'day' : 'night', weather: typeof known?.code === 'number' ? weather(known.code) : 'cloud' }
+}
+
+/** What can be heard at the window: how loud each of these is, 0 to 1, whether birds and cars pass, and how dull the glass makes it, Hz. */
+export type Heard = Record<'rain' | 'downpour' | 'wind' | 'city', number> & { birds: boolean; cars: boolean; glass: number }
+/** A time asked for by name, in minutes past midnight. */
+const NAMED: Record<Time, number> = { day: 12 * 60, dusk: 18 * 60, night: 23 * 60 }
+
+/** The sounds that go with `shown`, what is seen outside. `named` when its time was asked for and isn't now. */
+export function heard(shown: Sky, answer: Answer | null, now: Date, named = false): Heard {
+  const known = answer && answer.state !== 'none' ? answer : null, t = named ? NAMED[shown.time] : stockholm(now), rise = minutes(known?.sunrise) ?? sun(now)[0]
+  // A code only counts for the weather that is shown.
+  const code = typeof known?.code === 'number' && weather(known.code) === shown.weather ? known.code : null
+  const { from, full } = WINDOW.wind, wind = (known?.wind ?? 0) / 3.6, { city } = WINDOW
+  const rain = shown.weather === 'rain', heavy = rain && WINDOW.heavy.some(c => c === code), hushed = shown.weather === 'snow' || shown.weather === 'fog'
+  const day = t >= city.from * 60 && t < city.until * 60, blows = wind >= from
+  return {
+    rain: Number(rain && !heavy), downpour: Number(heavy),
+    wind: blows ? Math.min(1, .5 + .5 * (wind - from) / (full - from)) : 0,
+    city: (day ? 1 : city.night) * (hushed ? city.hushed : 1),
+    birds: (shown.weather === 'clear' || code === 2) && t >= rise && t < WINDOW.morning * 60,
+    cars: !day && !hushed,
+    glass: hushed && !blows ? WINDOW.muffled : WINDOW.glass,
+  }
 }

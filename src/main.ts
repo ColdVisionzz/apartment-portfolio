@@ -2,7 +2,7 @@ import { stockholm, type Activity } from '../server/days'
 import { createStage } from './engine/stage'
 import { mountHud } from './ui/hud'
 import { createViews, isView } from './views'
-import { sky, TIMES, WEATHERS, type Answer } from './world/sky'
+import { heard, sky, TIMES, WEATHERS, type Answer } from './world/sky'
 
 const q = new URLSearchParams(location.search), still = q.has('still')
 
@@ -17,20 +17,23 @@ function start() {
 const stage = window.__STAGE = start(), { assets } = stage
 
 // ---------- the light outside ----------
-let answer: Answer | null = null, heard = 0
+let answer: Answer | null = null, answered = 0
 /** ?time= and ?weather= win. A still picture is a clear day unless they say otherwise. */
 function outside() {
   const now = still ? { time: 'day', weather: 'clear' } as const : sky(answer, new Date())
   return { time: TIMES.find(t => t === q.get('time')) ?? now.time, weather: WEATHERS.find(w => w === q.get('weather')) ?? now.weather }
 }
+/** What goes with it at the window. */
+const listen = () => { const s = outside(); stage.sound.outside(heard(s, answer, new Date(), still || s.time === q.get('time'))) }
+listen()
 const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.calm, still, screen: stage.screen, leaf: stage.leaf })
 async function ask() {
   try {
     const r = await fetch('/api/weather', { signal: AbortSignal.timeout(10_000) })
-    if (r.ok) { answer = await r.json(); heard = Date.now() }
+    if (r.ok) { answer = await r.json(); answered = Date.now() }
   } catch { /* the last answer while it is fresh, then a grey day by the clock */ }
-  if (Date.now() - heard > 3 * 60 * 60_000) answer = null
-  change(outside()); stage.relight()
+  if (Date.now() - answered > 3 * 60 * 60_000) answer = null
+  change(outside()); listen(); stage.relight()
 }
 if (!still) { void ask(); setInterval(ask, 15 * 60_000) }
 

@@ -1,4 +1,5 @@
-import { BURST, DUCK, HUM, MASTER, MUSIC, PLACE, SPEAKER, TICKS } from '../render/sound-style'
+import { BURST, DUCK, HUM, MASTER, MUSIC, PLACE, SPEAKER, TICKS, WINDOW } from '../render/sound-style'
+import type { Heard } from '../world/sky'
 import { createEffects, fetchSounds, isEffect, type Effect } from './effects'
 
 type Point = readonly [x: number, y: number, z: number]
@@ -6,15 +7,16 @@ type Bus = { at: Point; level: GainNode; pan: StereoPannerNode; gain: number; si
 const KEY = 'sound'
 const LATE = 600 // ms a sound may come late, because its file wasn't in yet
 
-/** All sound on the site goes through here: music, TV and the things in the room -> duck -> switch -> limiter. */
+/** All sound on the site goes through here: music, TV, the things in the room and what is outside the window -> duck -> switch -> limiter. */
 export function createSound() {
   let on = true, ducked = false
   try { on = localStorage.getItem(KEY) !== 'off' } catch { /* private window: on every time */ }
   let ctx: AudioContext | null = null, graph: ReturnType<typeof build> | null = null, fx: ReturnType<typeof createEffects> | null = null
   let video: HTMLVideoElement | null = null, routed = false, humming = false
   let meant = -Infinity, inside = -Infinity // when the TV and the music were last meant to be heard, ms
-  /** Where the visitor is: their head, how far they are inside (0 behind the closed door) and how close to sitting at the TV. */
-  let ear: { pos: Point; yaw: number; open: number; sat: number } = { pos: [0, 0, 0], yaw: 0, open: 0, sat: 0 }
+  /** Where the visitor is: their head, how far they are inside (0 behind the closed door), how close to sitting at the TV, and how close to standing at the window. */
+  let ear: { pos: Point; yaw: number; open: number; sat: number; sill: number } = { pos: [0, 0, 0], yaw: 0, open: 0, sat: 0, sill: 0 }
+  let air: Heard | null = null // what can be heard outside
   let song: AudioBufferSourceNode | null = null
   const buses: Bus[] = []
   // Where the things stand that sound by themselves. Null until the room is ready.
@@ -43,10 +45,16 @@ export function createSound() {
     const hum = gain(0); hum.connect(speaker)
     for (const [frequency, strength] of HUM.tones) { const o = new OscillatorNode(c, { frequency }); o.connect(gain(strength)).connect(hum); o.start() }
 
-    // For `state`: each of the three as it goes into the mix, and what really leaves, left and right.
+    // Outside, behind the glass. Heavy rain comes further into the room than the rest.
+    const glass = new BiquadFilterNode(c, { type: 'lowpass', frequency: WINDOW.glass }), pane = gain(0), room = gain(0), out = gain(1)
+    pane.connect(glass); room.connect(glass); glass.connect(out).connect(master)
+    const layer = (to: AudioNode) => { const g = gain(0); g.connect(to); return g }
+    const layers = { rain: layer(pane), downpour: layer(room), wind: layer(pane), city: layer(pane) }
+
+    // For `state`: each of the four as it goes into the mix, and what really leaves, left and right.
     const tap = (n: AudioNode, output = 0) => { const a = new AnalyserNode(c, { fftSize: 32768 }); n.connect(a, output); return a }
     const split = new ChannelSplitterNode(c, { numberOfOutputs: 2 }); level.connect(split)
-    return { music, tv, duck, effects, hall, master, speaker, hum, ears: { music: tap(music), tv: tap(tv), effects: tap(effects), left: tap(split, 0), right: tap(split, 1) } }
+    return { music, tv, duck, effects, hall, master, speaker, hum, glass, pane, room, layers, ears: { music: tap(music), tv: tap(tv), effects: tap(effects), window: tap(out), left: tap(split, 0), right: tap(split, 1) } }
   }
 
   /** Where a bus is heard from here: how loud, and how far to the side. */
@@ -69,12 +77,14 @@ export function createSound() {
   let mixed = ''
   function mix() {
     if (!graph || !fx) return
-    const { open, sat } = ear, t = sat * Math.PI / 2, now = performance.now()
-    if (`${open} ${sat}` !== mixed) {
-      mixed = `${open} ${sat}`
-      slide(graph.music.gain, open * MUSIC.volume * Math.max(MUSIC.beside, Math.cos(t)), PLACE.follow)
+    const { open, sat, sill } = ear, t = sat * Math.PI / 2, now = performance.now()
+    if (`${open} ${sat} ${sill}` !== mixed) {
+      mixed = `${open} ${sat} ${sill}`
+      slide(graph.music.gain, open * MUSIC.volume * Math.max(MUSIC.beside, Math.cos(t)) * (1 + sill * (WINDOW.music - 1)), PLACE.follow)
       slide(graph.tv.gain, open * Math.sin(t), PLACE.follow)
       slide(graph.hall.gain, 1 - open, PLACE.follow)
+      slide(graph.pane.gain, open * sill, PLACE.follow)
+      slide(graph.room.gain, open * Math.max(WINDOW.room, sill), PLACE.follow)
     }
     // The track begins when the door opens, and is let go of once the door has been shut for a moment.
     if (open && on) inside = now
@@ -82,22 +92,40 @@ export function createSound() {
     else if (song && now - inside > FADED) { song.stop(); song = null }
   }
 
+  const LAYERS = ['rain', 'downpour', 'wind', 'city'] as const
+  /** The weather and the city. Each begins when it is first needed. */
+  function blow() {
+    if (!graph || !fx || !air) return
+    for (const name of LAYERS) { if (air[name]) start(name, () => graph!.layers[name]); slide(graph.layers[name].gain, air[name], WINDOW.change) }
+    slide(graph.glass.frequency, air.glass, WINDOW.change)
+  }
+  /** Now and then a bird or a car, while someone stands at the window. */
+  const next = { bird: 0, car: 0 }
+  function pass() {
+    const now = performance.now(), after = ([least, most]: readonly [number, number]) => now + (least + Math.random() * (most - least)) * 1000
+    for (const [name, comes, { first, pause }] of [['bird', air?.birds, WINDOW.birds], ['car', air?.cars, WINDOW.cars]] as const) {
+      if (!ear.sill || !comes || !on || !running() || !fx?.has(name)) next[name] = 0
+      else if (!next[name]) next[name] = after(first)
+      else if (now >= next[name]) { fx.play(name, graph!.pane); next[name] = after(pause) }
+    }
+  }
+
   /** Lets everything be heard, once the browser lets us. A picture whose sound goes to a sleeping context would stand still, so never before. */
   function open() {
     if (!running() || !on) return
     if (video && !routed) { routed = true; ctx!.createMediaElementSource(video).connect(graph!.speaker) }
     if (video) video.muted = false
-    fx ??= createEffects(ctx!, graph!.hall, () => { late(); furnish(); mix() })
+    fx ??= createEffects(ctx!, graph!.hall, () => { late(); furnish(); mix(); blow() })
     fx.unpack(!!places)
-    late(); furnish(); mix()
+    late(); furnish(); mix(); blow()
     slide(graph!.hum.gain, humming ? HUM.volume : 0, HUM.fade)
     if (!document.hidden) slide(graph!.master.gain, MASTER.volume, MASTER.fade)
   }
   /** What always sounds: the stairwell, the strip light, the computer's fan, and now and then the radiator. */
   const going = new Set<string>()
+  const start = (name: Effect, out: () => AudioNode) => { if (!going.has(name) && fx!.has(name)) { going.add(name); fx!.play(name, out()) } }
   function furnish() {
     if (!fx) return
-    const start = (name: Effect, out: () => AudioNode) => { if (!going.has(name) && fx!.has(name)) { going.add(name); fx!.play(name, out()) } }
     start('stairwell', () => graph!.hall)
     if (!places) return
     for (const name of ['hum', 'fan'] as const) if (places[name]) start(name, () => bus(places![name]!).level)
@@ -131,8 +159,10 @@ export function createSound() {
     },
     /** The TV's picture. Its sound goes through the speaker from then on. Calling again changes nothing. */
     tv(element: HTMLVideoElement) { if (video) return; video = element; open() },
-    /** The room is ready, and this is where the things stand that sound by themselves. Only now does the rest load, the music last, and nothing at all while the sound is off. */
+    /** The room is ready, and this is where the things stand that sound by themselves. Only now does the rest load, the window last, and nothing at all while the sound is off. */
     ready(all: Partial<Record<Effect, Point>>) { places = all; if (on) void fetchSounds(true); open() },
+    /** What there is to hear outside from now on. */
+    outside(next: Heard) { air = next; blow() },
     /** One of the small sounds, in `wait` seconds. False if nothing sounds, or not yet. */
     play(name: string, wait = 0): boolean {
       if (!on || !isEffect(name)) return false
@@ -157,15 +187,15 @@ export function createSound() {
     },
     /** The tube's hum, for a clip without sound. */
     hum(next: boolean) { if (next === humming) return; humming = next; if (graph) slide(graph.hum.gain, next ? HUM.volume : 0, HUM.fade) },
-    /** Every frame: where the visitor's head is, in the room's metres and degrees (positive to the left). `open`: 1 in the room, 0 behind the closed door. `sat`: 1 in front of the TV, 0 elsewhere, and between the two on the way. */
-    place(pos: Point, yaw: number, open: number, sat: number) {
-      ear = { pos, yaw, open, sat }
+    /** Every frame: where the visitor's head is, in the room's metres and degrees (positive to the left). `open`: 1 in the room, 0 behind the closed door. `sat`: 1 in front of the TV, 0 elsewhere, and between the two on the way. `sill`: the same for the window. */
+    place(pos: Point, yaw: number, open: number, sat: number, sill: number) {
+      ear = { pos, yaw, open, sat, sill }
       if (on && open && sat) meant = performance.now()
-      if (graph) { buses.forEach(aim); mix() }
+      if (graph) { buses.forEach(aim); mix(); pass() }
     },
     /** Music and TV go down a little while something is held or read. */
     duck(next: boolean) { if (next === ducked) return; ducked = next; if (graph) slide(graph.duck.gain, ducked ? DUCK.volume : 1, DUCK.time) },
-    /** For tests: the last `n` samples of music, TV and effects as they are after the switch, and of what really leaves. `rms` and `peak` are 0 to 1. A sleeping context sends nothing out. */
+    /** For tests: the last `n` samples of music, TV, effects and window as they are after the switch, and of what really leaves. `rms` and `peak` are 0 to 1. A sleeping context sends nothing out. */
     state(n = 4096) {
       const measure = (a: AnalyserNode | undefined, gain = 1) => {
         const d = new Float32Array(a?.fftSize ?? 0); if (running()) a?.getFloatTimeDomainData(d)
@@ -175,11 +205,11 @@ export function createSound() {
       const master = graph?.master.gain.value ?? 0, duck = graph?.duck.gain.value ?? 1, e = graph?.ears
       return {
         context: ctx?.state ?? 'none', on, ducked, muted: video?.muted ?? true, duck, master, song: !!song, count: fx?.count() ?? {},
-        music: measure(e?.music, master * duck), tv: measure(e?.tv, master * duck), effects: measure(e?.effects, master), left: measure(e?.left), right: measure(e?.right),
+        music: measure(e?.music, master * duck), tv: measure(e?.tv, master * duck), effects: measure(e?.effects, master), window: measure(e?.window, master), left: measure(e?.left), right: measure(e?.right),
       }
     },
-    /** For tests: the music as the browser unpacked it, and between which two seconds it goes round. */
-    track: () => song && { buffer: song.buffer!, from: song.loopStart, to: song.loopEnd },
+    /** For tests. */
+    track: (name = 'music') => fx?.loop(name) ?? null,
   }
   return sound
 }

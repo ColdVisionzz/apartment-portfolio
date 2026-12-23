@@ -105,6 +105,16 @@ The originals are not in the project. `npm run audio` fetches them from `https:/
 | public/audio/mug-1.mp3 | [Cup on a table](https://bigsoundbank.com/cup-on-a-table-s0627.html), `0627.wav`, 0.23 to 0.43 s | Joseph Sardin | CC0 1.0 |
 | public/audio/vhs-1.mp3 | [VCR: Cassette Insertion](https://bigsoundbank.com/vcr-cassette-insertion-s2690.html), `2690.wav`, 0.2 to 0.4 s | Joseph Sardin | CC0 1.0 |
 | public/audio/vhs-2.mp3 | [VCR: Cassette Insertion](https://bigsoundbank.com/vcr-cassette-insertion-s2690.html), `2690.wav`, 0.57 to 0.75 s | Joseph Sardin | CC0 1.0 |
+| public/audio/rain-1.mp3 | [Rain on Puddle](https://bigsoundbank.com/rain-on-puddle-s1290.html), `1290.wav`, 5 s and 20 s on, single loud drops held back, made to go round | Joseph Sardin | CC0 1.0 |
+| public/audio/downpour-1.mp3 | [Rain and Thunder #1](https://bigsoundbank.com/rain-and-storm-s0124.html), `0124.wav`, 6.5 s and 19 s on, before the thunder in it, made to go round | Joseph Sardin | CC0 1.0 |
+| public/audio/wind-1.mp3 | [Wind from inside #1](https://bigsoundbank.com/wind-from-inside-1-s1714.html), `1714.wav`, 44 s and 27 s on, made to go round | Joseph Sardin | CC0 1.0 |
+| public/audio/city-1.mp3 | [Night after rain](https://bigsoundbank.com/night-after-rain-s0621.html), `0621.wav`, 14 s and 24 s on, made to go round | Joseph Sardin | CC0 1.0 |
+| public/audio/bird-1.mp3 | [Common Blackbird #4](https://bigsoundbank.com/common-blackbird-4-s3477.html), `3477.wav`, 0 to 3.05 s | Joseph Sardin | CC0 1.0 |
+| public/audio/bird-2.mp3 | [Common Blackbird #5](https://bigsoundbank.com/common-blackbird-5-s3478.html), `3478.wav`, 0 to 3.6 s | Joseph Sardin | CC0 1.0 |
+| public/audio/bird-3.mp3 | [Common Blackbird #20](https://bigsoundbank.com/common-blackbird-20-s3493.html), `3493.wav`, 0 to 3.85 s | Joseph Sardin | CC0 1.0 |
+| public/audio/bird-4.mp3 | [Common Blackbird #9](https://bigsoundbank.com/common-blackbird-9-s3482.html), `3482.wav`, 0 to 4.55 s | Joseph Sardin | CC0 1.0 |
+| public/audio/bird-5.mp3 | [Common Blackbird #10](https://bigsoundbank.com/common-blackbird-10-s3483.html), `3483.wav`, 0 to 3 s | Joseph Sardin | CC0 1.0 |
+| public/audio/car-1.mp3 | [Car Passing 50km/h #12](https://bigsoundbank.com/car-passing-50km-h-12-s2996.html), `2996.wav`, 1.5 to 13 s | Joseph Sardin | CC0 1.0 |
 
 ## The calendar's cats
 Cropped copies are in `assets-src/print/cats/`, and `npm run cats` prints them small and in few colours to `public/textures/cats/`. The page of every photo was opened on 2026-12-23 and says CC0 about that photo: the StockSnap pages name CC0 and link to CC0 1.0, and the Wikimedia Commons page has the CC0 template, confirmed by its reviewer. No people, brands or generated pictures.

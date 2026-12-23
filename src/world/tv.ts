@@ -5,9 +5,11 @@ import type { Sound } from '../engine/sound'
 import { HIGHLIGHT } from '../render/style'
 import { decal } from './build'
 import type { Live } from './outside'
+import { shuffled } from './shuffle'
 
 /** `silent`: the film has no sound, so the tube hums instead. */
 const clips: { file: string; silent?: boolean }[] = list
+const KEY = 'clip' // the clip that began the last visit on this device
 const STATIC = 400 // ms at least between two clips
 const FRAME = 1000 / 30 - 4 // ms between pictures; a little short, so a 60 Hz screen gets every second frame
 const NOISE = 1000 / 15, NUMBER = 1800 // ms per picture of static, ms the channel number shows
@@ -28,7 +30,7 @@ const picture = /* glsl */`
     return mix(glass, pow(textureLod(map, p * .5 + .5, 0.).rgb, vec3(2.2)) * .92 + .004, mix(.12, 1., smoothstep(0., .075, in_)));
   }`
 
-/** The TV: one <video>, one clip loaded at a time. Clips follow each other through static, round and round. */
+/** The TV: one <video>, one clip loaded at a time. Clips follow each other through static, in a new order every visit, round and round. */
 export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { calm: boolean; still: boolean }) {
   const video = document.createElement('video')
   Object.assign(video, { muted: true, playsInline: true, preload: 'auto', hidden: true }); video.setAttribute('aria-hidden', 'true')
@@ -68,6 +70,11 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   })))
   glow.rotation.x = -Math.PI / 2
 
+  let last: string | null = null
+  try { last = localStorage.getItem(KEY) } catch { /* private window: any clip can begin */ }
+  /** Where every clip stands in the row this visit. Pictures keep the order of the list. */
+  const order = still ? [...clips.keys()] : shuffled(clips.length, clips.findIndex(c => c.file === last)), row = order.map(i => clips[i])
+  let begun = still // whether this visit's first clip is written down
   let at = 0, way = 1, phase: 'off' | 'static' | 'play' = 'off', since = 0, drawn = 0, ready = false, fails = 0
   let asked = false // with reduced motion a clip only plays when the visitor presses a button
   let refused = false // the browser wants a press on the page before it plays anything
@@ -80,7 +87,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
     at = (at + by + clips.length) % clips.length; way = Math.sign(by) || 1
     phase = 'static'; ready = false; since = 0 // counted from the first frame that shows it
     sound?.burst(); sound?.hum(false); show(false)
-    video.src = `/clips/${clips[at].file}`; video.load() // lets go of the one before
+    video.src = `/clips/${row[at].file}`; video.load() // lets go of the one before
   }
   video.addEventListener('loadeddata', () => { if (frozen()) video.currentTime = Math.min(POSE, video.duration / 2); else ready = true })
   video.addEventListener('seeked', () => { if (frozen()) ready = true })
@@ -113,7 +120,10 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
       if (phase === 'off') tune(0)
       if (phase === 'static') {
         since ||= now
-        if (ready && (still || now - since >= STATIC)) { phase = 'play'; fails = 0; since = now; if (!frozen()) sound?.hum(!!clips[at].silent); flush() }
+        if (ready && (still || now - since >= STATIC)) {
+          phase = 'play'; fails = 0; since = now; if (!frozen()) sound?.hum(!!row[at].silent); flush()
+          if (!begun) { begun = true; try { localStorage.setItem(KEY, row[at].file) } catch { /* private window */ } }
+        }
       } else if (!frozen() && !refused && video.paused && !video.ended) {
         // Some browsers play a picture by itself only without its sound. The next press gives the sound back.
         video.play().catch((e: Error) => { if (e.name !== 'NotAllowedError') return; if (video.muted) refused = true; else video.muted = true })
@@ -132,7 +142,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
     /** For pictures: when the still frame is there, or never will be. */
     settled: () => new Promise<void>(done => { if (phase === 'play' || dead()) done(); else waiting.push(done) }),
     /** For tests. */
-    state: () => ({ channel: at, phase, file: clips[at].file, paused: video.paused, time: video.currentTime }),
+    state: () => ({ channel: at, phase, file: row[at].file, row: row.map(c => c.file), paused: video.paused, time: video.currentTime }),
   } satisfies Live & Record<string, unknown>
 }
 export type Tv = ReturnType<typeof createTv>

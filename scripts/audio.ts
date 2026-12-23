@@ -10,8 +10,8 @@ import { EFFECTS } from '../src/render/sound-style'
 type Name = keyof typeof EFFECTS
 /** One piece of an original: its number on bigsoundbank.com, where it begins and how long it is, in seconds. `at` and `gain` place it over the pieces before it. */
 type Cut = { n: string; from: number; long: number; at?: number; gain?: number }
-/** `rise` and `fall` are the fades. `low` and `high` cut away what lies below and above, Hz. `loop`: samples until it repeats. */
-type Kind = { cuts: (Cut | Cut[])[]; rise?: number; fall?: number; low?: number; high?: number; loop?: number }
+/** `rise` and `fall` are the fades. `low` and `high` cut away what lies below and above, Hz. `loop`: samples until it repeats, `blend`: seconds its end takes to turn into its start. `tame`: an ffmpeg filter that holds back single loud drops. */
+type Kind = { cuts: (Cut | Cut[])[]; rise?: number; fall?: number; low?: number; high?: number; loop?: number; blend?: number; tame?: string; rate?: string }
 const cut = (n: string, from: number, long: number, more: Partial<Cut> = {}): Cut => ({ n, from, long, ...more })
 
 const CUTS: Partial<Record<Name, Kind>> = {
@@ -51,6 +51,13 @@ const CUTS: Partial<Record<Name, Kind>> = {
   chair: { cuts: [cut('0666', 2.86, .36), cut('0666', 14.78, .4)], rise: .03, fall: .15, high: 5000 },
   mug: { cuts: [cut('0627', .23, .2)], rise: .004, high: 5000 },
   vhs: { cuts: [cut('2690', .2, .2), cut('2690', .57, .18)], rise: .006, high: 7000 },
+  // Outside the window. The glass is done live, so these only lose what it would take anyway.
+  rain: { cuts: [cut('1290', 5, 0)], loop: 20 * 44100, blend: 1, tame: 'acompressor=threshold=-34dB:ratio=8:attack=.1:release=30:detection=peak', high: 6000, rate: '48k' },
+  downpour: { cuts: [cut('0124', 6.5, 0)], loop: 19 * 44100, blend: 1, high: 6000, rate: '48k' },
+  wind: { cuts: [cut('1714', 44, 0)], loop: 27 * 44100, blend: 1.5, low: 100, high: 5000, rate: '40k' },
+  city: { cuts: [cut('0621', 14, 0)], loop: 24 * 44100, blend: 1.5, low: 120, high: 4000, rate: '40k' },
+  bird: { cuts: [cut('3477', 0, 3.05), cut('3478', 0, 3.6), cut('3493', 0, 3.85), cut('3482', 0, 4.55), cut('3483', 0, 3)], rise: .05, fall: .3, low: 1000, high: 8000, rate: '48k' },
+  car: { cuts: [cut('2996', 1.5, 11.5)], rise: 2.5, fall: 3.5, low: 80, high: 5000, rate: '40k' },
 }
 
 const RATE = 44100, OWN = 'assets-raw/audio', TO = 'public/audio', LIST = 'src/content/audio.json', STORE = `${homedir()}/.cache/3dportfolio-audio-sources/bigsoundbank`
@@ -77,8 +84,8 @@ const write = (data: Sound, file: string, channels: number, rate: string) => {
 }
 /** Goes from `from` once round to `seam + period` and a bit further, in samples. Just before the end it blends into what comes before `seam`, so going back there can't be heard.
  *  The blend keeps its loudness whether the two are alike or not. */
-function round(x: Sound, channels: number, from: number, seam: number, period: number) {
-  const f = Math.round(BLEND * RATE), out = x.slice(from * channels, (seam + period + Math.round(TAIL * RATE)) * channels)
+function round(x: Sound, channels: number, from: number, seam: number, period: number, blend = BLEND) {
+  const f = Math.round(blend * RATE), out = x.slice(from * channels, (seam + period + Math.round(TAIL * RATE)) * channels)
   const old = x.subarray((seam + period - f) * channels, (seam + period) * channels), next = x.subarray((seam - f) * channels, seam * channels)
   let ab = 0, aa = 0, bb = 0
   old.forEach((v, i) => { ab += v * next[i]; aa += v * v; bb += next[i] ** 2 })
@@ -106,17 +113,17 @@ async function original(n: string) {
   }
   return file
 }
-async function make(name: Name, { cuts, rise, fall, low = 60, high = 12000, loop }: Kind) {
-  const filters = [`highpass=f=${low}`, `lowpass=f=${high}`]
+async function make(name: Name, { cuts, rise, fall, low = 60, high = 12000, loop, blend, tame, rate = '64k' }: Kind) {
+  const filters = [`highpass=f=${low}`, `lowpass=f=${high}`, ...(tame ? [tame] : [])]
   for (const [i, c] of cuts.entries()) {
     const parts = await Promise.all([c].flat().map(async p => ({ ...p, x: read(await original(p.n), 1, filters) }))), file = `${name}-${i + 1}.mp3`, at = (s: number) => Math.round(s * RATE)
     if (loop) {
-      const { out, loop: ends } = round(parts[0].x, 1, at(parts[0].from), at(parts[0].from) + at(.1), loop)
-      loops[name] = ends; write(level(out, 0, 0), file, 1, '64k')
+      const { out, loop: ends } = round(parts[0].x, 1, at(parts[0].from), at(parts[0].from) + at(.1), loop, blend)
+      loops[name] = ends; write(level(out, 0, 0), file, 1, rate)
     } else {
       const out = new Float32Array(Math.max(...parts.map(p => at(p.at ?? 0) + at(p.long))))
       for (const p of parts) p.x.subarray(at(p.from), at(p.from) + at(p.long)).forEach((v, i, { length }) => { out[at(p.at ?? 0) + i] += v * (p.gain ?? 1) * Math.min(1, i / 60, (length - i) / 400) })
-      write(level(out, rise, fall), file, 1, '64k')
+      write(level(out, rise, fall), file, 1, rate)
     }
     (files[name] ??= []).push(file)
   }

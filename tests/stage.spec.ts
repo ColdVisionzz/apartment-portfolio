@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { label, lines } from '../src/content/content'
 import list from '../src/content/clips.json' with { type: 'json' }
+import { shuffled } from '../src/world/shuffle'
 import type {} from '../src/engine/stage'
 
 const open = async (page: Page, url: string) => {
@@ -320,11 +321,46 @@ const watch = (page: Page) => page.evaluate(() => {
 })
 const tuned = (page: Page) => page.evaluate(() => (window as unknown as { tuned: Tuned[] }).tuned)
 const channel = (n: number) => list[(n + list.length) % list.length].file
+/** This visit's order, round and round. */
+const row = async (page: Page) => { const all = (await tv(page)).row; return (n: number) => all[(n + all.length) % all.length] }
+
+test('TV: every order has each clip once, and never begins with the clip that began the last visit', () => {
+  let last = -1; const first = new Set<number>(), orders = new Set<string>()
+  for (let visit = 0; visit < 5000; visit++) {
+    const all = shuffled(list.length, last)
+    expect([...all].sort((a, b) => a - b)).toEqual([...list.keys()])
+    expect(all[0]).not.toBe(last)
+    last = all[0]; first.add(last); orders.add(all.join())
+  }
+  expect(first.size).toBe(list.length); expect(orders.size).toBe(5000)
+  expect(shuffled(1, 0)).toEqual([0])
+})
+
+test('TV: a new order every visit, that begins with another clip than the last one did', async ({ page }) => {
+  await clips(page)
+  await page.setViewportSize({ width: 640, height: 400 })
+  const files = list.map(c => c.file).sort(), orders: string[][] = []
+  for (let visit = 0; visit < 4; visit++) {
+    await page.goto('about:blank'); await open(page, '/#tv')
+    await page.waitForFunction(() => window.__STAGE!.state().tv!.phase === 'play')
+    const { row: all } = await tv(page); orders.push(all)
+    expect([...all].sort()).toEqual(files)
+    expect(await page.evaluate(() => localStorage.getItem('clip'))).toBe(all[0])
+    if (visit) { expect(all).not.toEqual(orders[visit - 1]); expect(all[0]).not.toBe(orders[visit - 1][0]) }
+  }
+  // However the dice fall: when the last visit's clip comes up first, another takes its place.
+  await page.evaluate(f => localStorage.setItem('clip', f), files[0])
+  await page.reload(); await page.waitForFunction(() => window.__READY === true); expect((await tv(page)).row[0]).not.toBe(files[0])
+  // The buttons lead back to the same clips.
+  const at = await row(page), start = (await tv(page)).channel
+  for (const [id, step] of [['button_up', 1], ['button_up', 2], ['button_down', 1], ['button_down', 0], ['button_down', -1], ['button_up', 0]] as const) { await page.evaluate(id => window.__STAGE!.activate(id), id); expect((await tv(page)).file).toBe(at(start + step)) }
+})
 
 test('TV: clips follow each other to their end, one loaded at a time, with static between', async ({ page }) => {
   const asked = await clips(page)
   await page.setViewportSize({ width: 640, height: 400 })
   await open(page, '/#tv'); await watch(page)
+  const channel = await row(page)
   await expect.poll(async () => (await tv(page)).file, { timeout: 20_000 }).toBe(channel(3))
   const seen = await tuned(page), plays = seen.filter(t => t.phase === 'play')
   expect(plays.map(t => t.file).slice(0, 3)).toEqual([0, 1, 2].map(channel))
@@ -352,10 +388,12 @@ test('TV: the buttons change channel both ways, through static, and round the en
 })
 
 test('TV: a clip that fails is skipped, and when all fail the static stays', async ({ page }) => {
-  await clips(page, f => f === channel(1))
+  const first: string[] = await clips(page, f => f === first[1]) // the second one breaks, whichever it is
   await page.setViewportSize({ width: 640, height: 400 })
   await open(page, '/#tv'); await watch(page)
+  const channel = await row(page)
   await expect.poll(async () => { const t = await tv(page); return t.file === channel(2) && t.phase }, { timeout: 20_000 }).toBe('play')
+  expect(first[1]).toBe(channel(1))
   expect((await tuned(page)).filter(t => t.phase === 'play').map(t => t.file)).not.toContain(channel(1))
   await page.unroute('**/clips/*')
   const asked = await clips(page, () => true)
@@ -385,6 +423,7 @@ test('TV: with reduced motion it stands on a frame until a button is pressed', a
   await open(page, '/#tv')
   await expect.poll(() => tv(page)).toMatchObject({ phase: 'play', paused: true })
   expect((await tv(page)).time).toBeGreaterThan(0)
+  const channel = await row(page)
   await page.evaluate(() => window.__STAGE!.activate('button_up'))
   await expect.poll(() => tv(page)).toMatchObject({ file: channel(1), phase: 'play', paused: false })
 })

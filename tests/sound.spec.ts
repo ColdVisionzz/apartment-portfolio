@@ -2,12 +2,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import list from '../src/content/audio.json' with { type: 'json' }
 import type {} from '../src/engine/stage'
-import { DUCK, EFFECTS, MUSIC } from '../src/render/sound-style'
+import { DUCK, EFFECTS, MUSIC, WINDOW } from '../src/render/sound-style'
 
 // Everything here is measured. Music, TV and effects each as they go into the mix, and `left` and `right` on what leaves the limiter.
 // The clips are half a minute of one steady tone, so levels can be compared. `tone` does the same to the music.
 const files: Record<string, string[]> = list.files
 const VIEWS = /ViewId = (.*)/.exec(readFileSync('src/types.ts', 'utf8'))![1].match(/\w+/g)!, STAIRWELL = ['door', 'noticeboard'], INSIDE = VIEWS.filter(v => !STAIRWELL.includes(v))
+const FAR = Object.entries(EFFECTS).filter(([, e]) => 'far' in e).map(([n]) => n) // only at the window
 const dB = (v: number) => (v ? 20 * Math.log10(v) : -Infinity), say = (v: number) => (v ? dB(v).toFixed(1) : 'silent').padStart(8)
 
 const heard = (page: Page, n = 32768) => page.evaluate(n => window.__STAGE!.sound.state(n), n)
@@ -87,11 +88,11 @@ test('to the TV and back the two cross without a gap or a jump, and a direct lin
   expect(dB(s.tv.rms)).toBeGreaterThan(-45); expect(s.muted).toBe(false)
 })
 
-test('the music goes round without a gap', async ({ page }) => {
+for (const name of ['music', 'rain', 'downpour', 'wind', 'city']) test(`the ${name} goes round without a gap`, async ({ page }) => {
   await open(page, '/#hub'); await press(page); await loaded(page)
-  await page.waitForFunction(() => window.__STAGE!.sound.track())
-  const r = await page.evaluate(async () => {
-    const { buffer, from, to } = window.__STAGE!.sound.track()!, rate = buffer.sampleRate, c = new OfflineAudioContext(2, 2 * rate, rate)
+  await page.waitForFunction(n => window.__STAGE!.sound.track(n), name)
+  const r = await page.evaluate(async name => {
+    const { buffer, from, to } = window.__STAGE!.sound.track(name)!, rate = buffer.sampleRate, c = new OfflineAudioContext(2, 2 * rate, rate)
     const src = new AudioBufferSourceNode(c, { buffer, loop: true, loopStart: from, loopEnd: to }); src.connect(c.destination); src.start(0, to - 1)
     const out = await c.startRendering(), x = [0, 1].map(i => out.getChannelData(i)), own = buffer.getChannelData(0)
     let run = 0, silence = 0; for (let i = 0; i < x[0].length; i++) { run = Math.abs(x[0][i]) + Math.abs(x[1][i]) < 2e-4 ? run + 1 : 0; silence = Math.max(silence, run) }
@@ -100,13 +101,14 @@ test('the music goes round without a gap', async ({ page }) => {
     // What comes after the turn against what the file itself has there: the same music, played on.
     let ab = 0, aa = 0, bb = 0; for (let i = 0; i < .08 * rate; i++) { const a = x[0][rate + i], b = own[Math.round(to * rate) + i]; ab += a * b; aa += a * a; bb += b * b }
     return { seconds: to - from, length: buffer.duration, silence: silence / rate * 1000, seam: step(rate - 4, rate + 5), near: step(rate - rate / 10, rate + rate / 10), before: power(rate - rate / 50), after: power(rate), alike: ab / Math.sqrt(aa * bb) }
-  })
-  console.log(`music: goes round every ${r.seconds.toFixed(3)} s, longest silence ${r.silence.toFixed(1)} ms, step at the turn ${r.seam.toFixed(4)} (largest near it ${r.near.toFixed(4)}), ${say(r.before)} dB before and ${say(r.after)} dB after, ${r.alike.toFixed(3)} alike`)
-  expect(r.length).toBeGreaterThan(r.seconds + 5)
+  }, name)
+  console.log(`${name}: goes round every ${r.seconds.toFixed(3)} s, longest silence ${r.silence.toFixed(1)} ms, step at the turn ${r.seam.toFixed(4)} (largest near it ${r.near.toFixed(4)}), ${say(r.before)} dB before and ${say(r.after)} dB after, ${r.alike.toFixed(3)} alike`)
+  expect(r.length).toBeGreaterThan(r.seconds + (name === 'music' ? 5 : .2))
   expect(r.silence).toBeLessThan(5)
   expect(r.seam).toBeLessThanOrEqual(r.near)
   expect(Math.abs(dB(r.before) - dB(r.after))).toBeLessThan(12)
-  expect(r.alike).toBeGreaterThan(.98)
+  if (name === 'music') expect(r.alike).toBeGreaterThan(.98) // what comes after the turn in the others is only as long as the coding needs
+  else expect(Math.abs(dB(r.before) - dB(r.after))).toBeLessThan(4)
 })
 
 test('nothing sounds before the first press, a press or a key starts it, and the picture runs either way', async ({ page }) => {
@@ -127,10 +129,11 @@ test('nothing sounds before the first press, a press or a key starts it, and the
 })
 
 test('the files: small enough, all there, and none loads before the door can be used or while the sound is off', async ({ page }) => {
-  const size = (f: string) => statSync(`public/audio/${f}`).size, all = Object.values(files).flat()
-  console.log(`music ${(size('music.mp3') / 1e6).toFixed(2)} MB, ${all.length} effect files ${(all.reduce((s, f) => s + size(f), 0) / 1024).toFixed(0)} KB`)
+  const size = (f: string) => statSync(`public/audio/${f}`).size, all = Object.values(files).flat(), far = FAR.flatMap(n => files[n]), sum = (list: string[]) => list.reduce((s, f) => s + size(f), 0)
+  console.log(`music ${(size('music.mp3') / 1e6).toFixed(2)} MB, ${all.length - far.length} effect files ${((sum(all) - sum(far)) / 1024).toFixed(0)} KB, ${far.length} for the window ${(sum(far) / 1024).toFixed(0)} KB`)
   expect(size('music.mp3')).toBeLessThan(4e6) // not in the repository: `npm run audio` makes it from assets-raw/
-  expect(all.reduce((s, f) => s + size(f), 0)).toBeLessThan(400 * 1024)
+  expect(sum(all) - sum(far)).toBeLessThan(400 * 1024)
+  expect(sum(far)).toBeLessThan(700 * 1000)
   for (const name of Object.keys(EFFECTS)) if (!['stairwell', 'sigh'].includes(name)) expect(files[name]?.length && files[name].every(f => existsSync(`public/audio/${f}`)), name).toBeTruthy()
   // The room is held back until the test has looked.
   let free = () => {}; const gate = new Promise<void>(r => { free = r })
@@ -145,7 +148,7 @@ test('the files: small enough, all there, and none loads before the door can be 
   expect(door.reduce((s, f) => s + size(f), 0)).toBeLessThan(80 * 1024)
   expect(await page.evaluate(() => window.__STAGE!.state().home)).toBe(false)
   free(); await loaded(page)
-  expect(got.at(-1)).toBe('music.mp3'); expect(got.length).toBe(all.length + 1)
+  expect(got.indexOf('music.mp3')).toBe(all.length - far.length); expect([...got.slice(-far.length)].sort()).toEqual([...far].sort()); expect(got.length).toBe(all.length + 1)
   await on(page, false); got.length = 0
   await page.reload(); await ready(page); await press(page); await go(page, 'hub'); await page.waitForTimeout(800)
   expect(got).toEqual([])
@@ -232,7 +235,7 @@ test('every small sound can be heard, none is louder than the TV, and the sigh i
   await open(page, '/#tv'); await press(page); await playing(page); await rest(page)
   const tv = (await heard(page)).left
   await go(page, 'door'); await rest(page)
-  const once = Object.keys(files).filter(n => !['hum', 'fan', 'static', 'sigh'].includes(n))
+  const once = Object.keys(files).filter(n => !['hum', 'fan', 'static', 'sigh', ...FAR].includes(n))
   const all = await page.evaluate(async once => {
     const { sound } = window.__STAGE!, count = sound.state().count, rows: [string, number, number, number][] = []
     const most = async () => { const end = performance.now() + 750; let rms = 0, peak = 0; while (performance.now() < end) { await new Promise(r => setTimeout(r, 15)); const { left } = sound.state(2400); rms = Math.max(rms, left.rms); peak = Math.max(peak, left.peak) } return [rms, peak] as const }
@@ -266,4 +269,103 @@ test('things sound when they are used, and lighting them up is silent', async ({
   }
   await go(page, 'diplomas'); await act('frame_1'); expect(await played(page)).toEqual(['frame'])
   await go(page, 'tv'); await act('button_up'); expect(await played(page)).toEqual(['button'])
+})
+
+// ---------- at the window ----------
+type Air = { code: number; wind?: number; at: string }
+/** Stockholm in December, sunrise 08:44: `code` as in the weather answer, `wind` in m/s, `at` the time on the clock. */
+async function weather(page: Page, air: Air) {
+  await page.clock.setFixedTime(new Date(`2026-12-22T${air.at}:00+01:00`))
+  await answer(page, air)
+}
+async function answer(page: Page, air: Air) {
+  await page.unroute('**/api/weather'); await page.route('**/api/weather', r => r.fulfill({ json: { temperature: 1, code: air.code, wind: (air.wind ?? 2) * 3.6, isDay: true, sunrise: '2026-12-22T08:44', sunset: '2026-12-22T14:49', state: 'live' } }))
+}
+/** Birds and cars come as soon (0) or as late (.999) as they ever do. Not before the room is built: three.js needs real chance for its names. */
+const chance = (page: Page, v: number) => page.evaluate(v => { Math.random = () => v }, v)
+/** The loudest twentieth of a second at the window within some seconds. */
+const loudest = (page: Page, seconds: number) => page.evaluate(async s => { const end = performance.now() + s * 1000; let most = 0; while (performance.now() < end) { await new Promise(r => setTimeout(r, 20)); most = Math.max(most, window.__STAGE!.sound.state(2400).window.rms) } return most }, seconds)
+/** The weather has changed all the way. */
+const changed = (page: Page) => page.waitForTimeout(6000 * WINDOW.change)
+const HEARD: Record<string, Air> = {
+  'light rain': { code: 61, at: '12:00' }, 'heavy rain': { code: 65, at: '12:00' }, 'hard wind': { code: 3, wind: 14, at: '12:00' }, 'clear morning': { code: 0, at: '09:15' },
+  'clear afternoon': { code: 0, at: '14:00' }, snow: { code: 73, at: '12:00' }, fog: { code: 45, at: '12:00' }, 'clear evening': { code: 0, at: '21:30' }, 'clear night': { code: 0, at: '02:00' },
+}
+
+test('the window: how loud every weather is there, in the room and in the stairwell', async ({ page }) => {
+  test.setTimeout(400_000)
+  await clip(page); await tone(page)
+  const rows = [`${'dB'.padEnd(18)}  window  loudest   music      TV |    room   music | stairwell`], at: Record<string, number> = {}, inRoom: Record<string, number> = {}
+  let tv = 0, music = 0
+  for (const [name, air] of Object.entries(HEARD)) {
+    await weather(page, air); await page.goto('about:blank'); await open(page, '/#window'); await chance(page, 0); await press(page); await loaded(page); await changed(page)
+    const bird = await loudest(page, ['clear morning', 'clear evening', 'clear night'].includes(name) ? 14 : 1)
+    await chance(page, .999); await page.waitForTimeout(12_000) // what has come is over
+    const s = await heard(page); at[name] = dB(s.window.rms); music = dB(s.music.rms)
+    expect(dB(s.tv.rms), `TV, ${name}`).toBeLessThan(-70)
+    await go(page, 'hub'); await rest(page); const r = await heard(page); inRoom[name] = dB(r.window.rms)
+    await go(page, 'door'); await rest(page); const d = await heard(page)
+    expect(d.window.peak, `stairwell, ${name}`).toBeLessThan(1e-5)
+    if (name !== 'heavy rain') expect(r.window.peak, `room, ${name}`).toBeLessThan(1e-4)
+    rows.push(`${name.padEnd(18)}${say(s.window.rms)} ${say(bird)}${say(s.music.rms)}${say(s.tv.rms)} |${say(r.window.rms)}${say(r.music.rms)} | ${say(d.window.rms)}`)
+    if (name === 'heavy rain') { await go(page, 'tv'); await playing(page); await rest(page); tv = dB((await heard(page)).tv.rms) }
+  }
+  console.log([...rows, `the TV in front of it ${tv.toFixed(1)}`].join('\n'))
+  for (const [name, v] of Object.entries(at)) { expect(v, name).toBeLessThan(tv - 3); expect(v, name).toBeLessThan(music + 2); expect(v, `${name} is there`).toBeGreaterThan(-75) }
+  expect(at['heavy rain']).toBeGreaterThan(at['light rain'] + 3)
+  for (const n of ['snow', 'fog']) expect(at[n], n).toBeLessThan(at['light rain'] - 15)
+  expect(inRoom['heavy rain']).toBeLessThan(at['heavy rain'] - 12); expect(inRoom['heavy rain']).toBeGreaterThan(-65)
+  for (const n of ['clear evening', 'clear night']) expect(at[n], n).toBeLessThan(at['clear afternoon'] - 4)
+})
+
+test('the window: a bird on a clear morning and a car at night, neither at noon, and not all the time', async ({ page }) => {
+  await clip(page); await tone(page)
+  for (const [name, wait] of [['clear morning', 5], ['clear night', 14], ['clear afternoon', 14]] as const) {
+    await weather(page, HEARD[name]); await page.goto('about:blank'); await open(page, '/#hub'); await chance(page, .999); await press(page); await loaded(page); await changed(page)
+    await go(page, 'window'); await rest(page)
+    const quiet = await loudest(page, 2)
+    await go(page, 'hub'); await chance(page, 0); await go(page, 'window')
+    const most = await loudest(page, wait)
+    console.log(`${name}: ${say(quiet)} dB before anything passes, ${say(most)} at the loudest`)
+    if (name === 'clear afternoon') expect(dB(most)).toBeLessThan(dB(quiet) + 3)
+    else { expect(dB(most)).toBeGreaterThan(dB(quiet) + 5); expect(dB(most)).toBeLessThan(-34) }
+  }
+})
+
+test('the window: it comes and goes with the camera, the music makes room, the weather can change, and the switch and a hidden tab silence it', async ({ page }) => {
+  await clip(page); await tone(page)
+  await page.addInitScript(() => { const own = window.setInterval, w = window as unknown as { again: () => void }; window.setInterval = ((f: () => void, ms: number) => { if (ms === 15 * 60_000) w.again = f; return own(f, ms) }) as typeof setInterval })
+  // The real clock: a set one brings its own setInterval.
+  await answer(page, HEARD['light rain']); await open(page, '/#hub'); await press(page); await loaded(page); await changed(page)
+  const walk = (to: string) => page.evaluate(async to => {
+    const { sound } = window.__STAGE!, all: number[] = [], end = performance.now() + 3000
+    location.hash = to
+    while (performance.now() < end) { await new Promise(r => setTimeout(r, 25)); all.push(sound.state(2048).window.rms) }
+    return all
+  }, to)
+  const before = await heard(page), come = await walk('window'), there = await heard(page), gone = await walk('hub')
+  for (const [to, w] of [['window', come], ['hub', gone]] as const) console.log(`to ${to}, ${w.length} looks: ${w.filter((_, i) => i % 6 === 0).map(v => say(v).trim()).join(' ')}`)
+  expect(come[0]).toBeLessThan(1e-4); expect(gone.at(-1)).toBeLessThan(1e-4)
+  for (const w of [come, gone]) expect(w.filter(v => v > there.window.rms * .1 && v < there.window.rms * .7).length, 'on the way').toBeGreaterThan(2)
+  expect(there.music.rms / before.music.rms).toBeCloseTo(WINDOW.music, 1)
+  await rest(page); expect((await heard(page)).music.rms / before.music.rms).toBeCloseTo(1, 1)
+  await go(page, 'window'); await rest(page)
+  const change = async (air: Air) => { await answer(page, air); await page.evaluate(() => (window as unknown as { again: () => void }).again()); await changed(page); return dB((await heard(page)).window.rms) }
+  const light = dB((await heard(page)).window.rms), heavy = await change(HEARD['heavy rain']), fog = await change(HEARD.fog)
+  console.log(`standing there: ${light.toFixed(1)} dB in light rain, ${heavy.toFixed(1)} when it gets heavy, ${fog.toFixed(1)} in the fog after it`)
+  expect(heavy).toBeGreaterThan(light + 3); expect(fog).toBeLessThan(light - 15)
+  await change(HEARD['heavy rain'])
+  await on(page, false); await rest(page); expect((await heard(page, 4096)).window.peak).toBeLessThan(1e-4)
+  await on(page, true); await rest(page); expect(dB((await heard(page)).window.rms)).toBeGreaterThan(heavy - 3)
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) })
+  await expect.poll(() => heard(page)).toMatchObject({ context: 'suspended', window: { peak: 0 }, left: { peak: 0 } })
+})
+
+test('the window: ?weather= and ?time= steer what is heard', async ({ page }) => {
+  await clip(page); await tone(page)
+  await weather(page, { code: 0, at: '12:00' })
+  const all: Record<string, number> = {}
+  for (const q of ['weather=rain', 'weather=snow', 'time=day', 'time=night']) { await page.goto('about:blank'); await open(page, `/?${q}#window`); await chance(page, .999); await press(page); await loaded(page); await changed(page); all[q] = dB((await heard(page)).window.rms) }
+  console.log(Object.entries(all).map(([q, v]) => `?${q} ${v.toFixed(1)} dB`).join(', '))
+  expect(all['weather=snow']).toBeLessThan(all['weather=rain'] - 15); expect(all['time=night']).toBeLessThan(all['time=day'] - 4)
 })

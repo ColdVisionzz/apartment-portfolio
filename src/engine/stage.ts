@@ -506,13 +506,14 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, ev => { if (!(ev.target as Element).closest?.('.sound')) sound.press() }, true)
   addEventListener('keydown', e => { if (view?.id === 'pc' && !e.repeat) sound.play('key') })
   /** The music swells as the door opens, and nothing of the room is heard in the stairwell, which has no TV. The TV's sound follows the glide to it and from it. */
-  let sat = 0, satFrom = 0, satIn: StageView | null = null
+  let sat = 0, satFrom = 0, satIn: StageView | null = null, sill = 0, sillFrom = 0 // `sill` is the same for the window
   function listen() {
     ;(intro ? home : view)?.tv?.connect(sound)
-    if (view !== satIn) { satIn = view; satFrom = sat }
+    if (view !== satIn) { satIn = view; satFrom = sat; sillFrom = sill }
     sat = lerp(satFrom, Number(view?.id === 'tv'), glide)
-    if (glide === 1) satFrom = sat
-    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : Number(!!view?.tv), sat)
+    sill = lerp(sillFrom, Number(view?.id === 'window'), glide)
+    if (glide === 1) { satFrom = sat; sillFrom = sill }
+    sound.place([camera.position.x, camera.position.y, camera.position.z], MathUtils.radToDeg(camera.rotation.y), intro ? ease(intro.t, .07, .36) : Number(!!view?.tv), sat, sill)
     sound.duck(!!held || !!close)
   }
   addEventListener('resize', resize)

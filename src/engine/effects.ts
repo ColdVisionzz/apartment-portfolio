@@ -8,10 +8,14 @@ const files: Partial<Record<Effect, string[]>> = recorded.files, loops: Record<s
 // Files are fetched before the browser allows any sound, so the first press finds them there.
 const bytes = new Map<string, Promise<ArrayBuffer | null>>()
 const get = (file: string) => bytes.get(file) ?? bytes.set(file, fetch(`/audio/${file}`).then(r => (r.ok ? r.arrayBuffer() : null), () => null)).get(file)!
-/** Fetches what is needed at the closed door, or everything: the small sounds first, then the music. */
+const named = (which: (e: { soon?: true; far?: true }) => unknown) => (Object.keys(files) as Effect[]).filter(n => which(EFFECTS[n]))
+const near = (e: { far?: true }) => !e.far, far = (e: { far?: true }) => e.far
+/** Fetches what is needed at the closed door, or everything: the small sounds first, then the music, then what is outside the window. */
 export async function fetchSounds(all: boolean) {
-  await Promise.all((Object.keys(files) as Effect[]).filter(n => all || EFFECTS[n].soon).flatMap(n => files[n]!.map(get)))
-  if (all) await get('music.mp3')
+  await Promise.all(named(e => all ? near(e) : e.soon).flatMap(n => files[n]!.map(get)))
+  if (!all) return
+  await get('music.mp3')
+  await Promise.all(named(far).flatMap(n => files[n]!.map(get)))
 }
 
 /** The stairwell's air, made by arithmetic: dull noise that fades into its own start, so there is no seam. */
@@ -22,6 +26,13 @@ function stairwell(c: AudioContext) {
   for (let i = 0; i < n; i++) { data[i] = i < blend ? raw[i] * Math.sqrt(i / blend) + raw[n + i] * Math.sqrt(1 - i / blend) : raw[i]; most = Math.max(most, Math.abs(data[i])) }
   for (let i = 0; i < n; i++) data[i] /= most
   return b
+}
+
+/** The coding never gives a loop's two ends quite the same shape, which would tick. So the last moments before the end turn into those before the start. */
+function join(b: AudioBuffer, name: string) {
+  const [from, to] = (loops[name] ?? []).map(t => Math.round(t * b.sampleRate)), n = Math.round(.04 * b.sampleRate)
+  if (!to || to > b.length) return
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 1; i <= n; i++) d[to - n + i - 1] += (d[from - n + i - 1] - d[to - n + i - 1]) * i / n }
 }
 
 /** The recordings, ready to play. `hall` is the stairwell, which answers with an echo. `came` is called each time a sound is ready. */
@@ -37,6 +48,7 @@ export function createEffects(c: AudioContext, hall: AudioNode, came: () => void
     asked.add(name)
     const got = await Promise.all(list.map(async f => { const b = await get(f); return b && c.decodeAudioData(b).catch(() => null) }))
     const own = got.filter(b => b !== null)
+    own.forEach(b => join(b, name))
     if (own.length) { all.set(name, own); came() }
   }
   /** One of its recordings, never the same twice running. */
@@ -49,8 +61,8 @@ export function createEffects(c: AudioContext, hall: AudioNode, came: () => void
   return {
     /** Unpacks what has been fetched, or is on its way: what the door needs, or everything. */
     unpack(everything: boolean) {
-      for (const n of Object.keys(files) as Effect[]) if (everything || EFFECTS[n].soon) void decode(n, files[n]!)
-      if (everything) void Promise.all((Object.keys(files) as Effect[]).flatMap(n => files[n]!.map(get))).then(() => decode('music', ['music.mp3']))
+      for (const n of named(e => everything ? near(e) : e.soon)) void decode(n, files[n]!)
+      if (everything) void Promise.all(named(near).flatMap(n => files[n]!.map(get))).then(() => decode('music', ['music.mp3'])).then(() => { for (const n of named(far)) void decode(n, files[n]!) })
     },
     has: (name: string) => all.has(name),
     pick,
@@ -68,6 +80,8 @@ export function createEffects(c: AudioContext, hall: AudioNode, came: () => void
       const [loopStart = 0, loopEnd = 0] = loops[name] ?? []
       return new AudioBufferSourceNode(c, { buffer, loop, loopStart, loopEnd, playbackRate: loop ? 1 : 1 + (Math.random() - .5) * VARY })
     },
+    /** For tests: a loop as the browser unpacked it, and between which two seconds it goes round. */
+    loop: (name: string) => { const [from, to] = loops[name] ?? [], buffer = all.get(name)?.[0]; return buffer && to ? { buffer, from, to } : null },
     /** For tests: how many recordings each sound has. */
     count: () => Object.fromEntries([...all].map(([n, b]) => [n, b.length])),
   }

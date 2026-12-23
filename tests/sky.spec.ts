@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { sky, stockholm, sun, type Answer } from '../src/world/sky'
+import { WINDOW } from '../src/render/sound-style'
+import { heard, sky, stockholm, sun, type Answer } from '../src/world/sky'
 
 const known = (a: Partial<Answer> = {}): Answer => ({ code: 0, sunrise: '2026-12-22T08:44', sunset: '2026-12-22T14:49', state: 'live', ...a })
 const at = (iso: string) => new Date(iso) // with an offset, so the zone of the machine doesn't matter
@@ -57,4 +58,36 @@ test('always Stockholm, whatever zone the visitor is in', () => {
       expect(sky(known(), at('2026-12-22T11:30Z')).time, zone).toBe('day')
     }
   } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was }
+})
+
+/** What is heard at `time` on 22 December, with the sun up from 08:44 to 14:49 and `wind` in m/s. */
+const there = (code: number | null, time = '12:00', wind = 2) => { const a = known({ code, wind: wind * 3.6 }), now = at(`2026-12-22T${time}+01:00`); return heard(sky(a, now), a, now) }
+test('the window: two strengths of rain, and wind when it blows hard', () => {
+  for (const c of [51, 55, 61, 63, 80, 81]) expect(there(c), String(c)).toMatchObject({ rain: 1, downpour: 0, birds: false, glass: WINDOW.glass })
+  for (const c of [65, 67, 82, 95, 96, 99]) expect(there(c), String(c)).toMatchObject({ rain: 0, downpour: 1 })
+  expect(there(0)).toMatchObject({ rain: 0, downpour: 0, wind: 0 })
+  expect([0, 7.9, 8, 11, 14, 30].map(w => there(61, '12:00', w).wind)).toEqual([0, 0, .5, .75, 1, 1])
+  // In a snowstorm it is the wind that is heard.
+  expect(there(75, '12:00', 14)).toMatchObject({ wind: 1, glass: WINDOW.glass })
+})
+test('the window: snow and fog are nearly silent', () => {
+  for (const c of [73, 45]) for (const t of ['09:00', '12:00', '23:00']) expect(there(c, t)).toMatchObject({ rain: 0, downpour: 0, wind: 0, birds: false, cars: false, glass: WINDOW.muffled })
+  expect(there(73).city).toBeLessThan(there(0).city / 2)
+})
+test('the window: birds from sunrise until ten when it is clear or nearly, and never in the afternoon', () => {
+  for (const [time, sing] of [['08:43', false], ['08:44', true], ['09:59', true], ['10:00', false], ['14:00', false], ['20:00', false], ['02:00', false]] as const) expect(there(1, time).birds, time).toBe(sing)
+  expect([0, 1, 2, 3, 45, 61, 73].map(c => there(c, '09:15').birds)).toEqual([true, true, true, false, false, false, false])
+  const now = at('2026-06-21T04:30+02:00') // no answer, and light for an hour already
+  expect(heard({ time: 'day', weather: 'clear' }, null, now).birds).toBe(true)
+  expect(heard(sky(null, now), null, now).birds).toBe(false) // a grey day by the clock
+})
+test('the window: the city by day, half of it and a car at night', () => {
+  for (const [time, day] of [['05:59', false], ['06:00', true], ['20:59', true], ['21:00', false], ['23:30', false], ['02:00', false]] as const) { const h = there(3, time); expect(h.city, time).toBe(day ? 1 : WINDOW.city.night); expect(h.cars, time).toBe(!day) }
+})
+test('the window: a weather or time asked for in the address wins', () => {
+  const clear = known(), now = at('2026-12-22T09:15+01:00')
+  expect(heard({ time: 'day', weather: 'rain' }, clear, now)).toMatchObject({ rain: 1, downpour: 0, birds: false }) // no code for it: light
+  expect(heard({ time: 'day', weather: 'rain' }, known({ code: 65 }), now)).toMatchObject({ rain: 0, downpour: 1 })
+  expect(heard({ time: 'night', weather: 'clear' }, clear, now, true)).toMatchObject({ city: WINDOW.city.night, cars: true, birds: false })
+  expect(heard({ time: 'day', weather: 'clear' }, clear, now, true)).toMatchObject({ city: 1, cars: false, birds: false })
 })
