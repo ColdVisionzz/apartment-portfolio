@@ -45,7 +45,7 @@ async function open(name: string, w: number, h: number, query: string, hash: str
   if (px.colours < 40) problems.push(`${name}: canvas looks blank (${px.colours} colours)`)
   return { page, px }
 }
-async function pool(jobs: (() => Promise<void>)[], n = 2) { // more pages at once have brought a laptop down
+async function pool(jobs: (() => Promise<void>)[], n = Number(process.env.JOBS ?? 2)) { // more pages at once have brought a laptop down; JOBS=1 is gentler still
   await Promise.all(Array.from({ length: n }, async () => { for (let j; (j = jobs.shift());) await j() })) }
 
 type Look = Parameters<NonNullable<typeof window.__STAGE>['look']>[0]
