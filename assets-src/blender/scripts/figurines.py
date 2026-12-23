@@ -1,9 +1,10 @@
 """The four figurines, one factory: figurine_1 .. figurine_4.glb. New, shiny plastic toys. Fronts to the visitor. The origin is on the axis of the base, half way up; the empty `rest` is where it stands.
-Plastic is material `gloss`: its colours are in the vertex colours, times a gentle baked shade. Labels, papers and covers use `print_figurines` (assets-src/print/figurines.html, 1024 x 1024 units, a row of 256 each).
+Plastic is material `gloss`: its colours are in the vertex colours, times a gentle baked shade. Labels, papers and covers use `print_figurines` (assets-src/print/figurines.html, 1024 x 1304 units: a row of 256 each, then the four names in cells of 512 x 140).
 The logo on the suitcase is its own square, material `print_logo`. The lit lamp of figurine_4 is its own mesh `lamp`, material `toy_lamp`."""
 RED, BLUE, YELLOW, GREEN, ORANGE, TEAL = '#b80c18', '#0a3cb4', '#f8b400', '#0a8a32', '#e05200', '#067880'
 BLACK, DARK, WHITE, STEEL = '#000000', '#15171c', '#f2f0ea', '#aab0b8'
 BR, BH = .040, .018
+DEEP = .008       # how far a foot goes on below z = 0, to make room for a name that can be read on a phone
 MR = lambda a, ax: Matrix.Rotation(math.radians(a), 4, ax)
 MT = lambda x=0, y=0, z=0: Matrix.Translation((x, y, z))
 I4 = Matrix.Identity(4)
@@ -26,7 +27,8 @@ def bent(pts, rads, step=10):
 
 class Toy(Mesh):
     def __init__(s, row): super().__init__(); s.row = row
-    def at(s, x, y): return (x/1024, 1-(y+256*s.row)/1024)
+    def at(s, x, y): return (x/1024, 1-(y+256*s.row)/1304)
+    def name(s, x, z, h): return ((512*(s.row%2)+256+x*6400)/1024, 1-(1024+140*(s.row//2)+70-(z-h/2)*6400)/1304)     # metres from the middle of the name and up from its foot
     def since(s, n0, col, X=I4):
         """Paints and moves everything added since n0."""
         for i in range(n0, len(s.f)): p, uv, m, sm, sh = s.f[i]; s.f[i] = ([X @ q for q in p], uv, 'gloss' if col else m, True if col else sm, paint(col) if col else sh)
@@ -84,19 +86,19 @@ class Toy(Mesh):
         n0 = len(s.f); s.box((w,t,h), (0,0,0), 0); s.since(n0, WHITE, X)
         s.print(w-.0008, h-.0008, X @ MT(0,-t/2-.0002,0), front); s.print(w-.0008, h-.0008, X @ MR(180,'Z') @ MT(0,-t/2-.0002,0), back)
     def sticker(s, X=I4): s.print(.038, .026, X @ MR(-9,'Z') @ MR(90,'X') @ MT(0,-.0002,0), (0,116,190,130))
-    def base(s, col, half=280):
-        """A round foot with the name on a label round its front. half: how much of the label's 560 units to use on each side of its middle."""
-        r = .0032; arc = [math.pi/2*j/2 for j in range(3)]
-        s.turn([(0,0),(BR-.0012,0),(BR,.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col); s.sticker()
-        n, z0, z1, R = 16, .0018, .0146, BR+.0003; u = [half*(2*j/n-1) for j in range(n+1)]; A = [x/560*.068/R for x in u]
-        s.grid([[(R*math.sin(a), -R*math.cos(a), z) for a in A] for z in (z0, z1)], [[s.at(280+x, y) for x in u] for y in (106, 0)], 'print_figurines')
+    def base(s, col, w):
+        """A round foot with the name on a label round its front, w metres as seen from the front. The letters are spread so they look flat from there."""
+        r = .0032; arc = [math.pi/2*j/2 for j in range(3)]; b = -DEEP
+        s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col); s.sticker(MT(0,0,b))
+        n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; A = [math.asin(w/2/R)*(2*j/n-1) for j in range(n+1)]
+        s.grid([[(R*math.sin(a), -R*math.cos(a), z) for a in A] for z in (z0, z1)], [[s.name(R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], 'print_figurines')
     def finish(s, name, extra=None, right=0):
         """Moves it to the right, centres it half way up, shades, exports and saves."""
-        xs = [p for f in s.f for p in f[0]]; top = max(p.z for p in xs); C = V((-right,0,top/2)); root = empty(name+'_root')
+        xs = [p for f in s.f for p in f[0]]; low, top = (f(p.z for p in xs) for f in (min,max)); C = V((-right,0,(low+top)/2)); root = empty(name+'_root')
         for M in [s]+([extra] if extra else []): M.f = [([p-C for p in f[0]],*f[1:]) for f in M.f]
         obs = [s.make(name, root)]
         if extra: obs.append(extra.make('lamp', root))
-        empty('rest', (right,0,-top/2), root)
+        empty('rest', (right,0,(low-top)/2), root)
         for o in obs:   # flats stay flat, rounded edges carry the bend
             sharpen(o, 46); bpy.context.view_layer.objects.active = o
             m = o.modifiers.new('n', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 50; bpy.ops.object.modifier_apply(modifier='n')
@@ -105,7 +107,7 @@ class Toy(Mesh):
         for o in obs: hollow(o)
         t = tris(); assert sum(t.values()) <= 7500, (was, t)
         export(name); save(name)
-        return dict(was=was, tris=t, x=[round(f(p.x for p in xs),4) for f in (min,max)], y=[round(f(p.y for p in xs),4) for f in (min,max)], top=round(top,4))
+        return dict(was=was, tris=t, x=[round(f(p.x for p in xs),4) for f in (min,max)], y=[round(f(p.y for p in xs),4) for f in (min,max)], top=round(top-low,4))
 
 def hollow(o):
     """Drops the faces that lie wholly inside another part, where nobody can ever look."""
@@ -130,7 +132,8 @@ def hollow(o):
 
 def suitcase():
     clear(); T = Toy(0); w, h, d, z0 = .080, .086, .034, .0165; cz = z0+h/2; F, K = -.0140, .0200     # front (before it swells) and back
-    T.slab(.086, .0165, .050, .004, .0035, RED, MT(0,0,.00825), 5, 3); T.sticker(); T.print(.066, .0125, MT(0,-.0252,.0082), (0,0,560,106))
+    T.slab(.086, .0165+DEEP, .050, .004, .0035, RED, MT(0,0,(.0165-DEEP)/2), 5, 3); T.sticker(MT(0,0,-DEEP))
+    W, L = .0385, .0190; T.face([(x,-.0252,(.0165-DEEP-L)/2+v) for x, v in ((-W,0),(W,0),(W,L),(-W,L))], [T.name(x, v, L) for x, v in ((-W,0),(W,0),(W,L),(-W,L))], 'print_figurines')
     T.cushion(w, h, d, .010, .0050, .0685, .0105, BLACK, MT(0,(F+K)/2,cz))
     T.slab(w+.0022, h+.0022, .0034, .0111, .0012, STEEL, MT(0,.006,cz), 7, 1)       # where the halves meet
     # handle and clasps
@@ -149,7 +152,7 @@ def suitcase():
 
 def bouncer():
     clear(); T = Toy(1); SKIN, NAVY = '#dc8a56', '#081642'
-    T.base(YELLOW)
+    T.base(YELLOW, .060)
     for k in (-1,1): T.ball((k*.0165,-.004,BH+.0040), .0105, DARK, 14, (1,1.45,.72)); T.limb([(k*.0160,.003,BH+.006),(k*.0160,.003,.046)], .0118, NAVY, 10, 0)
     T.turn([(0,.0335),(.0345,.0335)]+curve([(.0362,.0350),(.0420,.0560)], 1)+curve([(.0440,.0740),(.0418,.0870),(.0330,.0965),(.0120,.1040)], 3)+[(0,.1045)], 30, '#08225f', MT(0,.004,0), (1,.52))
     T.turn([(.0105,.1000),(.0105,.1055),(0,.1065)], 24, WHITE, MT(0,.003,0))      # collar
@@ -179,7 +182,7 @@ def bouncer():
 
 def padlock():
     clear(); T = Toy(2); LIMB, BROWN = '#e09400', '#6a3000'
-    T.base(TEAL, 205); dz = .0465
+    T.base(TEAL, .068); dz = .0465
     # school desk
     T.slab(.060, .0320, .0046, .0060, .0022, RED, MT(0,-.0200,dz) @ MR(90,'X'), 6, 3)
     for x in (-.0240,.0240):
@@ -216,7 +219,7 @@ def padlock():
 
 def light():
     clear(); T = Toy(3); LIMB = '#087028'
-    T.base(ORANGE, 205)
+    T.base(ORANGE, .068)
     for k in (-1,1): T.ball((k*.0135-.004,-.0040,BH+.0042), .0092, DARK, 16, (1,1.45,.75)); T.limb([(k*.0130-.004,.002,BH+.005),(k*.0155-.004,.000,.0330),(k*.0095-.004,.008,.0480)], .0050, LIMB, 14, 15)
     # he bends over the page
     X = MT(-.0090,.0120,.0440) @ MR(15,'Y') @ MR(17,'X'); w, d, h = .038, .026, .082; F = -d/2
@@ -224,18 +227,21 @@ def light():
     T.slab(w, h, d, .0090, .0045, GREEN, X @ MT(0,0,h/2), 8, 4)
     zs = (.0150,.0410,.0670); r = .0106; lamp = Mesh()
     for i, z in enumerate(zs):
-        T.turn([(r+.0023,-.001),(r+.0023,.0010),(r+.0017,.0018),(r+.0006,.0020),(0,.0020)], 36, DARK, X @ MT(0,F,z) @ MR(90,'X'))
-        if i: T.dome(0, z, F-.0014, r, .0040, ('','#6b4300','#5c0a0c')[i], X, 34)
+        # He bends down, so lamps that stood straight out from him hid behind their own hoods. They point at whoever holds him instead: every ring lies centred on the next.
+        eye = X.to_3x3().inverted() @ (V((0,-.42,.066))-X @ V((0,F,z))); L = X @ MT(0,F,z) @ Matrix(((1,eye.x/eye.y,0,0),(0,1,0,0),(0,eye.z/eye.y,1,0),(0,0,0,1)))
+        T.turn([(r+.0023,-.001),(r+.0023,.0010),(r+.0017,.0018),(r+.0006,.0020),(0,.0020)], 36, DARK, L @ MR(90,'X'))
+        if i: T.dome(0, 0, -.0014, r, .0040, ('','#6b4300','#5c0a0c')[i], L, 34)
         N = 26; A = [math.radians(-32+244*j/N) for j in range(N+1)]; o, q = r+.0018, r+.0006; low = math.sin(A[0]); n0 = len(T.f)     # hoods, which run out into the ring at both ends
-        p = lambda R, a, out: V((R*math.cos(a), F-(.0012+.0125*(max(0, math.sin(a)-low)/(1-low))**1.25 if out else -.0005), z+R*math.sin(a)))
+        p = lambda R, a, out: V((R*math.cos(a), -(.0012+.0100*(max(0, math.sin(a)-low)/(1-low))**1.25 if out else -.0005), R*math.sin(a)))
         for a, b in zip(A, A[1:]):
             for R0, ya, R1, yb in ((o,1,o,0),(q,0,q,1),(q,1,o,1)): T.face([p(R0,a,ya),p(R0,b,ya),p(R1,b,yb),p(R1,a,yb)])
-        T.since(n0, DARK, X)
-    n = 34; prof = [(r*math.cos(t), .0014+.0042*math.sin(t)) for t in [math.pi/2*j/4 for j in range(5)]]; prof[-1] = (0, prof[-1][1])
-    for (r0,h0),(r1,h1) in zip([(r,-.0006)]+prof, prof):
-        for k in range(n):
-            q = [(r0,h0,k),(r0,h0,k+1),(r1,h1,k+1),(r1,h1,k)][:3 if r1 == 0 else 4]
-            lamp.face([X @ V((R*math.cos(t),F-H,zs[0]+R*math.sin(t))) for R,H,K in q for t in [2*math.pi*(K%n)/n]], [(.5+.5*R/r*math.cos(t),.5+.5*R/r*math.sin(t)) for R,H,K in q for t in [2*math.pi*K/n]], 'toy_lamp', True)
+        T.since(n0, DARK, L)
+        if i: continue
+        n = 34; prof = [(r*math.cos(t), .0014+.0042*math.sin(t)) for t in [math.pi/2*j/4 for j in range(5)]]; prof[-1] = (0, prof[-1][1])
+        for (r0,h0),(r1,h1) in zip([(r,-.0006)]+prof, prof):
+            for k in range(n):
+                c = [(r0,h0,k),(r0,h0,k+1),(r1,h1,k+1),(r1,h1,k)][:3 if r1 == 0 else 4]
+                lamp.face([L @ V((R*math.cos(t),-H,R*math.sin(t))) for R,H,K in c for t in [2*math.pi*(K%n)/n]], [(.5+.5*R/r*math.cos(t),.5+.5*R/r*math.sin(t)) for R,H,K in c for t in [2*math.pi*K/n]], 'toy_lamp', True)
     # behind: the lid over his batteries
     B = X @ MR(180,'Z') @ MT(0,-.0125,h/2); T.slab(.0300, .0460, .0020, .004, .0008, '#2a2e36', B, 3, 1); T.slab(.0110, .0040, .0034, .0015, .0010, DARK, B @ MT(0,0,.0215), 1, 1)
     for i in range(3): T.slab(.0180, .0018, .0030, .0008, 0, DARK, B @ MT(0,0,-.0100-.0040*i), 1, 0)

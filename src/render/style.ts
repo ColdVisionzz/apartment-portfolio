@@ -87,7 +87,7 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
 }
 
 /** A standing phone's three resting places in the room: bed and bookshelf, window and desk, TV and figurines. */
-const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(-.1, 1.6, 4.65, { yaw: -5.5, pitch: -8, fov: 91 }), pose(.3, 1.6, 4.4, { yaw: -28, pitch: -8, fov: 68 })]
+const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(-.1, 1.6, 4.65, { yaw: -5.5, pitch: -8, fov: 91 }), pose(-.2, 1.6, 3.8, { yaw: -42, pitch: -8, fov: 62 })]
 
 export const ROOM: SceneStyle & {
   /** Where the front door stands, z in the room. */
@@ -117,7 +117,7 @@ export const ROOM: SceneStyle & {
     cereal: { landscape: pose(1.06, 1.15, 1.12, { pitch: -16 }), low: pose(1.08, 1.04, .88, { pitch: -14 }), portrait: pose(1.12, 1.15, 1.2, { pitch: -11.8 }) },
     bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), low: pose(-1.72, 1.37, .92, { pitch: -3 }), portrait: pose(-1.775, 1.3, 1.47, { shift: .08 }) }, // four spines fill a phone
     figurines: { // two at a time on a phone, and a sliver of the next
-      landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), low: pose(1.8, 1.51, 1.55, { yaw: -90, fov: 38, lean: 5 }), portrait: shelf(.87, 1.437), rests: [shelf(.87, 1.437), shelf(.95, 1.682)], drag: 1.15,
+      landscape: pose(1.68, 1.515, 1.545, { yaw: -90, fov: 40, lean: 5 }), low: pose(1.745, 1.515, 1.545, { yaw: -90, fov: 38, lean: 5 }), portrait: shelf(.77, 1.418), rests: [shelf(.77, 1.418), shelf(.69, 1.681)], drag: 1.15,
     },
     diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), low: pose(-.94, 1.535, 1.81, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), rests: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
     window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.42, 1.4, 1.56, { shift: .14 }), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },

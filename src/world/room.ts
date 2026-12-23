@@ -122,8 +122,8 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   }
   const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = []
   figurines.forEach((o, i) => {
-    const stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z - .2135 + [0, .155, .285, .4][i] // as close as their arms and papers allow, so all four fit in a near picture
-    place(o, { x: sh.x - .08, z, turn: [-90, -90, -90, -106][i] }, 1.45 - stands) // the last one, at the end, turns to the visitor
+    const stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z - .243 + [0, .158, .311, .462][i] // along the whole board, so they stay apart from across the room, and still near enough for two to fill a phone
+    place(o, { x: sh.x - .08, z, turn: [-90, -90, -90, -98][i] }, 1.45 - stands) // the last one, at the end, turns to the visitor
     // On the board and, softer and a little lower, on the wall behind.
     const m = blob(.12, .12, s.shadow * .9), on = blob(.2, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
     const both = pool([m, on]); both.userData.under = `figurine_${i + 1}`; Object.assign(both.material, { polygonOffset: false }); scene.add(both) // or the shadow lies over the foot of the toy

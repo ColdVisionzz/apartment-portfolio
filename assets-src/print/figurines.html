@@ -1,17 +1,17 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Figurine labels</title>
 <link rel="stylesheet" href="print.css">
 <style>
-/* Four rows of 256, new and clean. In each row: the name label (0,0 560x106), the price sticker for the underside (0,116 190x130), blank paper round (220,150), and what the figurine holds from x 570. */
-body{width:1024px;height:1024px;background:#f8f6ee}
+/* Four rows of 256, new and clean. In each row: the price sticker for the underside (0,116 190x130), blank paper round (220,150), and what the figurine holds from x 570.
+   Below them the four names, two and two in cells of 512x140, 6.4 units per mm. As large and heavy as the foot allows: on a phone a mm is less than one pixel of the room. */
+body{width:1024px;height:1304px;background:#f8f6ee}
 .row{position:relative;height:256px;overflow:hidden}
-.name{position:absolute;left:0;top:0;width:560px;height:106px;padding:0 24px;font:700 78px/104px Barlow;letter-spacing:.01em;text-align:center;white-space:nowrap;color:#1b1d22;background:#f8f6ee}
-.two{display:grid;align-content:center;padding:0 115px 5px;font-size:46px;line-height:42px;white-space:normal;text-wrap:balance}
+.name{position:absolute;width:512px;height:140px;display:grid;place-content:center;text-align:center;white-space:nowrap;color:#0e0f13;background:#fffdf4;font-family:Archivo;font-weight:820}
 svg{position:absolute;left:0;top:0}
 </style>
 <body>
 <script type="module">
 import { projects } from '/src/content/content.ts'
-import { esc, shrink } from './kit.js'
+import { esc } from './kit.js'
 // What each one cost, and the colour of its sticker.
 const look = [['39:50', '#d9202a'], ['24:90', '#1d56c9'], ['15:-', '#0f8f96'], ['19:90', '#ee7a12']]
 const ink = '#23262d', lines = (x, y, w, n, gap = 15, thick = 5) => Array.from({ length: n }, (_, i) => `<path d="M${x},${y + i * gap}h${w * [1, .86, .95, .6, .9, .74, 1][i % 7]}" stroke="#8b919c" stroke-width="${thick}" stroke-linecap="round"/>`).join('')
@@ -31,14 +31,19 @@ const props = [
   // A page with one heading.
   `<rect x="570" y="4" width="190" height="247" fill="#fff"/><g fill="none" stroke="${ink}" stroke-width="19" stroke-linecap="round"><path d="M645,32L622,144M709,32L686,144M606,66H730M600,110H724"/></g>${lines(596, 180, 138, 4, 17, 6)}`,
 ]
+const names = []
 projects.forEach((p, i) => {
   const [price, colour] = look[i], row = document.createElement('div'); row.className = 'row'
-  row.innerHTML = `<div class="name${p.name.length > 16 ? ' two' : ''}" data-shrink data-fit="name ${i + 1}">${esc(p.name)}</div>
-  <svg width="1024" height="256"><rect x="0" y="116" width="190" height="130" fill="#fff"/><rect x="0" y="116" width="190" height="34" fill="${colour}"/>
+  row.innerHTML = `<svg width="1024" height="256"><rect x="0" y="116" width="190" height="130" fill="#fff"/><rect x="0" y="116" width="190" height="34" fill="${colour}"/>
   <text x="95" y="141" text-anchor="middle" style="font:700 25px Barlow;letter-spacing:.05em" fill="#fff">DIVERSE LEK</text><text x="95" y="206" text-anchor="middle" style="font:700 60px Barlow" fill="#1b1d22">${price}</text><text x="95" y="234" text-anchor="middle" style="font:700 18px Barlow;letter-spacing:.08em" fill="#1b1d22">MADE IN INSTITUTET</text>${props[i]}</svg>`
   document.body.append(row)
+  // Up to 16 letters on one line, else the first word above the rest. The widest letters that fit, so they stay open.
+  const long = p.name.length > 16, [w, size] = [[462, 88], [366, 100], [408, 66], [420, 70]][i], name = document.createElement('div'); name.className = 'name'
+  name.style.cssText = `left:${512 * (i % 2)}px;top:${1024 + 140 * (i >> 1)}px;font-size:${size}px;line-height:${long ? .91 : 1}em`
+  name.innerHTML = (long ? [p.name.slice(0, p.name.indexOf(' ')), p.name.slice(p.name.indexOf(' ') + 1)] : [p.name]).map(l => `<div${l.length > 12 ? ' style="font-size:1.06em"' : long && i === 2 ? ' style="font-size:.88em"' : ''}><span>${esc(l)}</span></div>`).join('')
+  document.body.append(name); names.push([name, w])
 })
-await document.fonts.ready
-shrink()
+await document.fonts.load('820 80px Archivo'); await document.fonts.ready
+for (const [e, w] of names) for (const line of e.querySelectorAll('span')) for (let s = 116; s >= 62; s -= 2) { line.style.fontStretch = `${s}%`; if (line.offsetWidth <= w) break }
 </script>
 </body></html>
