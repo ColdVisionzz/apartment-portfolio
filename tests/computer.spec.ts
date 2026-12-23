@@ -138,6 +138,7 @@ test.describe('on a big screen', () => {
   })
 
   test('text can be marked, seen marked, and copied', async ({ page }) => {
+    test.setTimeout(90_000) // eight drags, each drawn on the processor
     await sit(page)
     await icon(page, 'cv').click()
     const line = (await page.locator('.flow section p').first().boundingBox())!
