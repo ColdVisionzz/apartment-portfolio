@@ -36,7 +36,7 @@ The room is drawn at low resolution and scaled up with dithering. The object in 
 
 ## Credits
 - **Photo textures:** [Poly Haven](https://polyhaven.com), CC0: Oak Veneer 01, Linoleum Brown, Painted Plaster Wall, Terrazzo Tiles, Ceiling Interior and Plastered Wall 04.
-- **Fonts:** Barlow Condensed, Titan One, Paytone One, Courier Prime, VT323, Besley and Archivo, all under the SIL Open Font License 1.1.
+- **Fonts:** Barlow Condensed, Titan One, Paytone One, Courier Prime, VT323, Besley, Archivo, EB Garamond and Gelasio, all under the SIL Open Font License 1.1.
 - **Sounds:** recordings by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), CC0.
 
-Models, wallpaper and printed artwork were made for this project. The brands on them are invented. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. Links for every asset are in [ASSETS.md](ASSETS.md).
+Models, wallpaper and printed artwork were made for this project. The brands on them are invented, except the Proposales logo and the seal of Stockholm University, which belong to their owners. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. Links for every asset are in [ASSETS.md](ASSETS.md).
