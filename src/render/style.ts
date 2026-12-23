@@ -39,12 +39,12 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
  *  `dark` and `light` are how bright that colour is where the thing is black and where it is white, so its print and shading show through.
  *  `glass` is the share of all this that a lit screen or a window pane takes. */
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
-/** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The calendar's page and the flyer are read while they are lit.
+/** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The flyer is read while it is lit.
  *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
-export const STRENGTH: Record<string, [much: number, bright: number]> = { page: [.35, 1], print_flyer: [.35, 1], diplomas: [1, 1.15], print_diplomas: [.55, 1.05], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
+export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1, 1.15], print_diplomas: [.55, 1.05], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
-  bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',
+  bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
   figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#cbb6f2', figurine_4: '#aee6c4',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea', frame_8: '#f7b0cb', frame_9: '#d3e58f',
@@ -143,8 +143,8 @@ export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
   board: { landscape: { fill: .92, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .97, fov: 40, down: 0, shift: 0, lean: 3 } },
-  // Whole, with room for a button and a name under it. On a lying phone the picture on top is out of sight, so the days can be read.
-  calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: 1.28, fov: 40, down: 0, shift: .252, lean: 2 } },
+  // Whole, with room for a button and a name under it. On a lying phone most of the cat is out of sight, so the days can be read.
+  calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: 1.28, fov: 40, down: 0, shift: .185, lean: 2 } },
   // Measured with its depth, a TV that looks 80% high is .875.
   tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }

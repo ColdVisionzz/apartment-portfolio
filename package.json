@@ -11,6 +11,7 @@
     "test": "npm run build && playwright test",
     "textures": "tsx scripts/textures.ts",
     "print": "tsx scripts/print.ts",
+    "cats": "tsx scripts/cats.ts",
     "clips": "tsx scripts/clips.ts",
     "audio": "tsx scripts/audio.ts",
     "shots": "tsx scripts/shots.ts"

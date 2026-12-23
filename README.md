@@ -25,6 +25,7 @@ Blog posts are Markdown files in `src/content/blog/`. How to write one is in [it
 | `npm run audio` | Make the music and the small sounds in `public/audio/` again. A recording in `assets-raw/audio/` takes the place of the one with its name |
 | `npm run textures` | Rebuild the textures from `assets-src/textures/` |
 | `npm run print` | Rebuild the printed artwork, also after a change to `greeting.txt` or `jobs.ts` in `src/content/`. Needs the fonts listed in `ASSETS.md` |
+| `npm run cats` | Print the calendar's photographs again, small and in few colours |
 
 ## Stack
 - TypeScript, Vite and plain Three.js

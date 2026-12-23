@@ -54,8 +54,8 @@ export interface Hud {
   note(): void
   /** The visitor turns the calendar's page. */
   turn(): void
-  /** Contributions for the calendar, or none. */
-  activity(a: Activity): void
+  /** Contributions for the calendar, or none. Done when they are painted. */
+  activity(a: Activity): Promise<void>
   /** Boxes moved, after a lean or a resize. */
   moved(): void
   /** The intro has started or ended. While it plays there are no controls, and any key calls `stage.skip()`. */

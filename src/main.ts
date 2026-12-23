@@ -43,7 +43,7 @@ async function count() {
     if (!r.ok) throw new Error()
     activity = await r.json()
   } catch { activity = { ...activity, today: stockholm(Date.now()) } }
-  stage.activity(activity)
+  await stage.activity(activity)
 }
 async function keepCounting() {
   let day = '', next = 0
@@ -54,7 +54,7 @@ async function keepCounting() {
 
 /** The rest of the apartment, behind the closed door. */
 async function loadRoom() {
-  assets.count(); stage.activity(activity)
+  assets.count(); void stage.activity(activity)
   const hub = await view('hub')
   await assets.ready()
   stage.ready(hub)
@@ -68,7 +68,7 @@ async function go() {
   const next = await view(id)
   await assets.ready()
   if (mine !== turn) return
-  if (id !== 'door') stage.activity(activity) // an ordinary calendar until the numbers are in
+  if (id !== 'door') void stage.activity(activity) // an ordinary calendar until the numbers are in
   await stage.show(next)
   room ??= loadRoom(); counted ??= room.then(keepCounting)
   if (still && id !== 'door') await counted

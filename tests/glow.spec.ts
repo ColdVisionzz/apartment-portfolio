@@ -52,7 +52,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
         if (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', p)) continue // one of the page's own controls
         await page.mouse.move(p.x, p.y)
         const now = await page.evaluate(() => { const { lit, glow } = window.__STAGE!.state(); return { lit, glow: Object.keys(glow), word: document.querySelector('.hud .word')!.textContent, cursor: document.querySelector('canvas')!.style.cursor } })
-        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: [p.owner], word: p.owner === 'page' ? '' : label(p.owner), cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
+        expect(now, `${view} ${slide}: ${p.key} at ${p.x},${p.y}`).toEqual(p.owner ? { lit: p.owner, glow: p.owner === 'page' ? [] : [p.owner], word: p.owner === 'page' ? '' : label(p.owner), cursor: 'pointer' } : { lit: null, glow: [], word: '', cursor: '' })
         walked++
       }
       await page.mouse.move(-1, -1)
@@ -79,7 +79,8 @@ test('things that never light up still answer a click with a dry line, and ordin
 
 test('every line has its own colour, light, and never the same as what is beside it', async ({ page }) => {
   await open(page, '/?still=1')
-  for (const [view, ids] of Object.entries(LIT)) {
+  for (const [view, all] of Object.entries(LIT)) {
+    const ids = all.filter(id => id !== 'page') // the calendar's page has a pointer and no light
     if (view !== 'door') await go(page, view)
     const colours = await page.evaluate(() => window.__STAGE!.colours())
     expect(new Set(ids.map(id => colours[id])).size, view).toBe(ids.length)

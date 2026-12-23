@@ -1,10 +1,40 @@
 import { monthBefore, type Activity } from '../../server/days'
+import { holidays } from '../content/holidays'
 import type { Stage } from '../types'
 
-// The wall calendar's sheet: printed by a pipe firm, filled in by hand. Units of the model's sheet, 512 x 768.
+// The wall calendar's sheet: a cat for every month, filled in by hand. Units of the model's sheet, 512 x 768.
 // The lowest 46 stay bare, because the back of the paper and the months under it borrow their paper from there.
 const W = 512, H = 768, FINE = 2, INK = '#2b2a26', PAPER = '#ded5b8', RED = '#96392b', PEN = '#26428f'
-const TOP = 196, FIRM = 42, LEFT = 20, CELL = 472 / 7, GRID = 340, FOOT = 662 // where the weeks begin and end
+const TOP = 260, LEFT = 20, CELL = 472 / 7, GRID = 340, FOOT = 662 // where the photo ends, and where the weeks begin and end
+const NAME = 'Tolv missar', HOLE = [264.5, 21.3] // twelve kitties, or twelve misses. The hole is under the nail, which borrows its colour from there
+
+/** What each month is printed with: two inks, a small ornament, and where it is strewn over the photo, clear of the cat: x, y, size. */
+type Print = { ink: string; other: string; mark: keyof typeof MARKS; at: [number, number, number][] }
+/** Drawn round 0,0, about 1 from the middle to the edge. */
+const MARKS = {
+  flake: 'M0-1V1M-.87-.5L.87.5M-.87.5L.87-.5M-.25-.85L0-.6L.25-.85M-.25.85L0 .6L.25.85M-.86-.21L-.52-.3L-.61-.64M.86.21L.52.3L.61.64M-.86.21L-.52.3L-.61.64M.86-.21L.52-.3L.61-.64',
+  heart: 'M0 .9C-1.5-.1-.9-1 -.4-.85C-.1-.8 0-.5 0-.4C0-.5 .1-.8 .4-.85C.9-1 1.5-.1 0 .9Z',
+  drop: 'M0-1C.2-.5 .62 0 .62 .4A.62 .6 0 1 1-.62 .4C-.62 0-.2-.5 0-1Z',
+  leaf: 'M-.8 .8C-1-.4-.2-1 .9-.9C1 .2 .4 1-.6 .6ZM-1 1L.3-.3',
+  flower: 'M0-.2C-.6-1.3 .6-1.3 0-.2C1-1 1.4 .1 0 0C1.2 .5 .5 1.3 0 .1C-.5 1.3-1.2 .5 0 0C-1.4 .1-1-1 0-.2Z',
+  sun: 'M.5 0A.5 .5 0 1 1-.5 0A.5 .5 0 1 1 .5 0ZM0-.7V-1M0 .7V1M-.7 0H-1M.7 0H1M-.5-.5L-.72-.72M.5-.5L.72-.72M-.5 .5L-.72 .72M.5 .5L.72 .72',
+  star: 'M0-1L.24-.31L.95-.31L.38 .12L.59 .81L0 .4L-.59 .81L-.38 .12L-.95-.31L-.24-.31Z',
+  apple: 'M0-.35C.3-.75 1-.6 .9 .1C.8 .7 .4 1.05 0 .85C-.4 1.05-.8 .7-.9 .1C-1-.6-.3-.75 0-.35ZM0-.35C0-.7 .1-.9 .3-1',
+}
+const PRINTS: Print[] = [
+  { ink: '#2f5a80', other: '#f1f4f2', mark: 'flake', at: [[44, 40, 17], [118, 66, 10], [22, 118, 9], [430, 34, 14], [484, 82, 10], [396, 88, 8]] },
+  { ink: '#a02a40', other: '#f0b3b0', mark: 'heart', at: [[34, 34, 15], [92, 66, 9], [28, 96, 8], [134, 26, 7]] },
+  { ink: '#8c5512', other: '#f5d77c', mark: 'sun', at: [[462, 44, 24], [404, 84, 11], [30, 36, 12]] },
+  { ink: '#46701f', other: '#e4edb0', mark: 'leaf', at: [[36, 34, 14], [120, 70, 9], [150, 28, 12], [452, 40, 15], [482, 116, 10]] },
+  { ink: '#2c6a44', other: '#f3b9c4', mark: 'flower', at: [[30, 36, 16], [34, 208, 13], [486, 40, 14], [474, 150, 11]] },
+  { ink: '#7a3d72', other: '#f4e58a', mark: 'flower', at: [[34, 34, 15], [104, 62, 11], [410, 36, 12], [474, 84, 15]] },
+  { ink: '#1c6a9c', other: '#f9dc6a', mark: 'sun', at: [[52, 52, 28]] },
+  { ink: '#a34e1e', other: '#f7cf62', mark: 'sun', at: [[460, 44, 25], [366, 60, 12]] },
+  { ink: '#9a3322', other: '#e2574a', mark: 'apple', at: [[478, 40, 17], [430, 76, 11], [30, 226, 14]] },
+  { ink: '#9c4413', other: '#eda04a', mark: 'leaf', at: [[40, 38, 18], [116, 80, 12], [48, 132, 10], [440, 40, 16], [482, 108, 11]] },
+  { ink: '#3f5c6c', other: '#527f9b', mark: 'drop', at: [[24, 34, 11], [66, 78, 8], [30, 134, 12], [96, 26, 9], [78, 180, 10], [22, 214, 8], [470, 40, 9], [488, 108, 11]] },
+  { ink: '#2b6440', other: '#f3dd85', mark: 'star', at: [[36, 36, 15], [96, 28, 8], [30, 90, 8]] },
+]
 
 type Point = [number, number]
 type Glyph = { w: number; lines: Point[][] }
@@ -25,6 +55,10 @@ const HAND: Record<string, Glyph> = {
   c: glyph(.42, [[.38, .56], [.18, .47], [.04, .72], [.16, .98], [.42, .9]]), o: glyph(.48, [[.26, .46], [.05, .64], [.14, .97], [.36, .93], [.43, .64], [.24, .47]]),
   n: glyph(.46, [[.05, .47], [.06, .75], [.06, 1]], [[.06, .68], [.24, .46], [.38, .6], [.4, 1]]), t: glyph(.36, [[.16, .14], [.13, .8], [.22, .99], [.36, .92]], [[0, .46], [.33, .43]]),
   r: glyph(.35, [[.05, .47], [.06, .75], [.06, 1]], [[.06, .7], [.18, .49], [.35, .5]]), i: glyph(.18, [[.06, .48], [.06, .75], [.08, 1]], [[.08, .25], [.1, .29]]),
+  m: glyph(.68, [[.05, .47], [.06, .75], [.05, 1]], [[.06, .68], [.2, .47], [.32, .58], [.33, 1]], [[.33, .68], [.47, .46], [.6, .6], [.62, 1]]),
+  y: glyph(.46, [[.04, .47], [.07, .74], [.2, .84], [.36, .7]], [[.4, .46], [.36, .85], [.26, 1.26], [.08, 1.34], [-.02, 1.22]]),
+  g: glyph(.47, [[.38, .54], [.2, .45], [.05, .66], [.12, .92], [.28, .9], [.38, .64]], [[.4, .47], [.39, .9], [.32, 1.28], [.14, 1.35], [.01, 1.24]]),
+  h: glyph(.47, [[.08, .01], [.06, .5], [.05, 1]], [[.06, .7], [.24, .47], [.38, .6], [.4, 1]]),
   b: glyph(.48, [[.07, .02], [.05, .5], [.06, .97]], [[.06, .66], [.28, .5], [.43, .7], [.32, .97], [.07, .93]]),
   u: glyph(.47, [[.04, .47], [.05, .84], [.2, .99], [.37, .8]], [[.39, .47], [.38, .75], [.42, 1]]), s: glyph(.4, [[.35, .52], [.15, .46], [.08, .62], [.32, .78], [.28, .97], [.02, .93]]),
 }
@@ -64,17 +98,29 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, base: numbe
   }
 }
 
-/** The firm's drawing, its name, the month and the paper it is printed on. */
-function print(g: CanvasRenderingContext2D, name: string, year: string) {
-  g.fillStyle = PAPER; g.fillRect(0, 0, W, H)
-  g.save(); g.beginPath(); g.rect(0, 0, W, TOP); g.clip(); g.fillStyle = '#8a9389'; g.fillRect(0, 0, W, TOP); g.translate(0, -44)
-  for (const [d, colour, width] of [['M-10,186H196Q256,186 256,126V-10', INK, 84], ['M-10,186H196Q256,186 256,126V-10', '#c4bda2', 72], ['M-10,168H190Q238,168 238,120V-10', PAPER, 12],
-    ['M150,132V240M204,82H308', INK, 34], ['M150,137V235M209,82H303', '#a79f84', 22]] as const) { g.strokeStyle = colour; g.lineWidth = width; g.stroke(new Path2D(d)) }
+function strew(g: CanvasRenderingContext2D, mark: keyof typeof MARKS, fill: string, line: string, x: number, y: number, size: number) {
+  g.save(); g.translate(x, y); g.rotate(((x * 7 + y * 3) % 11 - 5) * .06); g.scale(size, size); g.lineJoin = g.lineCap = 'round'
+  const p = new Path2D(MARKS[mark]), open = mark === 'flake'
+  g.strokeStyle = line; g.lineWidth = (open ? .34 : .22) + 1 / size; g.stroke(p)
+  if (open) { g.strokeStyle = fill; g.lineWidth = .2; g.stroke(p) } else { g.fillStyle = fill; g.fill(p); g.lineWidth = .1; g.stroke(p) }
   g.restore()
-  g.fillStyle = INK; g.fillRect(0, TOP, W, FIRM)
-  g.textBaseline = 'alphabetic'; g.textAlign = 'left'
-  g.fillStyle = PAPER; g.font = '24px "Calendar Print", Arial, sans-serif'; g.fillText('Rör & Diverse i Norden', 24, TOP + 29)
-  g.fillStyle = INK; g.font = '48px "Calendar Print", Arial, sans-serif'; g.fillText(name, 22, 292); g.textAlign = 'right'; g.fillText(year, W - 22, 292)
+}
+
+/** The month's cat, the calendar's name, the month and the paper it is printed on. Without its photo the page is one plain colour there. */
+function print(g: CanvasRenderingContext2D, name: string, year: string, p: Print, cat?: CanvasImageSource) {
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H)
+  g.fillStyle = p.ink; g.fillRect(0, 0, W, TOP)
+  if (cat) { g.imageSmoothingEnabled = false; g.drawImage(cat, 0, 0, W, TOP) }
+  for (const [x, y, size] of p.at) strew(g, p.mark, p.other, p.ink, x, y, size)
+  g.textBaseline = 'alphabetic'; g.textAlign = 'right'
+  g.font = '23px "Calendar Print", Arial, sans-serif'; const tab = g.measureText(NAME).width + 38
+  g.fillStyle = p.ink; g.fillRect(W - tab, TOP - 31, tab, 32); g.fillRect(0, TOP - 3, W, 4)
+  g.fillStyle = PAPER; g.fillText(NAME, W - 22, TOP - 8)
+  g.fillStyle = p.ink; g.font = '44px "Calendar Print", Arial, sans-serif'; g.fillText(year, W - 22, 300)
+  const from = 22 + g.measureText(name).width, to = W - 22 - g.measureText(year).width
+  g.textAlign = 'left'; g.fillText(name, 22, 300)
+  for (const i of [-1, 0, 1]) strew(g, p.mark, p.other, p.ink, (from + to) / 2 + i * 27, 287 + (i ? 3 : -2), i ? 7 : 9)
+  g.fillStyle = INK; g.beginPath(); g.arc(HOLE[0], HOLE[1], 7, 0, 7); g.fill()
 }
 
 let stains: HTMLCanvasElement | undefined
@@ -99,12 +145,12 @@ function dab(g: CanvasRenderingContext2D) {
 type Sheet = { month: string; /** Contributions by date. Empty when nobody knows. */ known: Map<string, number>; today: string }
 const total = (s: Sheet) => [...s.known.values()].reduce((a, b) => a + b, 0)
 const dates = (month: string) => { const [y, m] = month.split('-').map(Number); return Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`) }
-const words = (n: number) => `${n} contribution${n === 1 ? '' : 's'}`
+const WRITTEN = 'my github contributions', words = (n: number) => `${n} contribution${n === 1 ? '' : 's'}`
 
-function draw(g: CanvasRenderingContext2D, s: Sheet) {
+function draw(g: CanvasRenderingContext2D, s: Sheet, cat?: CanvasImageSource) {
   const first = new Date(`${s.month}-01`), name = first.toLocaleDateString('sv-SE', { month: 'long', timeZone: 'UTC' }), days = dates(s.month)
   g.setTransform(FINE, 0, 0, FINE, 0, 0); g.lineCap = 'butt'
-  print(g, name[0].toUpperCase() + name.slice(1), s.month.slice(0, 4))
+  print(g, name[0].toUpperCase() + name.slice(1), s.month.slice(0, 4), PRINTS[first.getUTCMonth()], cat)
   const lead = (first.getUTCDay() + 6) % 7, weeks = Math.ceil((lead + days.length) / 7), row = Math.min(66, (FOOT - GRID) / weeks)
   g.textAlign = 'center'; g.font = '600 22px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'
   ;['Må', 'Ti', 'On', 'To', 'Fr', 'Lö', 'Sö'].forEach((d, i) => { g.fillStyle = i === 6 ? RED : INK; g.fillText(d, LEFT + (i + .5) * CELL, GRID - 12); g.fillRect(LEFT + i * CELL, GRID - 3, CELL + .5, 3) })
@@ -113,7 +159,8 @@ function draw(g: CanvasRenderingContext2D, s: Sheet) {
   for (let c = 1; c < 7; c++) g.fillRect(LEFT + c * CELL, GRID, 1, weeks * row)
   const place = (i: number) => ({ x: LEFT + (lead + i) % 7 * CELL, y: GRID + Math.floor((lead + i) / 7) * row })
   g.textAlign = 'left'; g.font = '600 20px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'
-  days.forEach((_, i) => { const { x, y } = place(i); g.fillStyle = (lead + i) % 7 === 6 ? RED : INK; g.fillText(String(i + 1), x + 5, y + 19) })
+  const free = holidays(first.getUTCFullYear())
+  days.forEach((date, i) => { const { x, y } = place(i); g.fillStyle = (lead + i) % 7 === 6 || free.has(date) ? RED : INK; g.fillText(String(i + 1), x + 5, y + 19) })
   age(g)
 
   // From here on it is the pen.
@@ -133,9 +180,9 @@ function draw(g: CanvasRenderingContext2D, s: Sheet) {
     stroke(g, ring, 2.8)
   })
   if (!s.known.size) return
-  const rnd = chance(s.month), sum = String(total(s)), x = 30
-  write(g, sum, x, 712, 38, 3, rnd, 1)
-  write(g, words(total(s)).split(' ')[1], x + wide(sum, 38) + 16, 712, 33, 2.3, rnd)
+  const rnd = chance(s.month), sum = String(total(s)), k = Math.min(1, 452 / (wide(WRITTEN, 31) + 16 + wide(sum, 39)))
+  write(g, WRITTEN, 28, 709, 31 * k, 2.2, rnd)
+  write(g, sum, 28 + (wide(WRITTEN, 31) + 16) * k, 709, 39 * k, 3, rnd, 1)
 }
 
 /** The same sheet in words, for a screen reader. */
@@ -150,18 +197,32 @@ export function mountCalendar(stage: Stage, changed: (text: string, back: boolea
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!
   canvas.width = W * FINE; canvas.height = H * FINE
   let answer: Activity | null = null, back = false, shown = '', inked = false
+  const cats = new Map<string, ImageBitmap>(), coming = new Map<string, Promise<void>>()
+  /** Fetches a month's cat behind everything the room needs, and not as an image, which the browser would wait for before it calls the page loaded. One that can't be had is asked for again the next time. */
+  function fetchCat(month: string) {
+    const n = month.slice(5)
+    const get = async () => {
+      try {
+        const r = await fetch(`/textures/cats/${n}.png`, { priority: 'low' })
+        if (!r.ok) throw new Error()
+        cats.set(n, await createImageBitmap(await r.blob()))
+      } catch { coming.delete(n) }
+    }
+    if (!coming.has(n)) coming.set(n, get())
+    return coming.get(n)!.then(() => show(0))
+  }
   function show(by: -1 | 0 | 1) {
     if (!answer || !inked) return
-    const now = answer.today.slice(0, 7), month = back ? monthBefore(now) : now
-    const sheet: Sheet = { month, today: answer.today, known: new Map(answer.days.filter(d => d.date.startsWith(month)).map(d => [d.date, d.total])) }, text = tell(sheet), key = `${month} ${text}${sheet.known.size}`
+    const now = answer.today.slice(0, 7), month = back ? monthBefore(now) : now, cat = cats.get(month.slice(5))
+    const sheet: Sheet = { month, today: answer.today, known: new Map(answer.days.filter(d => d.date.startsWith(month)).map(d => [d.date, d.total])) }, text = tell(sheet), key = `${month} ${text}${sheet.known.size}${!!cat}`
     if (key === shown) return
     shown = key
-    draw(g, sheet); stage.page(canvas, by); changed(text, back)
+    draw(g, sheet, cat); stage.page(canvas, by); changed(text, back)
   }
-  void Promise.all(['24px "Calendar Print"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f))).catch(() => {}).then(() => { inked = true; show(0) }) // once, when its letters are in, or can't be had
+  const letters = Promise.all(['24px "Calendar Print"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f))).catch(() => {}).then(() => { inked = true; show(0) }) // once, when its letters are in, or can't be had
   return {
-    /** New numbers, or none, or another day. */
-    set(a: Activity) { answer = a; show(0) },
+    /** New numbers, or none, or another day. Done when the sheet is painted with its cat, or it has none. */
+    async set(a: Activity) { answer = a; show(0); const now = a.today.slice(0, 7); await Promise.all([letters, fetchCat(now), fetchCat(monthBefore(now))]) },
     turn() { if (!answer) return; back = !back; stage.sound.play('calendar'); show(back ? 1 : -1) },
     get back() { return back },
   }

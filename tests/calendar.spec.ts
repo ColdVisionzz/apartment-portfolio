@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import type { Activity } from '../server/days'
+import { holidays } from '../src/content/holidays'
 import type {} from '../src/engine/stage'
 
 const open = async (page: Page, url: string) => { await page.goto(url); await page.waitForFunction(() => window.__READY === true) }
@@ -24,6 +25,89 @@ const ink = (page: Page, x: number, y: number, w: number, h: number) => page.eva
   return n
 }, [x, y, w, h])
 
+/** How many colours the place of the photo has: one for the bare page, many with a cat on it. */
+const colours = (page: Page) => page.evaluate(() => { const d = window.__STAGE!.leaf.picture().getContext('2d')!.getImageData(300, 200, 500, 200).data, all = new Set<number>(); for (let i = 0; i < d.length; i += 16) all.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4); return all.size })
+/** Red print among the small dates: the share of a day's number that is redder than ink. */
+const red = (page: Page, month: string, day: number) => page.evaluate(([lead, weeks, d]) => {
+  const at = lead + d - 1, x = 20 + at % 7 * 472 / 7, y = 340 + Math.floor(at / 7) * Math.min(66, 322 / weeks), p = window.__STAGE!.leaf.picture().getContext('2d')!.getImageData((x + 3) * 2, (y + 3) * 2, 44, 34).data
+  let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > p[i + 1] + 60 && p[i] < 190) n++
+  return n
+}, (() => { const [y, m] = month.split('-').map(Number), lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; return [lead, Math.ceil((lead + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7), day] })())
+
+// ---------- red days ----------
+// Written out by hand. Checked on 2026-12-23 against the list of Swedish public holidays at date.nager.at.
+const RED: Record<number, string> = {
+  2026: '01-01 01-06 04-03 04-05 04-06 05-01 05-14 05-24 06-06 06-19 06-20 10-31 12-24 12-25 12-26 12-31',
+  2027: '01-01 01-06 03-26 03-28 03-29 05-01 05-06 05-16 06-06 06-25 06-26 11-06 12-24 12-25 12-26 12-31',
+  2028: '01-01 01-06 04-14 04-16 04-17 05-01 05-25 06-04 06-06 06-23 06-24 11-04 12-24 12-25 12-26 12-31',
+  2029: '01-01 01-06 03-30 04-01 04-02 05-01 05-10 05-20 06-06 06-22 06-23 11-03 12-24 12-25 12-26 12-31',
+  2030: '01-01 01-06 04-19 04-21 04-22 05-01 05-30 06-06 06-09 06-21 06-22 11-02 12-24 12-25 12-26 12-31',
+}
+for (const [year, days] of Object.entries(RED)) test(`the red days of ${year}`, () => expect([...holidays(Number(year))].sort()).toEqual(days.split(' ').map(d => `${year}-${d}`)))
+
+test('the painted page prints exactly the Sundays and the red days red', async ({ page }) => {
+  let today = '2026-12-02'
+  await answer(page, () => ({ today, days: [], state: 'none' }))
+  for (const [now, want] of [['2026-12-02', [6, 13, 20, 24, 25, 26, 27, 31]], ['2027-05-31', [1, 2, 6, 9, 16, 23, 30]]] as const) {
+    today = now
+    await open(page, `/?still=1&${now}#calendar`)
+    const got = []; for (let d = 1; d <= 31; d++) if (await red(page, now.slice(0, 7), d) > 15) got.push(d)
+    expect(got).toEqual(want)
+  }
+  expect(await sheet(page).textContent()).not.toMatch(/holiday/i)
+})
+
+// ---------- the cats ----------
+test('twelve cats, all different, small, and each logged as CC0', () => {
+  const dir = 'public/textures/cats', files = readdirSync(dir).sort(), log = readFileSync('ASSETS.md', 'utf8')
+  expect(files).toEqual(Array.from({ length: 12 }, (_, i) => `${String(i + 1).padStart(2, '0')}.png`))
+  expect(new Set(files.map(f => readFileSync(join(dir, f), 'base64'))).size).toBe(12)
+  expect(files.reduce((sum, f) => sum + statSync(join(dir, f)).size, 0)).toBeLessThan(350 * 1024)
+  const links = files.map(f => log.match(new RegExp(`^\\| \\w+, \`${f.slice(0, 2)}\` \\| \\[.+\\]\\((https://\\S+)\\) \\| .+ \\| CC0 1\\.0 \\|$`, 'm'))?.[1])
+  expect(links).not.toContain(undefined); expect(new Set(links).size).toBe(12)
+})
+
+test('only the cats of this month and the last are fetched, and the page has the right one', async ({ page }) => {
+  const asked: string[] = []; page.on('request', r => { const m = r.url().match(/cats\/(\d+)\.png/); if (m) asked.push(m[1]) })
+  await answer(page, () => ({ today: '2027-01-10', days: [], state: 'none' }))
+  await page.clock.install({ time: new Date('2027-01-10T12:00:00Z') })
+  await open(page, '/?still=1#calendar')
+  expect(asked.sort()).toEqual(['01', '12']); expect(await colours(page)).toBeGreaterThan(8)
+  await page.keyboard.press('ArrowLeft'); await expect(sheet(page).locator('h2')).toHaveText('December 2026')
+  expect(await colours(page)).toBeGreaterThan(8); expect(asked.length).toBe(2)
+})
+
+test('a cat that is late or never comes stops nothing', async ({ page }) => {
+  const wrong: string[] = []; page.on('pageerror', e => wrong.push(e.message))
+  let go!: () => void; const late = new Promise<void>(ok => { go = ok })
+  await answer(page, () => days('2026-12-23', '2026-11-01', () => 2))
+  await page.route('**/cats/11.png', r => r.abort()); await page.route('**/cats/12.png', async r => { await late; await r.continue() })
+  await open(page, '/#calendar')
+  await expect(sheet(page)).toContainText('46 contributions.'); expect(await colours(page)).toBeLessThan(5)
+  expect(await ink(page, 20, 340, 472, 322)).toBeGreaterThan(1000)
+  go(); await expect.poll(() => colours(page)).toBeGreaterThan(8)
+  await button(page, 'Previous month').click(); await expect(sheet(page).locator('h2')).toHaveText('November 2026')
+  await expect.poll(() => colours(page)).toBeLessThan(5); expect(wrong).toEqual([])
+})
+
+// ---------- no light on what is read ----------
+test('close up it never lights up, by mouse, keyboard, link or waiting, and in the room it does', async ({ page }) => {
+  const dark = async () => expect((await state(page)).glow).toEqual({})
+  const picture = () => page.locator('canvas').first().screenshot()
+  await open(page, '/?still=1#calendar'); await dark()
+  const plain = await picture()
+  await page.mouse.move(720, 400); await dark(); expect(await page.locator('canvas').first().evaluate(c => c.style.cursor)).toBe('pointer')
+  await page.mouse.move(5, 500)
+  await page.keyboard.press('Tab'); await spot(page, 'Turn the page').focus(); await dark()
+  expect(await spot(page, 'Turn the page').evaluate(b => b.matches(':focus-visible') && getComputedStyle(b).outlineStyle !== 'none' && parseFloat(getComputedStyle(b).outlineWidth) > 0)).toBe(true) // the thin line
+  await open(page, '/?still=1&hover=page#calendar'); await dark()
+  expect((await picture()).equals(plain)).toBe(true)
+  await page.evaluate(() => window.__STAGE!.look({ all: true })); await dark()
+  await open(page, '/?still=1&hover=calendar#hub'); expect((await state(page)).glow).toEqual({ calendar: 1 })
+  await page.setViewportSize({ width: 800, height: 520 })
+  await open(page, '/?wait#calendar'); await page.waitForTimeout(2500); await dark()
+})
+
 test('the month in Stockholm with its numbers, the total and today, in words and in ink', async ({ page }) => {
   await answer(page, () => days('2026-12-23', '2026-11-01', d => (d.startsWith('2026-12') ? Number(d.slice(8)) % 5 : 1)))
   await open(page, '/?still=1#calendar')
@@ -35,7 +119,8 @@ test('the month in Stockholm with its numbers, the total and today, in words and
   const cell = (d: number) => [20 + (d % 7) * 472 / 7, 340 + Math.floor(d / 7) * 64.4, 472 / 7, 64.4] as const
   expect(await ink(page, ...cell(23))).toBeGreaterThan(2 * await ink(page, ...cell(16))) // the ring round today
   expect(await ink(page, ...cell(22))).toBeGreaterThan(50); expect(await ink(page, ...cell(31))).toBe(0)
-  expect(await ink(page, 20, 666, 300, 56)).toBeGreaterThan(300)
+  expect(await ink(page, 20, 668, 330, 54)).toBeGreaterThan(300); expect(await ink(page, 345, 668, 147, 54)).toBeGreaterThan(200) // the words, and the total beside them
+  expect(await ink(page, 0, 723, 512, 45)).toBe(0) // bare: the back of the sheet borrows its paper from there
 })
 
 test('busy days get more ink, and the hand is the same every time', async ({ page }) => {
@@ -84,6 +169,7 @@ test('with motion the page really turns, also when nobody waits for it', async (
   await page.setViewportSize({ width: 800, height: 520 })
   await open(page, '/#calendar')
   await expect(sheet(page).locator('h2')).toHaveText('December 2026'); await expect(sheet(page)).toContainText('69 contributions')
+  await expect.poll(() => colours(page)).toBeGreaterThan(8); await page.waitForLoadState('networkidle') // both cats are in
   await page.mouse.move(2, 300)
   const turning = () => page.evaluate(() => window.__STAGE!.leaf.turning()), now = await paper(page)
   await button(page, 'Previous month').click(); expect(await turning()).toBe(true)
@@ -114,7 +200,7 @@ test('without numbers it is an ordinary calendar for the right month', async ({ 
   expect(await ink(page, 20, 666, 472, 56)).toBe(0) // no total
   expect(await ink(page, 20, 340, 472, 60)).toBe(0) // the first week is bare
   await page.keyboard.press('ArrowLeft'); await expect(sheet(page)).toHaveText('January 2027')
-  expect(await ink(page, 0, 240, 512, 528)).toBe(0)
+  expect(await ink(page, 0, 310, 512, 458)).toBe(0)
 })
 
 test('a server that fails gives no numbers, and is no error', async ({ page }) => {

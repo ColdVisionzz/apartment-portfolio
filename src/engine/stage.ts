@@ -154,11 +154,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     draw(); hud.moved()
   }
 
+  /** The calendar's page is only read and turned. */
+  const glows = (s: Spot) => s.does !== 'page'
   /** Lights a hotspot, for the mouse, a finger or the keyboard. */
   function light(s: Spot | null) {
     if (s === lit) return
     if (lit && !hint) glow.delete(lit)
-    if (s) glow.set(s, 1)
+    if (s && glows(s)) glow.set(s, 1)
     lit = s; dirty = true
     canvas.style.cursor = s ? 'pointer' : ''
     hud.highlight(s)
@@ -541,7 +543,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       yaw = wantYaw = y; pitch = wantPitch = p
       if (slideTo(slide)) { slid = wantSlid; pose = goal() }
       if (t >= 0) { if (!intro) startIntro(0); introAt(t) }
-      glow.clear(); posed = all; if (all) for (const s of spots()) glow.set(s, 1); else if (lit) glow.set(lit, 1)
+      glow.clear(); posed = all; if (all) for (const s of spots().filter(glows)) glow.set(s, 1); else if (lit && glows(lit)) glow.set(lit, 1)
       if (g >= 0) pose = glided(goal(home!.camera), g)
       draw()
     },

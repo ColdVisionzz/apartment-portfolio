@@ -27,7 +27,7 @@ Every outside asset, font or sound: source and licence.
 | Font: Besley | Diplomas and one book cover (download to `assets-src/print/fonts/Besley.ttf`, git-ignored), the opened job books, the leaflets, and the CV and blog in the computer (`src/ui/page.woff2`, a Latin subset under the name "Page"). Copyright 2020 The Besley Project Authors | https://github.com/google/fonts/tree/main/ofl/besley | SIL OFL 1.1 |
 | Font: EB Garamond | The capitals on the degree and the G on the GlorifyTC book. `assets-src/print/degree-capitals.woff2` is a subset, A to Z. Copyright 2017 The EB Garamond Project Authors | https://github.com/google/fonts/tree/main/ofl/ebgaramond | SIL OFL 1.1 |
 | Font: Gelasio (Regular, Italic) | The text on the degree. `assets-src/print/degree.woff2` and `degree-italic.woff2` are Latin subsets. Copyright 2022 The Gelasio Project Authors | https://github.com/google/fonts/tree/main/ofl/gelasio | SIL OFL 1.1 |
-| Font: Archivo (variable, width and weight) | Book covers, and the print on the calendar (`src/ui/calendar.woff2`, only the letters of its months and firm, weight 780 and width 88, under the name "Calendar Print"). For the book covers, download to `assets-src/print/fonts/Archivo.ttf` before `npm run print` (git-ignored). Copyright 2020 The Archivo Project Authors | https://github.com/google/fonts/tree/main/ofl/archivo | SIL OFL 1.1 |
+| Font: Archivo (variable, width and weight) | Book covers, and the print on the calendar (`src/ui/calendar.woff2`, only the letters of its months and name, weight 780 and width 88, under the name "Calendar Print"). For the book covers, download to `assets-src/print/fonts/Archivo.ttf` before `npm run print` (git-ignored). Copyright 2020 The Archivo Project Authors | https://github.com/google/fonts/tree/main/ofl/archivo | SIL OFL 1.1 |
 
 **Weather data:** [Open-Meteo](https://open-meteo.com), CC BY 4.0, fetched by the server while it runs. Nothing from it is stored in the project.
 
@@ -105,3 +105,21 @@ The originals are not in the project. `npm run audio` fetches them from `https:/
 | public/audio/mug-1.mp3 | [Cup on a table](https://bigsoundbank.com/cup-on-a-table-s0627.html), `0627.wav`, 0.23 to 0.43 s | Joseph Sardin | CC0 1.0 |
 | public/audio/vhs-1.mp3 | [VCR: Cassette Insertion](https://bigsoundbank.com/vcr-cassette-insertion-s2690.html), `2690.wav`, 0.2 to 0.4 s | Joseph Sardin | CC0 1.0 |
 | public/audio/vhs-2.mp3 | [VCR: Cassette Insertion](https://bigsoundbank.com/vcr-cassette-insertion-s2690.html), `2690.wav`, 0.57 to 0.75 s | Joseph Sardin | CC0 1.0 |
+
+## The calendar's cats
+Cropped copies are in `assets-src/print/cats/`, and `npm run cats` prints them small and in few colours to `public/textures/cats/`. The page of every photo was opened on 2026-12-23 and says CC0 about that photo: the StockSnap pages name CC0 and link to CC0 1.0, and the Wikimedia Commons page has the CC0 template, confirmed by its reviewer. No people, brands or generated pictures.
+
+| Month | Photo | Author | Licence |
+| --- | --- | --- | --- |
+| January, `01` | [cat-188088](https://commons.wikimedia.org/wiki/File:Cat-188088_(23698467234).jpg) | www.Pixel.la Free Stock Photos | CC0 1.0 |
+| February, `02` | [Animals Cats](https://stocksnap.io/photo/animals-cats-J9K9NR8GB8) | Irene Lasus | CC0 1.0 |
+| March, `03` | [Cat Kitten](https://stocksnap.io/photo/cat-kitten-0A5CNJCGRF) | Nirzar Pangarkar | CC0 1.0 |
+| April, `04` | [Cat Kitten](https://stocksnap.io/photo/cat-kitten-2VCTHK70N2) | Roman Pohorecki | CC0 1.0 |
+| May, `05` | [Cat Grass](https://stocksnap.io/photo/cat-grass-HCAR1QNZOI) | Expect Best | CC0 1.0 |
+| June, `06` | [Black Cat](https://stocksnap.io/photo/black-cat-XS7ENHE2RP) | Lisa Fotios | CC0 1.0 |
+| July, `07` | [House Cat](https://stocksnap.io/photo/house-cat-MIZQ6V1ZJU) | Ian Livesey | CC0 1.0 |
+| August, `08` | [Tiger Cat](https://stocksnap.io/photo/tiger-cat-FCC20A5965) | Ryan McGuire | CC0 1.0 |
+| September, `09` | [Cat Kitten](https://stocksnap.io/photo/cat-kitten-VSSELBU2ND) | Dan Gold | CC0 1.0 |
+| October, `10` | [Cat Kitten](https://stocksnap.io/photo/cat-kitten-ZL0T7AGGJ9) | urbex clan | CC0 1.0 |
+| November, `11` | [Animals Cats](https://stocksnap.io/photo/animals-cats-H2G3Y61IGJ) | Irene Lasus | CC0 1.0 |
+| December, `12` | [Cat Christmas](https://stocksnap.io/photo/cat-christmas-QWBWVMCP7W) | Travel Photographer | CC0 1.0 |

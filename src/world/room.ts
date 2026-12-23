@@ -112,8 +112,8 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
   figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && ['gloss', 'print_logo'].includes((o.material as Material).name)) (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
   place(calendar, cal, 1.81); calendar.scale.setScalar(LEAF.scale); scene.add(fittings)
-  // The nail borrowed its colour from the old print. Now that is the dark band with the firm's name.
-  calendar.traverse(o => { const uv = o instanceof Mesh && o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - .652) < .012 && Math.abs(uv.getY(i) - .364) < .004) uv.setXY(i, .9, .28) })
+  // The nail borrowed its colour from the print of an older sheet. Now from the hole it goes through.
+  calendar.traverse(o => { const uv = o instanceof Mesh && o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - .652) < .012 && Math.abs(uv.getY(i) - .364) < .004) uv.setXY(i, 264.5 / 512, 21.3 / 768) })
   const behind = blob(LEAF.w + .15, LEAF.h + .12, s.shadow); behind.name = 'under:calendar'; behind.position.set(cal.x + .02, 1.8, .0025); // any lower and it shows in the `cereal` picture
   behind.rotation.x = 0; scene.add(behind)
   opts.leaf.hang(calendar, a.material('print_calendar'), scene)
