@@ -54,7 +54,13 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
     fragmentShader: /* glsl */`
       uniform sampler2D map; uniform float width, edge, edgeAlpha, inset, lod;
       // The mip says how much is lit around a pixel. A corner that pokes through its neighbour is only a speck, and doesn't count.
-      vec2 at(ivec2 q){ vec2 m = texelFetch(map, q, 0).rg; return vec2(m.r * step(.27, textureLod(map, (vec2(q) + .5) / vec2(textureSize(map, 0)), lod).r), floor(m.g / max(m.r, .001) * ${MOST}. + .5)); }
+      // Its number, or 0 where two things share the pixel: their average is a third thing's number, but then blue doesn't fit it.
+      float whose(ivec2 q){ vec3 m = texelFetch(map, clamp(q, ivec2(0), textureSize(map, 0) - 1), 0).rgb; vec2 n = m.gb / max(m.r, .001) * ${MOST}.; float id = floor(n.x + .5); return max(abs(n.x - id), abs(n.y - mod(id * 7., ${MOST}.))) < .3 ? id : 0.; }
+      vec2 at(ivec2 q){
+        float id = whose(q), r = texelFetch(map, q, 0).r;
+        if (id == 0. && r > 0.) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) id = max(id, whose(q + ivec2(x, y))); // the nearer of the two
+        return vec2(r * step(.27, textureLod(map, (vec2(q) + .5) / vec2(textureSize(map, 0)), lod).r), id);
+      }
       void main(){
         ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(map, 0) - 1;
         // Nothing but wall, or nothing but the thing itself, for 16 pixels around: no line here.
@@ -83,7 +89,7 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
       void main(){ vec4 l = texelFetch(map, ivec2(gl_FragCoord.xy), 0); int id = int(l.b * ${MOST}. + .5); if (id == 0) discard; gl_FragColor = vec4(mix(edgeColour, colours[id], l.r), l.g * levels[id]); }`,
   })
   const quad = new FullScreenQuad(finish)
-  const black = new MeshBasicMaterial({ color: 0, side: DoubleSide }), tags = Array.from({ length: MOST }, (_, i) => new MeshBasicMaterial({ color: new Color().setRGB(1, i / MOST, 0), side: DoubleSide }))
+  const black = new MeshBasicMaterial({ color: 0, side: DoubleSide }), tags = Array.from({ length: MOST }, (_, i) => new MeshBasicMaterial({ color: new Color().setRGB(1, i / MOST, i * 7 % MOST / MOST), side: DoubleSide }))
   let drawn = '' // what `lines` shows
   renderer.autoClear = false; renderer.info.autoReset = false
 

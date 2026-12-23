@@ -125,10 +125,10 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     place(o, { x: sh.x - .08, z, turn: [-90, -90, -90, -106][i] }, 1.45 - stands) // the last one, at the end, turns to the visitor
     // On the board and, softer and a little lower, on the wall behind.
     const m = blob(.12, .12, s.shadow * .9), on = blob(.2, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
-    const both = pool([m, on]); both.userData.under = `figurine_${i + 1}`; scene.add(both)
+    const both = pool([m, on]); both.userData.under = `figurine_${i + 1}`; Object.assign(both.material, { polygonOffset: false }); scene.add(both) // or the shadow lies over the foot of the toy
     feet.push([z - sh.z, 0, .041])
   })
-  const film = dust(.7, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z); film.rotation.z = -Math.PI / 2; scene.add(film)
+  const film = dust(.7, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z); film.rotation.z = -Math.PI / 2; Object.assign(film.material, { polygonOffset: false }); scene.add(film)
   // Under the board and beside its brackets.
   const board = blob(.8, .25, s.shadow * .9), under = [board]; onWall(board, sh.z + .01, 1.41)
   for (const x of [-.235, .252]) { const m = blob(.075, .19, 0); onWall(m, sh.z + x + .012, 1.36); under.push(m) }
