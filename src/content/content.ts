@@ -93,19 +93,19 @@ export const names = {
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
   ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
   ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7', diplomas.map(d => d.title)),
-  radiator: 'Radiator', curtains: 'Curtains', chair: 'Chair', mug: 'Mug', books: 'Books', vhs: 'VHS tape', calendar: 'Calendar',
 }
 
-/** Dry lines for things that answer when clicked. */
+/** Dry lines for things that never light up, but answer a click. */
 export const lines = {
   loading: (percent: number) => `It rattles. ${Math.floor(percent)}% loaded.`,
   radiator: "It's warm. That's all it does.",
   curtains: 'They came with the place.',
   chair: "It goes up. It doesn't go down.",
   mug: "Yesterday's.",
-  books: "I've read some of them.",
   vhs: 'No label. No player.',
   calendar: "I'll change it.",
+  strip: 'It has always done that.',
+  floor: 'Easy to clean. Apparently.',
 }
 
 export const cereal = {

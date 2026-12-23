@@ -8,7 +8,7 @@ import type { ViewId } from '../src/types'
 
 const flag = (n: string) => process.argv.find(a => a.startsWith(`--${n}`))
 const only = flag('only')?.split('=')[1]
-const sizes = [[1440, 900], [412, 915]] as const
+const sizes = [[1440, 900], [412, 915]] as const, lying = [915, 412] as const
 const stamp = new Date().toLocaleString('sv').replace(' ', '_').replaceAll(':', '-')
 const dir = `shots/${stamp}`, out = `node_modules/.shots-dist-${process.pid}`
 const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -60,17 +60,17 @@ const all: ViewId[] = ['door', 'pc', ...Object.keys(ROOM.cameras) as ViewId[]], 
 if (!views.length) { console.error(`--only: no view "${only}". Views: ${all.join(', ')}`); process.exit(1) }
 if (flag('edges')) {
   // The clear colour is magenta, so a single magenta pixel means the set has an edge in view.
-  // 90 degrees and 9 metres are more than any view allows: the stage stops at its own limits.
-  const leans: Look[] = [-90, 0, 90].flatMap(yaw => [-2, 2].map(pitch => ({ yaw, pitch }))), slides = [-9, 0, 9].flatMap(slide => leans.map(l => ({ ...l, slide })))
+  // 90 degrees are more than any view allows: the stage stops at its own limits.
+  const leans: Look[] = [-90, 0, 90].flatMap(yaw => [-2, 2].map(pitch => ({ yaw, pitch }))), slides = [0, .5, 1, 1.5, 2].flatMap(slide => leans.map(l => ({ ...l, slide })))
   const intro: Look[] = Array.from({ length: 21 }, (_, i) => ({ intro: i / 20 }))
-  await pool(views.flatMap(v => [[412, 915], [1440, 900], [1680, 720]].map(([w, h]) => async () => {
+  await pool(views.flatMap(v => [[412, 915], [360, 640], [1440, 900], [1680, 720], [915, 412], [740, 360], [1024, 1000]].map(([w, h]) => async () => {
     const name = `${v}-${w}x${h}`, { page } = await open(name, w, h, 'edges=1', v)
     const check = async (label: string, looks: Look[]) => { for (const l of looks) {
       await look(page, l)
       const { magenta } = await canvasPixels(page)
       if (magenta) problems.push(`${name}${label} ${JSON.stringify(l)}: set edge visible (${magenta} px)`)
     } }
-    await check('', w < h && v !== 'door' && v !== 'pc' && ROOM.cameras[v].slide ? slides : leans)
+    await check('', w < h && ['hub', 'figurines', 'diplomas'].includes(v) ? slides : leans)
     if (v === 'door') {
       await near(page, 'slot'); await check(' close', leans)
       await page.evaluate(() => window.__STAGE!.back()); await check(' intro', intro)
@@ -91,7 +91,11 @@ if (flag('edges')) {
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
     ...['slot', 'handle', 'light'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
     ...['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
-    ...[['hub', 'left', -9], ['hub', 'right', 9], ['bookshelf', 'right', 9], ['figurines', 'right', 9], ['diplomas', 'right', 9]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // these three start at the left
+    ...[['hub', 'left', 0], ['hub', 'right', 2], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts in the middle, the others at the left
+    ...all.map(v => ({ name: `${v}-day`, v, query: 'time=day', size: lying })),
+    { name: 'door-close', v: 'door', size: lying, near: 'slot' }, { name: 'cereal-held-front', v: 'cereal', query: 'hold=cereal', size: lying }, { name: 'diplomas-close-2', v: 'diplomas', size: lying, near: 'frame_2' },
+    { name: 'bookshelf-held-front', v: 'bookshelf', query: 'hold=book_1', size: lying }, { name: 'figurines-held-front', v: 'figurines', query: 'hold=figurine_1', size: lying },
+    ...[big, phone, lying].flatMap(size => ['hub', 'door', 'bookshelf', 'figurines', 'diplomas', 'tv'].map(v => ({ name: `${v}-lit`, v, size, look: { all: true } }))), // the idle hint at its end
     ...sizes.flatMap(size => [.2, .4, .5, .75].map(intro => ({ name: `door-intro-${intro * 100}`, v: 'door', size, look: { intro } }))),
     ...held.flatMap(([side, x, y]) => (side === 'front' || side === 'back' ? [big, phone] : [big]).map(size => ({ name: `cereal-held-${side}`, v: 'cereal', query: `hold=cereal&turn=${x},${y}`, size }))),
     ...['hub', 'window'].flatMap(v => ['time=dusk', 'weather=cloud', 'weather=rain', 'weather=snow', 'weather=fog', 'time=dusk&weather=rain', 'time=night&weather=rain', 'time=night&weather=snow'].map(query => ({ name: `${v}-${query.replace(/time=|weather=/g, '').replace('&', '-')}`, v, query, size: big }))),

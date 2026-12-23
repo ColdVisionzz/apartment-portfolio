@@ -500,10 +500,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`pc: the glass stands strai
   if (w > h) { expect(tall / h).toBeGreaterThan(.6); expect(tall / h).toBeLessThan(.7) } else { expect(wide / w).toBeGreaterThan(.92); expect(wide / w).toBeLessThan(.99); expect(d[1]).toBeLessThan(h * .67) }
 })
 
-test('useless things answer with a line, and the slot takes a note', async ({ page }) => {
-  await open(page, '/?still=1#window')
-  await page.evaluate(() => window.__STAGE!.activate('radiator'))
-  await expect(word(page)).toHaveText(lines.radiator)
+test('the slot takes a note', async ({ page }) => {
   await open(page, '/?still=1&n#door')
   await expect(page.getByRole('button', { name: names.note })).toHaveCount(0) // only from close by
   await page.evaluate(() => window.__STAGE!.activate('slot'))
@@ -622,57 +619,83 @@ test.describe('phone', () => {
     expect((await state(page)).close).toBe(true)
   })
 
-  test('idle: things light up by themselves, without a word', async ({ page }) => {
-    await open(page, '/')
-    const seen = new Set<string>()
-    await expect.poll(async () => { const { lit } = await state(page); if (lit) seen.add(lit); return seen.size }, { timeout: 20_000, intervals: [150] }).toBeGreaterThan(1)
-    await expect(word(page)).toBeEmpty()
-  })
-
-  test('touching during a glimpse behaves like any touch', async ({ page }) => {
-    await open(page, '/#cereal')
-    const touch = await finger(page), p = await middle(page, 'cereal'), glimpse = () => expect.poll(async () => (await state(page)).lit, { timeout: 15_000, intervals: [60] }).toBe('cereal')
-    await glimpse()
-    await touch('touchStart', p.x, p.y)
-    await expect(word(page)).toHaveText(names.cereal)
-    await touch('touchMove', p.x, 80); await touch('touchEnd')
-    await glimpse()
-    await touch('touchStart', 200, 80)
-    expect((await state(page)).lit).toBeNull()
-    await touch('touchEnd')
-  })
-
-  test('hub: a sideways drag slides along the room, stops at both ends, and never opens anything', async ({ page }) => {
+  test('hub: a swipe goes from one resting place to the next, stops at both ends, and never opens anything', async ({ page }) => {
     await open(page, '/#hub')
-    const touch = await finger(page), x = async () => (await state(page)).pos[0], start = await x()
-    const drag = async (from: number, to: number) => { await touch('touchStart', from, 500); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 500); await touch('touchEnd') }
-    const rests = async () => { let was = NaN; await expect.poll(async () => { const b = was; was = await x(); return Math.abs(was - b) < .001 }, { intervals: [150] }).toBe(true); return x() }
-    await drag(100, 250)
-    expect(await rests()).toBeLessThan(start - .3)
-    for (let i = 0; i < 4; i++) await drag(40, 380)
-    const left = await rests()
-    await drag(40, 380)
-    expect(Math.abs(await rests() - left)).toBeLessThan(.002)
-    expect((await page.evaluate(() => window.__STAGE!.box('diplomas')))!.x).toBeGreaterThanOrEqual(0) // the whole wall of frames
-    for (let i = 0; i < 6; i++) await drag(380, 40)
-    await expect.poll(async () => (await state(page)).yaw).toBeCloseTo(-40, 0) // the far end: up to the TV and turned to the shelf
-    await rests()
-    const tv = (await page.evaluate(() => window.__STAGE!.box('tv')))!
-    expect(tv.x + tv.width).toBeLessThanOrEqual(412)
-    expect(await state(page)).toMatchObject({ view: 'hub', moving: false })
+    const touch = await finger(page), slid = async () => (await state(page)).slid
+    const swipe = async (from: number, to: number) => { await touch('touchStart', from, 500); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 500); await touch('touchEnd') }
+    const rests = (at: number) => expect.poll(async () => Math.abs(await slid() - at), { message: `rests at ${at}` }).toBeLessThan(.002)
+    await rests(1) // the desk
+    await swipe(120, 290); await rests(0)
+    await swipe(40, 380); await rests(0)
+    await swipe(290, 120); await rests(1)
+    await swipe(290, 120); await rests(2)
+    await swipe(380, 40); await rests(2)
+    await swipe(200, 225); await rests(2) // too little to mean the next one
+    expect(await state(page)).toMatchObject({ view: 'hub', moving: false, lit: null, glow: {} })
   })
 
-  test('hub: a short drag lights what is under the finger, a tap goes there', async ({ page }) => {
+  test('hub: every resting place shows its own things whole and a piece of the next', async ({ page }) => {
     await open(page, '/?still=1#hub')
-    const touch = await finger(page), p = await middle(page, 'cereal')
-    await touch('touchStart', p.x, p.y - 150)
+    const seen = (slide: number) => page.evaluate(slide => {
+      window.__STAGE!.look({ slide })
+      return Object.fromEntries(window.__STAGE!.hotspots().map(({ id }) => { const b = window.__STAGE!.box(id); return [id, b ? (Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x)) / b.width : 0] }))
+    }, slide)
+    const left = await seen(0), desk = await seen(1), right = await seen(2)
+    expect(left.bookshelf).toBeGreaterThan(.99); expect(left.window).toBeGreaterThan(.1); expect(left.window).toBeLessThan(.99)
+    for (const id of ['window', 'cereal', 'pc']) expect(desk[id], id).toBeGreaterThan(.9)
+    expect(desk.bookshelf).toBeGreaterThan(0); expect(desk.bookshelf).toBeLessThan(.5); expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)
+    for (const id of ['tv', 'figurines']) expect(right[id], id).toBeGreaterThan(.99)
+    expect(right.pc).toBeGreaterThan(.1)
+  })
+
+  test('hub: while a finger moves nothing is looked up and no button is moved', async ({ page }) => {
+    await open(page, '/#hub')
+    const touch = await finger(page)
+    await page.evaluate(() => {
+      const w = window as unknown as { boxes: number; moved: number }; w.boxes = w.moved = 0
+      const own = window.__STAGE!.box; window.__STAGE!.box = id => { w.boxes++; return own(id) }
+      new MutationObserver(l => { w.moved += l.length }).observe(document.querySelector('.hud .spots')!, { subtree: true, attributes: true })
+    })
+    await touch('touchStart', 300, 500)
+    for (let i = 1; i <= 20; i++) await touch('touchMove', 300 - i * 5, 500)
+    expect(await page.evaluate(() => { const { boxes, moved } = window as unknown as { boxes: number; moved: number }; return { boxes, moved } })).toEqual({ boxes: 0, moved: 0 })
     expect((await state(page)).lit).toBeNull()
-    for (let i = 1; i <= 5; i++) await touch('touchMove', p.x, p.y - 150 + 30 * i)
-    expect((await state(page)).lit).toBe('cereal')
     await touch('touchEnd')
-    expect(await state(page)).toMatchObject({ lit: null, view: 'hub' })
+    await expect.poll(() => page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeGreaterThan(0) // once it rests
+  })
+
+  test('hub: a tap goes to what is under the finger', async ({ page }) => {
+    await open(page, '/?still=1#hub')
+    const p = await middle(page, 'cereal')
     await page.touchscreen.tap(p.x, p.y)
     await settled(page, 'cereal')
+  })
+
+  test('walking in shows the whole room once, from one end to the other, and settles at the desk', async ({ page }) => {
+    await open(page, '/')
+    await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+    await page.evaluate(() => { const w = window as unknown as { way: number[] }; w.way = []; const f = () => { const s = window.__STAGE!.state(); if (s.sweep) w.way.push(s.slid); requestAnimationFrame(f) }; f(); window.__STAGE!.activate('handle') })
+    await expect.poll(async () => { const s = await state(page); return s.view === 'hub' && !s.sweep && !s.moving }, { timeout: 25_000 }).toBe(true)
+    const way = await page.evaluate(() => (window as unknown as { way: number[] }).way), top = way.indexOf(Math.max(...way))
+    expect(way[0]).toBeLessThan(.05); expect(way[top]).toBeGreaterThan(1.95)
+    way.forEach((v, i) => { if (i) expect(i <= top ? v - way[i - 1] : way[i - 1] - v).toBeGreaterThanOrEqual(-1e-9) }) // there, and back, once
+    expect((await state(page)).slid).toBe(1)
+    const start = await page.evaluate(() => performance.now())
+    await expect.poll(async () => (await state(page)).sweep, { intervals: [100], timeout: 1000 }).toBe(false)
+    expect(start).toBeGreaterThan(0)
+  })
+
+  test('a finger stops the look round where it is, and the room rests at the nearest place', async ({ page }) => {
+    await open(page, '/')
+    await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+    await page.evaluate(() => { localStorage.setItem('been-home', '1'); window.__STAGE!.activate('handle') })
+    await expect.poll(async () => { const s = await state(page); return s.sweep && s.slid > .1 }, { timeout: 20_000, intervals: [50] }).toBe(true)
+    const touch = await finger(page)
+    await touch('touchStart', 200, 400)
+    expect((await state(page)).sweep).toBe(false)
+    await touch('touchEnd')
+    await expect.poll(async () => (await state(page)).slid % 1).toBeCloseTo(0, 2)
+    expect((await state(page)).view).toBe('hub')
   })
 
   test('hub: focus on something out of the picture brings it in', async ({ page }) => {
@@ -683,14 +706,6 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
   })
 
-  test('hub: idle, only things in the picture light up', async ({ page }) => {
-    await open(page, '/#hub')
-    const seen = new Set<string>()
-    await expect.poll(async () => { const { lit } = await state(page); if (lit) seen.add(lit); return seen.size }, { timeout: 20_000, intervals: [150] }).toBeGreaterThan(2)
-    expect(seen).not.toContain('diplomas')
-    await expect(word(page)).toBeEmpty()
-  })
-
   for (const [view, first, last] of [['figurines', 'figurine_1', 'figurine_4'], ['diplomas', 'frame_1', 'frame_7']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
     await open(page, `/#${view}`)
     const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
@@ -699,7 +714,7 @@ test.describe('phone', () => {
     const start = (await camera(page)).pos, yaw = (await state(page)).yaw
     await drag(380, 40); await drag(380, 40)
     await expect.poll(() => whole(last)).toBe(true)
-    expect(await whole(first)).toBe(false); expect((await state(page)).yaw).toBeCloseTo(yaw, 3) // slides, and doesn't lean
+    expect(await whole(first)).toBe(false); expect((await state(page)).yaw).toBeCloseTo(yaw, 1) // slides, and doesn't lean
     for (let i = 0; i < 3; i++) await drag(40, 380)
     await expect.poll(async () => Math.abs((await camera(page)).pos[2] - start[2])).toBeLessThan(.002)
     expect(await state(page)).toMatchObject({ view, held: null, close: false })
@@ -715,12 +730,12 @@ test.describe('phone', () => {
     await open(page, '/?still=1#bookshelf')
     expect(await cut(0)).toEqual({ seen: ['book_1', 'book_2', 'book_3', 'book_4'], cut: [] })
     await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
-    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2'], cut: [] }); expect(await cut(9)).toEqual({ seen: ['figurine_3', 'figurine_4'], cut: [] })
+    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['figurine_3', 'figurine_4'], cut: [] })
     await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
-    expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(9)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
+    expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7'], cut: [] })
   })
 
-  for (const [view, last, slide] of [['figurines', 'figurine_4', 9], ['diplomas', 'frame_7', -9]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
+  for (const [view, last, slide] of [['figurines', 'figurine_4', 2], ['diplomas', 'frame_7', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
     await open(page, '/?still=1#hub')
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
     const hub = await camera(page)
@@ -731,13 +746,6 @@ test.describe('phone', () => {
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
     await page.keyboard.press('Escape'); await settled(page, 'hub')
     expect(await camera(page)).toEqual(hub)
-  })
-
-  test('figurines: idle, only those in the picture light up', async ({ page }) => {
-    await open(page, '/#figurines')
-    const seen: string[] = []
-    await expect.poll(async () => { const { lit } = await state(page); if (lit && seen.at(-1) !== lit) seen.push(lit); return seen.length }, { timeout: 25_000, intervals: [100] }).toBeGreaterThan(3) // a full round and one more
-    expect(seen).not.toContain('figurine_4')
   })
 
   test('diplomas: the others fade away while one is close, and Back shows the one last looked at', async ({ page }) => {

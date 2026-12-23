@@ -1,8 +1,11 @@
-import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, VideoTexture, type Object3D } from 'three'
-import clips from '../content/clips.json'
+import { AdditiveBlending, Box3, CanvasTexture, LinearFilter, Mesh, NearestFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, VideoTexture, type Object3D } from 'three'
+import list from '../content/clips.json'
+import type { Sound } from '../engine/sound'
 import { decal } from './build'
 import type { Live } from './outside'
 
+/** `silent`: the film has no sound, so the tube hums instead. */
+const clips: { file: string; title: string; silent?: boolean }[] = list
 const STATIC = 400 // ms at least between two clips
 const FRAME = 1000 / 30 - 4 // ms between pictures; a little short, so a 60 Hz screen gets every second frame
 const NOISE = 1000 / 15, NUMBER = 1800 // ms per picture of static, ms the channel number shows
@@ -66,6 +69,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   let at = 0, way = 1, phase: 'off' | 'static' | 'play' = 'off', since = 0, drawn = 0, ready = false, fails = 0
   let asked = false // with reduced motion a clip only plays when the visitor presses a button
   let refused = false // the browser wants a press on the page before it plays anything
+  let sound: Sound | null = null
   let numbered = false, waiting: (() => void)[] = []
   const frozen = () => still || (calm && !asked), dead = () => fails >= clips.length
   const flush = () => { waiting.forEach(f => f()); waiting = [] }
@@ -73,6 +77,7 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
   function tune(by: number) {
     at = (at + by + clips.length) % clips.length; way = Math.sign(by) || 1
     phase = 'static'; ready = false; since = 0 // counted from the first frame that shows it
+    sound?.burst(); sound?.hum(false); show(false)
     video.src = `/clips/${clips[at].file}`; video.load() // lets go of the one before
   }
   video.addEventListener('loadeddata', () => { if (frozen()) video.currentTime = Math.min(POSE, video.duration / 2); else ready = true })
@@ -93,30 +98,33 @@ export function createTv(root: HTMLElement, screen: Mesh, { calm, still }: { cal
     return true
   }
 
+  const box = new Box3().setFromObject(screen as Object3D)
   return {
-    glow, box: new Box3().setFromObject(screen as Object3D),
+    glow, box,
+    /** Gives the set its voice. Calling again changes nothing. */
+    connect(s: Sound) { if (sound) return; sound = s; s.tv(video, box.getCenter(new Vector3()).toArray()) },
     /** A button on the set. */
     press(by: 1 | -1) { fails = 0; asked = true; refused = false; tune(by) },
-    /** `on` while the visitor can see it and holds nothing. */
-    tick(now: number, on: boolean) {
-      if (!on) { if (!video.paused) video.pause(); return false }
+    /** `seen` while the visitor can see it and holds nothing. While it is heard it plays on unseen. True if there is something new to draw. */
+    tick(now: number, seen: boolean) {
+      if (!seen && !sound?.heard()) { if (!video.paused) video.pause(); return false }
       if (phase === 'off') tune(0)
       if (phase === 'static') {
         since ||= now
-        if (ready && (still || now - since >= STATIC)) {
-          phase = 'play'; fails = 0; since = drawn = now; uniforms.noise.value = 0; map.needsUpdate = true
-          if (!still) show(true)
-          flush()
-          return true
-        }
+        if (ready && (still || now - since >= STATIC)) { phase = 'play'; fails = 0; since = now; if (!frozen()) sound?.hum(!!clips[at].silent); flush() }
+      } else if (!frozen() && !refused && video.paused && !video.ended) {
+        // Some browsers play a picture by itself only without its sound. The next press gives the sound back.
+        video.play().catch((e: Error) => { if (e.name !== 'NotAllowedError') return; if (video.muted) refused = true; else video.muted = true })
+      }
+      if (!seen) return false
+      if (phase === 'static') {
         const t = calm ? 1 : Math.floor(now / NOISE), fresh = !uniforms.noise.value || uniforms.time.value !== t
         uniforms.noise.value = 1; uniforms.time.value = t
-        return show(false) || fresh
+        return fresh
       }
-      if (!frozen() && !refused && video.paused && !video.ended) video.play().catch((e: Error) => { refused = e.name === 'NotAllowedError' })
-      const hide = now - since > NUMBER && show(false)
-      if (video.paused || now - drawn < FRAME) return hide
-      drawn = now; map.needsUpdate = true
+      const fresh = !!uniforms.noise.value, number = show(!still && now - since <= NUMBER)
+      if (!fresh && (video.paused || now - drawn < FRAME)) return number
+      uniforms.noise.value = 0; drawn = now; map.needsUpdate = true
       return true
     },
     /** For pictures: when the still frame is there, or never will be. */

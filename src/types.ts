@@ -30,6 +30,8 @@ export interface Stage {
   picture(p: ScreenPicture): void
   /** Ends the intro at once, in `hub`. */
   skip(): void
+  /** The sound switch, remembered on this device. */
+  sound: { readonly on: boolean; set(on: boolean): void }
 }
 
 /** What the UI offers the engine. The engine calls these; the UI never polls. */

@@ -31,6 +31,7 @@ export const mountHud: MountHud = (root, stage) => {
       </div>
       <a class="control plain" href="/cv">Plain version</a>
     </div>
+    <button class="control sound" type="button"></button>
     <p class="vh" role="status"></p>
     <div class="vh sheet" aria-live="polite" aria-atomic="true"></div>`
   const find = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!
@@ -38,6 +39,9 @@ export const mountHud: MountHud = (root, stage) => {
   const layer = find('.layer'), spots = find('.spots'), back = find<HTMLButtonElement>('.back'), word = find('.word')
   const plain = find('.plain'), hold = find('.hold'), pair = find('.pair'), sheet = find('.sheet'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
   root.append(el)
+  const sound = find<HTMLButtonElement>('.sound'), tell = () => { sound.textContent = stage.sound.on ? 'Sound on' : 'Sound off' }
+  sound.onclick = () => { stage.sound.set(!stage.sound.on); tell() }
+  tell()
   const desk = mountDesktop(layer, back, stage)
 
   let canGoBack = false
@@ -131,6 +135,7 @@ export const mountHud: MountHud = (root, stage) => {
   addEventListener('pointerdown', () => { byKey = false }, true)
   addEventListener('keydown', e => {
     byKey = true
+    if (playing && (e.key === 'Tab' || document.activeElement === sound)) return // the sound switch works at any time
     if (playing || (e.repeat && e.key === spent)) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return // the browser's own keys
       e.preventDefault()

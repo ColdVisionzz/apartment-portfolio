@@ -2,7 +2,7 @@ import { AmbientLight, Box3, DirectionalLight, MathUtils, Mesh, Vector3, type Me
 import { lines, names } from '../content/content'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
-import { DOOR, FACE, OVERCAST, ROOM, type Framing, type Light, type Pose, type SceneStyle } from '../render/style'
+import { DOOR, FACE, GLOWS, OVERCAST, ROOM, type Framing, type Light, type Pose, type Shape, type SceneStyle } from '../render/style'
 import type { Hotspot, ViewId } from '../types'
 import type { Live } from '../world/outside'
 import { buildRoom } from '../world/room'
@@ -12,11 +12,13 @@ import { buildStairwell } from '../world/stairwell'
 import type { Tv } from '../world/tv'
 
 /** What a click does. `hold` lifts it, `close` moves the camera, `go` opens another view, `enter` is the front door, `lamp` the stairwell timer,
- *  `say` answers with a dry line, `note` opens the note form, `channel` changes the TV. */
-export type Spot = Hotspot & { /** Meshes to draw the line round, when not all of them. */ outline?: string[]; /** Only there while something is close. */ near?: true } & (
-  { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' } | { does: 'say'; line: string } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
+ *  `note` opens the note form, `channel` changes the TV. */
+export type Spot = Hotspot & { colour: string; /** Meshes to draw the line round, when not all of them. */ outline?: string[]; /** Only there while something is close. */ near?: true } & (
+  { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
 /** Room views share one scene. */
-export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }
+/** Never lights up and has no name, but answers a click with a dry line. */
+export type Secret = { id: string; meshes: string[]; line: string }
+export type StageView = { id: ViewId; scene: Scene; lights: (l: Light) => void; light: Light; fade: number; camera: Framing; spots: Spot[]; secrets: Secret[]; /** Light after the timer has run out. */ off?: Light; /** What moves by itself. */ moving?: Live[]; tv?: Tv; /** Takes the light off all diplomas but `id`, at most `step` nearer to it. False once there. */ single?: (id: string | null, step: number) => boolean }
 
 /** The light for a sky. Clouds take some of the daylight. */
 const at = (s: SceneStyle, { time, weather }: Sky, inside: boolean): Light => {
@@ -39,33 +41,34 @@ function lit(scene: Scene, first: Light) {
 
 type RoomView = Exclude<ViewId, 'door'>
 const name = (id: string) => (names as Record<string, string>)[id] ?? id
-const go = (to: RoomView, meshes: string[], outline?: string[]): Spot => ({ id: to, name: name(to), meshes, outline, does: 'go', to })
-const hold = (id: string): Spot => ({ id, name: name(id), meshes: [`prop:${id}`], does: 'hold' })
-const say = (id: string, mesh = id): Spot => ({ id, name: name(id), meshes: [mesh], does: 'say', line: String((lines as Record<string, unknown>)[id] ?? '') })
+const go = (to: RoomView, meshes: string[], outline?: string[]): Spot => ({ id: to, name: name(to), colour: GLOWS[to], meshes, outline, does: 'go', to })
+const hold = (id: string): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [`prop:${id}`], does: 'hold' })
 const count = (n: number, id: string) => Array.from({ length: n }, (_, i) => `${id}_${i + 1}`)
 const SPOTS: Record<RoomView, Spot[]> = {
   hub: [
-    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['prop:window', 'pane']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
+    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane'], ['window', 'pane', 'plant']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
     go('figurines', [...count(4, 'prop:figurine'), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
-    say('chair', 'prop:chair'), say('radiator', 'prop:radiator'), say('calendar', 'prop:calendar'),
   ],
-  cereal: [hold('cereal'), say('mug', 'prop:mug')],
-  pc: [], bookshelf: [...count(4, 'book').map(hold), say('books'), say('vhs')], figurines: count(4, 'figurine').map(hold),
-  tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ id, name: name(id), meshes: [id], does: 'channel', by })), say('calendar', 'prop:calendar')],
-  diplomas: [], window: [say('curtains'), say('radiator', 'prop:radiator'), say('chair', 'prop:chair')],
+  cereal: [hold('cereal')],
+  pc: [], bookshelf: [...count(4, 'book').map(hold)], figurines: count(4, 'figurine').map(hold),
+  tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [id], does: 'channel', by }))],
+  diplomas: [], window: [],
 }
+/** Everything in the room with something dry to say, in every view. */
+const SECRETS = Object.entries({ chair: 'prop:chair', radiator: 'prop:radiator', calendar: 'prop:calendar', mug: 'prop:mug', vhs: 'vhs', curtains: 'curtains', strip: 'strip', floor: 'floor' })
+  .map(([id, mesh]): Secret => ({ id, meshes: [mesh], line: String((lines as Record<string, unknown>)[id] ?? '') })).filter(s => s.line)
 export const isView = (id: string): id is ViewId => id === 'door' || Object.hasOwn(SPOTS, id)
 
-type Fit = { fill: number; fov: number; down: number; shift: number; lean: number }
+type Fit = { fill: number; wide?: number; fov: number; down: number; shift: number; lean: number }
 /** A camera straight in front of something w x h metres big. */
-function facing(centre: Vector3, normal: Vector3, w: number, h: number, fit: { landscape: Fit; portrait: Fit }): Framing {
+function facing(centre: Vector3, normal: Vector3, w: number, h: number, fits: Record<Shape, Fit>): Framing {
   const deg = 180 / Math.PI, yaw = Math.atan2(normal.x, normal.z), tilt = Math.asin(normal.y)
-  const one = (f: Fit, aspect: number): Pose => {
-    const far = Math.max(h / f.fill, w / Math.min(.96, f.fill * 1.05) / aspect) / 2 / Math.tan(f.fov / 2 / deg), pitch = -tilt - f.down / deg
+  const fit = (shape: Shape, aspect: number): Pose => {
+    const f = fits[shape], far = Math.max(h / f.fill, w / (f.wide ?? Math.min(.96, f.fill * 1.05)) / aspect) / 2 / Math.tan(f.fov / 2 / deg), pitch = -tilt - f.down / deg
     const away = new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
     return { pos: centre.clone().addScaledVector(away, far).toArray(), yaw: yaw * deg, pitch: pitch * deg, fov: f.fov, shift: f.shift, lean: f.lean }
   }
-  return { landscape: one(fit.landscape, 1.6), portrait: one(fit.portrait, 412 / 915) }
+  return { landscape: fit('landscape', 1.6), portrait: fit('portrait', 412 / 915), fit }
 }
 function facingGlass(o: Object3D): Framing {
   const { at, right, down } = flat(o as Mesh), n = down.clone().cross(right).normalize()
@@ -74,6 +77,14 @@ function facingGlass(o: Object3D): Framing {
 function facingFrame(o: Object3D): Framing {
   const size = new Box3().setFromObject(o).getSize(new Vector3()), centre = new Box3().setFromObject(o).getCenter(new Vector3())
   return facing(centre, new Vector3(1, 0, 0), size.z, size.y, FACE.frame)
+}
+
+/** Straight in front of the whole set, whichever way it stands. */
+function facingTv(o: Object3D, glass: Object3D): Framing {
+  const own = o.matrixWorld.clone().invert(), box = new Box3()
+  o.traverse(m => { if (m instanceof Mesh) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox!.clone().applyMatrix4(own.clone().multiply(m.matrixWorld))) } })
+  const { right } = flat(glass as Mesh), n = right.setY(0).cross(new Vector3(0, 1, 0)).normalize(), size = box.getSize(new Vector3()), centre = box.getCenter(new Vector3())
+  return facing(centre.setZ(box.max.z).applyMatrix4(o.matrixWorld), n, size.x, size.y, FACE.tv)
 }
 
 /** Fades away all diplomas but one, so no other print lies behind it or the buttons. Each gets its own copy of its materials, the first time, when their pictures are in. */
@@ -101,12 +112,12 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
     const v: StageView = {
       id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera,
       spots: [
-        { id: 'cv', name: names.cv, meshes: ['cv'], href: '/cv', does: 'link' },
-        { id: 'slot', name: names.slot, meshes: ['slot', 'flap_slot', 'sticker'], outline: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
-        { id: 'note', name: name('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
-        { id: 'handle', name: names.handle, meshes: ['handle'], does: 'enter' },
-        { id: 'light', name: names.light, meshes: ['prop:light_button'], does: 'lamp' },
-      ],
+        { id: 'cv', colour: GLOWS.cv, name: names.cv, meshes: ['cv'], href: '/cv', does: 'link' },
+        { id: 'slot', colour: GLOWS.slot, name: names.slot, meshes: ['slot', 'flap_slot', 'sticker'], outline: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
+        { id: 'note', colour: GLOWS.note, name: name('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
+        { id: 'handle', colour: GLOWS.handle, name: names.handle, meshes: ['handle'], does: 'enter' },
+        { id: 'light', colour: GLOWS.light, name: names.light, meshes: ['prop:light_button'], does: 'lamp' },
+      ], secrets: [],
     }
     follow.push(() => { v.light = at(DOOR, now, false); v.lights(v.light) })
     return v
@@ -114,12 +125,12 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
   const apartment = async () => {
     const { scene, tv, outside, moving } = await buildRoom(a, host, opts), light = at(ROOM, now, true), lights = lit(scene, light)
     outside.set(now); scene.updateMatrixWorld()
-    const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!) }
-    const frames = count(7, 'frame').map((id): Spot => ({ id, name: name(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
+    const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!) }
+    const frames = count(7, 'frame').map((id): Spot => ({ id, name: name(id), colour: GLOWS[id], meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
     const single = dimmer(frames.map(f => scene.getObjectByName(f.id)!), scene)
     const views = Object.entries({ ...SPOTS, diplomas: frames }).map(([id, spots]): [string, StageView] => [id, {
       id: id as RoomView, scene, lights, light, fade: ROOM.fade, camera: cameras[id as RoomView], moving, tv, single,
-      spots: spots.filter(s => meshes(scene, s).length && (s.does !== 'say' || s.line)), // a model may not have the part yet
+      spots: spots.filter(s => meshes(scene, s).length), secrets: SECRETS, // a model may not have the part yet
     }])
     follow.push(() => { const l = at(ROOM, now, true); for (const [, v] of views) v.light = l; lights(l); outside.set(now) })
     return Object.fromEntries(views) as Record<RoomView, StageView>
