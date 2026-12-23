@@ -354,6 +354,7 @@ test.describe('HUD on its own', () => {
 
     const read = async (page: Page, id: string) => {
       await page.evaluate(i => { window.FAKE.hud.held(null); window.FAKE.hud.held({ id: i, name: i, meshes: [] }) }, id)
+      if (width > 500 && id.startsWith('figurine')) return page.locator('.beside') // there from the start
       await page.getByRole('button', { name: 'Read' }).click()
       return page.getByRole('dialog')
     }
@@ -387,7 +388,8 @@ test.describe('HUD on its own', () => {
         const links = await dialog.getByRole('link').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]))
         expect(links).toEqual([p.demo?.url, p.code.url].filter(Boolean).map(url => [url, '_blank', 'noopener']))
         await whole(dialog, 'h2,p,a')
-        await page.keyboard.press('Escape')
+        if (width > 500) await page.evaluate(() => window.FAKE.hud.held(null))
+        else await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
       }
     })
