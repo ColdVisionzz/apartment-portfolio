@@ -56,7 +56,7 @@ export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
 /** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
 const shelf = (x: number, z: number) => pose(x, 1.5, z, { yaw: -90, fov: 28, shift: .01, lean: 5 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
-export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], ambient: .86, key: .22 } as const
+export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }
@@ -75,7 +75,7 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
   },
   off: { ambient: ['#9ba08c', .3], key: ['#a9ac98', .07], keyFrom: [2.5, 2, 2], strip: ['#a9ac98', .02] },
   camera: {
-    landscape: pose(0, 1.6, 3.2, { shift: .19 }), low: pose(0, 1.3, 2.35, { shift: .12 }),
+    landscape: pose(0, 1.6, 3.2, { shift: .19 }), low: pose(0, 1.3, 2.35, { shift: .2 }),
     portrait: pose(0, 1.6, 3.1, { shift: .22, lean: 3 }),
   },
   close: {
@@ -85,7 +85,7 @@ export const DOOR: SceneStyle & { camera: Framing; close: Framing; /** Stairwell
 }
 
 /** A standing phone's three resting places in the room: bed and bookshelf, window and desk, TV and figurines. */
-const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(.42, 1.6, 4.65, { pitch: -8, fov: 83 }), pose(.3, 1.6, 4.4, { yaw: -30, pitch: -8, fov: 80 })]
+const HUB = [pose(-.25, 1.6, 4.65, { yaw: 21, pitch: -8, fov: 83 }), pose(-.1, 1.6, 4.65, { yaw: -7, pitch: -8, fov: 86 }), pose(.3, 1.6, 4.4, { yaw: -28, pitch: -8, fov: 68 })]
 
 export const ROOM: SceneStyle & {
   /** Where the front door stands, z in the room. */
@@ -117,8 +117,8 @@ export const ROOM: SceneStyle & {
     figurines: { // two at a time on a phone, never half a one
       landscape: pose(1.735, 1.51, 1.55, { yaw: -90, fov: 40, lean: 5 }), low: pose(1.8, 1.51, 1.55, { yaw: -90, fov: 38, lean: 5 }), portrait: shelf(.975, 1.426), rests: [shelf(.975, 1.426), shelf(1.1, 1.687)], drag: 1.15,
     },
-    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), rests: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
-    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.45, 1.62, 2), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
+    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), low: pose(-.94, 1.535, 1.81, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), rests: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
+    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.42, 1.4, 1.56, { shift: .14 }), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
   },
   paper: 1.4, toys: 1,
   hang: { frame_1: [0, .02], frame_2: [-.012, .02], frame_3: [0, .02], frame_4: [-.02, -.03], frame_5: [0, -.03], frame_6: [0, -.03], frame_7: [0, .02] },

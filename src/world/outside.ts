@@ -38,10 +38,10 @@ export function createOutside(w: number, h: number, calm: boolean) {
         vec2 px = floor(gl_FragCoord.xy); // pixels of the room picture
         if (rain > 0.) {
           float h = hash(vec2(px.x, 3.)), len = 38. + 40. * h;
-          if (h < .4 && fract(px.y / len + time * (2.6 + h * 2.) + h * 91.) < .2) c = mix(c, haze + .035, .2);
+          if (h < .4 && fract(px.y / len + time * (2.6 + h * 2.) + h * 91.) < .2) c = mix(c, haze + mix(-.13, .035, clear), .2 + .15 * (1. - clear)); // against the sky it is the darker one
           // Drops that crawl down the glass, each with a wet trail above it.
           float col = floor(at.x / .011), g = hash(vec2(col, 8.)), y = fract(at.y * .8 + time * (.02 + .05 * g) + g * 57.);
-          if (g < .34) c = y < .02 ? c * .8 : y < .3 ? mix(c, haze + .02, .22 * (1. - y / .3)) : c;
+          if (g < .34) c = y < .012 ? c * mix(.94, .8, clear) : y < .3 ? mix(c, haze + .02, .22 * (1. - y / .3)) : c;
         }
         if (snow > 0.) for (float i = 0.; i < 3.; i++) {
           float s = 17. + i * 8.; vec2 q = px + vec2(3. * sin(time * .7 + i * 2.), time * (16. + i * 11.)), cell = floor(q / s);

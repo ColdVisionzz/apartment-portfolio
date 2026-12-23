@@ -56,7 +56,7 @@ const look = async (page: Page, l: Look) => {
 }
 /** Moves close to the slot or a frame. */
 const near = (page: Page, id: string) => page.evaluate(id => window.__STAGE!.activate(id), id)
-const all: ViewId[] = ['door', 'pc', ...Object.keys(ROOM.cameras) as ViewId[]], views = all.filter(v => !only || v === only)
+const all: ViewId[] = ['door', 'pc', 'tv', ...Object.keys(ROOM.cameras) as ViewId[]], views = all.filter(v => !only || v === only)
 if (!views.length) { console.error(`--only: no view "${only}". Views: ${all.join(', ')}`); process.exit(1) }
 if (flag('edges')) {
   // The clear colour is magenta, so a single magenta pixel means the set has an edge in view.

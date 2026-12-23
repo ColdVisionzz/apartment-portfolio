@@ -1,5 +1,5 @@
 import { AmbientLight, Box3, DirectionalLight, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, type Material, type Object3D, type WebGLRenderer } from 'three'
-import { HELD } from '../render/style'
+import { HELD, LOW } from '../render/style'
 import type { Assets } from './assets'
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -21,9 +21,10 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
   }
   const place = () => {
     if (!pivot) return
+    const { fill, rise } = innerWidth > innerHeight && innerHeight <= LOW ? HELD.low : HELD
     const t = smooth(lift), half = Math.tan(HELD.fov / 2 * rad)
-    const far = Math.max(size.y / HELD.fill, size.x / HELD.fillWidth / camera.aspect) / 2 / half + size.z / 2
-    pivot.position.lerpVectors(start.pos, new Vector3(0, HELD.rise * 2 * half * far / zoom, -far / zoom), t)
+    const far = Math.max(size.y / fill, size.x / HELD.fillWidth / camera.aspect) / 2 / half + size.z / 2
+    pivot.position.lerpVectors(start.pos, new Vector3(0, rise * 2 * half * far / zoom, -far / zoom), t)
     pivot.quaternion.slerpQuaternions(start.q, turn, t)
   }
 
