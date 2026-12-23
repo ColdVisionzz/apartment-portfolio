@@ -97,10 +97,10 @@ const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: {
 const glowing = async (page: Page) => Object.values((await state(page)).glow).filter(l => l === 1).length
 
 for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hint on a computer', () => {
-  test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : {})
+  test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : { viewport: { width: 800, height: 520 } }) // small, so a slow machine keeps time
   for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 4], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after 5 seconds one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
     await open(page, `/#${view}`)
-    if (!phone) await page.mouse.move(700, 880)
+    if (!phone) await page.mouse.move(400, 515)
     const start = await page.evaluate(() => performance.now())
     await watch(page)
     await expect.poll(() => glowing(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(least)
@@ -120,7 +120,7 @@ for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hi
     expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThan(300); expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(600)
     expect(all).toBe(first.size)
     // Input.
-    if (phone) await page.touchscreen.tap(206, 880); else await page.mouse.move(702, 884)
+    if (phone) await page.touchscreen.tap(206, 880); else await page.mouse.move(404, 517)
     await expect.poll(async () => Object.keys((await state(page)).glow).length).toBe(0)
     const out = (await seen(page)).slice(film.length).map(f => Object.values(f.glow)).filter(l => l.length)
     for (const l of out) expect(Math.max(...l) - Math.min(...l)).toBeLessThan(.001) // together
