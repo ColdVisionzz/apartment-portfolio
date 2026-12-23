@@ -20,6 +20,7 @@ Open the address Vite prints. `/#hub`, `/#tv` and so on go straight to a view, a
 | `npm start` | Serve the build and the API on port 4173. Settings are in `.env.example` |
 | `npm test` | Build and run the Playwright tests. Run `npx playwright install chromium` once first |
 | `npm run shots` | Screenshots of every view, into `shots/` |
+| `npm run audio` | Take over recordings from `assets-raw/audio/`. Without them every sound is made in code |
 | `npm run textures` | Rebuild the textures from `assets-src/textures/` |
 | `npm run print` | Rebuild the printed artwork, also after a change to `greeting.txt` or `jobs.ts` in `src/content/`. Needs the fonts listed in `ASSETS.md` |
 
