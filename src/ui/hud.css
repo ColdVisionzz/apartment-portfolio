@@ -1,6 +1,8 @@
 @font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(./barlow-condensed-semibold.woff2)}
 @font-face{font-family:"Carton Display";font-display:swap;src:url(./carton-display.woff2)}
 
+@font-face{font-family:"Calendar Print";font-display:swap;src:url(./calendar.woff2)}
+
 /* Quiet words over the room. Everything lets the pointer through except the few real controls. */
 .hud{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 .9375rem/1.25 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;color:#f3eedd;
  --edge:max(.375rem,env(safe-area-inset-left));--top:max(.375rem,env(safe-area-inset-top));--bottom:max(.375rem,env(safe-area-inset-bottom))}
@@ -26,9 +28,12 @@
 .hud .hold{position:absolute;left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex;gap:.25rem}
 .hud .hold .control{position:relative;white-space:nowrap}
 .hud :is(.holding,.closeup) .word{bottom:calc(var(--bottom) + 3.25rem)}
+.hud .leafing .word{bottom:calc(var(--bottom) + 2.75rem)}
 .hud [hidden]{display:none}
 .hud .vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:40rem){.hud :is(.holding,.closeup) .plain{bottom:auto;top:calc(var(--top) + 2.75rem)}}
+@media (max-width:40rem){.hud :is(.holding,.closeup,.leafing) .plain{bottom:auto;top:calc(var(--top) + 2.75rem)}}
 /* A lying phone. */
-@media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}}
+@media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}
+ /* Beside the sheet, which needs all the height. */
+ .hud .leaf{left:calc(50% + 13.5rem);bottom:50%;transform:translateY(50%)}.hud .leafing .word{bottom:calc(var(--bottom) + .5rem)}}
 @media (max-width:30rem){.hud .word{bottom:calc(var(--bottom) + 3rem);max-width:calc(100% - 2rem)}}

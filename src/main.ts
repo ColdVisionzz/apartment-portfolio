@@ -1,3 +1,4 @@
+import { stockholm, type Activity } from '../server/days'
 import { createStage } from './engine/stage'
 import { mountHud } from './ui/hud'
 import { createViews, isView } from './views'
@@ -22,7 +23,7 @@ function outside() {
   const now = still ? { time: 'day', weather: 'clear' } as const : sky(answer, new Date())
   return { time: TIMES.find(t => t === q.get('time')) ?? now.time, weather: WEATHERS.find(w => w === q.get('weather')) ?? now.weather }
 }
-const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.calm, still, screen: stage.screen })
+const { view, sky: change } = createViews(assets, app, outside(), { calm: stage.calm, still, screen: stage.screen, leaf: stage.leaf })
 async function ask() {
   try {
     const r = await fetch('/api/weather', { signal: AbortSignal.timeout(10_000) })
@@ -32,14 +33,33 @@ async function ask() {
 }
 if (!still) { void ask(); setInterval(ask, 15 * 60_000) }
 
+// ---------- the calendar on the wall ----------
+// Pictures (?still=1) show what the server says, like every visitor sees it. Only a server started with FAKE_UPSTREAM=1 has invented numbers.
+let activity: Activity = { today: stockholm(Date.now()), days: [], state: 'none' }
+/** An hour after the last time, or when Stockholm gets another date. Without an answer the calendar keeps its last numbers, on the right page. */
+async function count() {
+  try {
+    const r = await fetch('/api/activity', { signal: AbortSignal.timeout(10_000) })
+    if (!r.ok) throw new Error()
+    activity = await r.json()
+  } catch { activity = { ...activity, today: stockholm(Date.now()) } }
+  stage.activity(activity)
+}
+async function keepCounting() {
+  let day = '', next = 0
+  const look = () => { const now = stockholm(Date.now()); if (now === day && Date.now() < next) return; day = now; next = Date.now() + 60 * 60_000; return count() }
+  setInterval(look, 20_000)
+  await look()
+}
+
 /** The rest of the apartment, behind the closed door. */
 async function loadRoom() {
-  assets.count()
+  assets.count(); stage.activity(activity)
   const hub = await view('hub')
   await assets.ready()
   stage.ready(hub)
 }
-let room: Promise<void> | undefined
+let room: Promise<void> | undefined, counted: Promise<void> | undefined
 
 let turn = 0
 async function go() {
@@ -48,8 +68,10 @@ async function go() {
   const next = await view(id)
   await assets.ready()
   if (mine !== turn) return
+  if (id !== 'door') stage.activity(activity) // an ordinary calendar until the numbers are in
   await stage.show(next)
-  room ??= loadRoom()
+  room ??= loadRoom(); counted ??= room.then(keepCounting)
+  if (still && id !== 'door') await counted
   await document.fonts.ready
   if (mine !== turn) return
   // Hooks for screenshots.

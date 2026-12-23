@@ -194,7 +194,7 @@ for (const slip of ['before the press', 'before the release']) test(`a quick cli
 })
 
 // ---------- moving between views ----------
-const ROOMS = ['pc', 'cereal', 'bookshelf', 'figurines', 'tv', 'diplomas', 'window'] as const
+const ROOMS = ['pc', 'cereal', 'bookshelf', 'figurines', 'tv', 'diplomas', 'window', 'calendar'] as const
 const settled = (page: Page, view: string) => expect.poll(async () => { const s = await state(page); return s.moving ? 'moving' : s.view }, { timeout: 15_000, intervals: [50] }).toBe(view)
 type Seen = { pos: number[]; intro: boolean; at: number }
 /** Notes the camera in every frame from now on. */
@@ -645,7 +645,7 @@ test.describe('phone', () => {
     }, slide)
     const left = await seen(0), desk = await seen(1), right = await seen(2)
     expect(left.bookshelf).toBeGreaterThan(.99); expect(left.window).toBeGreaterThan(.1); expect(left.window).toBeLessThan(.99)
-    for (const id of ['window', 'cereal']) expect(desk[id], id).toBeGreaterThan(.9)
+    for (const id of ['window', 'calendar', 'cereal']) expect(desk[id], id).toBeGreaterThan(.9)
     expect(desk.pc).toBeGreaterThan(.55) // the monitor whole; its case stands on the floor behind the TV
     expect(desk.bookshelf).toBeGreaterThan(0); expect(desk.bookshelf).toBeLessThan(.5); expect(desk.tv).toBeGreaterThan(0); expect(desk.tv).toBeLessThan(.5)
     for (const id of ['tv', 'figurines']) expect(right[id], id).toBeGreaterThan(.99)
@@ -793,7 +793,7 @@ test('the job books stand in order of time from left to right, and the keyboard 
 
 /** The table in NOTES.md, round three. */
 const TABLE = { door: { handle: ['Door', '(Come In)'], cv: ['Paper', '(CV)'], slot: ['Letter Slot', '(Leave a Note)'], light: ['Light', '(On and Off)'] },
-  hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'] },
+  hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'], calendar: ['Calendar', '(GitHub Activity)'] }, calendar: { page: ['Turn the page', ''] },
   bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_2: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-line names at ${width}x${height}: as in the table, the second smaller and softer, whole and clear of the buttons`, async ({ page }) => {
   await page.setViewportSize({ width, height })

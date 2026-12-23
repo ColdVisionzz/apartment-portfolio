@@ -7,6 +7,7 @@ import { serve } from '@hono/node-server'
 import { expect, test, type Page } from '@playwright/test'
 import { build, type Rollup } from 'vite'
 import { createApp, type Parts } from '../server/app'
+import type { Activity } from '../server/days'
 
 const MINUTE = 60_000, WEBHOOK = 'https://discord.invalid/api/webhooks/1/very-secret-token'
 const FORECAST = {
@@ -90,6 +91,142 @@ test('weather: gives up after 5 seconds', async () => {
   expect(await s.weather()).toEqual(NONE)
   expect(Date.now() - start).toBeGreaterThan(4500)
   expect(Date.now() - start).toBeLessThan(7000)
+})
+
+// ---------- contributions on GitHub ----------
+
+const HOUR = 60 * MINUTE, TWO = { GITHUB_LOGINS: 'secret-home, secret-work', GITHUB_TOKEN: 'ghp_secret_shared' }
+type Asked = { login: string; from: string; to: string; token: string }
+/** The app with a pretend GitHub. `count` says how many contributions an account made on a day; it may also return a whole answer or throw. */
+function github(env: Parts['env'], now: string, count: (login: string, date: string) => number | string | null = login => (login === 'secret-home' ? 1 : 10)) {
+  const s = setup(env), g = Object.assign(s, { asked: [] as Asked[], count, whole: null as null | ((login: string) => Response | Promise<Response>) })
+  s.now = Date.parse(now)
+  s.answer = async init => {
+    const { variables } = JSON.parse(init!.body as string)
+    g.asked.push({ ...variables, token: new Headers(init!.headers).get('authorization')! })
+    return await g.whole?.(variables.login) ?? calendar(variables, g.count)
+  }
+  return Object.assign(g, { activity: async () => (await s.app.request('/api/activity')).json() as Promise<Activity> })
+}
+/** Whole weeks, as GitHub sends them, so there are days before and after what was asked for. */
+function calendar({ login, from, to }: Omit<Asked, 'token'>, count: (login: string, date: string) => unknown) {
+  const DAY = 24 * HOUR, weeks = [], sunday = Date.parse(from) - new Date(from).getUTCDay() * DAY
+  for (let t = sunday; t < Date.parse(to); t += 7 * DAY) weeks.push({ contributionDays: Array.from({ length: 7 }, (_, i) => new Date(t + i * DAY).toISOString().slice(0, 10)).map(date => ({ date, contributionCount: count(login, date) })) })
+  return Response.json({ data: { user: { contributionsCollection: { contributionCalendar: { weeks } } } } })
+}
+
+test('activity: every day from the first of last month to today, summed over both accounts, and nothing else', async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z', (login, date) => (login === 'secret-home' ? Number(date.slice(8)) : 100)), a = await s.activity()
+  expect(Object.keys(a).sort()).toEqual(['days', 'state', 'today'])
+  expect(a).toMatchObject({ today: '2026-12-23', state: 'live' })
+  expect(a.days.length).toBe(30 + 23)
+  expect([a.days[0], a.days[29], a.days[30], a.days.at(-1)]).toEqual([{ date: '2026-11-01', total: 101 }, { date: '2026-11-30', total: 130 }, { date: '2026-12-01', total: 101 }, { date: '2026-12-23', total: 123 }])
+  expect(s.calls.map(c => c.url)).toEqual(Array(2).fill('https://api.github.com/graphql'))
+  expect(s.asked).toEqual(['secret-home', 'secret-work'].map(login => ({ login, from: '2026-11-01T00:00:00Z', to: '2026-12-23T23:59:59Z', token: 'Bearer ghp_secret_shared' })))
+  for (const c of s.calls) expect(JSON.parse(c.init!.body as string).query).not.toContain('secret') // the name only goes in as a variable
+})
+
+test('activity: one question per account and hour, also for a crowd', async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z')
+  const crowd = await Promise.all(Array.from({ length: 50 }, () => s.activity()))
+  expect(new Set(crowd.map(a => a.state))).toEqual(new Set(['live'])); expect(s.calls.length).toBe(2)
+  s.now += HOUR - 1; await s.activity(); expect(s.calls.length).toBe(2)
+  s.now += 1; s.count = () => 3
+  expect((await s.activity()).days.at(-1)!.total).toBe(6); expect(s.calls.length).toBe(4)
+})
+
+test('activity: a token of its own for an account, by its place in the list', async () => {
+  const s = github({ GITHUB_LOGINS: 'a,b,c', GITHUB_TOKEN: 'shared', GITHUB_TOKEN_2: 'own' }, '2026-12-23T12:00:00Z')
+  expect((await s.activity()).state).toBe('live')
+  expect(s.asked.map(a => `${a.login} ${a.token}`)).toEqual(['a Bearer shared', 'b Bearer own', 'c Bearer shared'])
+  const each = github({ GITHUB_LOGINS: 'a,b', GITHUB_TOKEN_1: 'one', GITHUB_TOKEN_2: 'two' }, '2026-12-23T12:00:00Z')
+  expect((await each.activity()).state).toBe('live')
+})
+
+for (const [what, env] of Object.entries({ 'no settings': {}, 'no token': { GITHUB_LOGINS: 'secret-home' }, 'no accounts': { GITHUB_TOKEN: 'ghp_secret' }, 'empty lines in .env': { GITHUB_LOGINS: ' , ', GITHUB_TOKEN: '' }, 'a token for one of two': { GITHUB_LOGINS: 'secret-home,secret-work', GITHUB_TOKEN_1: 'ghp_secret' } }))
+  test(`activity: ${what} is an ordinary calendar, and GitHub is never asked`, async () => {
+    const s = github(env, '2026-12-23T12:00:00Z')
+    expect(await s.activity()).toEqual({ today: '2026-12-23', days: [], state: 'none' })
+    expect(s.calls.length).toBe(0); expect(s.log.join()).not.toMatch(/secret/)
+  })
+
+test('activity: when GitHub fails the last good answer, asked again after a minute; with none, no numbers', async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z'), good = await s.activity()
+  s.now += HOUR; s.whole = () => new Response('', { status: 401 })
+  expect(await s.activity()).toEqual({ ...good, state: 'stale' })
+  s.now += MINUTE - 1; await s.activity(); expect(s.calls.length).toBe(4)
+  s.now += 1; s.whole = null
+  expect(await s.activity()).toEqual(good); expect(s.calls.length).toBe(6)
+  expect(s.log).toEqual(['activity: status 401'])
+  const never = github(TWO, '2026-12-23T12:00:00Z'); never.whole = () => { throw new TypeError('fetch failed') }
+  expect(await never.activity()).toEqual({ today: '2026-12-23', days: [], state: 'none' })
+})
+
+test('activity: one account failing is never half a sum', async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z')
+  s.whole = login => (login === 'secret-work' ? new Response('', { status: 502 }) : null!)
+  expect(await s.activity()).toMatchObject({ days: [], state: 'none' })
+  s.now += MINUTE; s.whole = null
+  expect((await s.activity()).days.at(-1)!.total).toBe(11)
+  s.now += HOUR; s.count = () => 50; s.whole = login => (login === 'secret-work' ? new Response('', { status: 502 }) : null!)
+  const old = await s.activity()
+  expect(old.state).toBe('stale'); expect(old.days.at(-1)!.total).toBe(11)
+})
+
+const strange: [string, (login: string) => Response][] = [
+  ['no JSON', () => new Response('<html>')], ['null', () => Response.json(null)], ['errors beside the data', () => Response.json({ errors: [{ message: 'secret-home' }], data: { user: null } })],
+  ['an account that is not there', () => Response.json({ data: { user: null } })], ['a week that is no week', () => Response.json({ data: { user: { contributionsCollection: { contributionCalendar: { weeks: [null] } } } } })],
+  ['days missing', () => Response.json({ data: { user: { contributionsCollection: { contributionCalendar: { weeks: [] } } } } })],
+  ...['5', -1, 1.5, null, 1e9].map((n): [string, () => Response] => [`a count of ${JSON.stringify(n)}`, () => calendar({ login: '', from: '2026-11-01T00:00:00Z', to: '2026-12-23T23:59:59Z' }, () => n)]),
+]
+for (const [what, whole] of strange) test(`activity: ${what} from GitHub counts as no answer`, async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z'); s.whole = whole
+  expect(await s.activity()).toEqual({ today: '2026-12-23', days: [], state: 'none' })
+  expect(s.log.length).toBe(1); expect(s.log[0]).not.toContain('secret')
+})
+
+test('activity: midnight is midnight in Stockholm, and a new day is asked for at once', async () => {
+  // 22:59 and 23:00 UTC are both 31 December to GitHub, but not here.
+  const s = github(TWO, '2026-12-31T22:59:00Z'), before = await s.activity()
+  expect([before.today, before.days[0].date, before.days.at(-1)!.date]).toEqual(['2026-12-31', '2026-11-01', '2026-12-31'])
+  s.now += MINUTE
+  const after = await s.activity()
+  expect([after.today, after.days[0].date, after.days.at(-1)!.date, after.days.length, after.state]).toEqual(['2027-01-01', '2026-12-01', '2027-01-01', 32, 'live'])
+  expect(s.asked.at(-1)).toMatchObject({ from: '2026-12-01T00:00:00Z', to: '2027-01-01T23:59:59Z' })
+  // In summer the clock is two hours ahead.
+  expect((await github(TWO, '2026-06-30T21:59:59Z').activity()).today).toBe('2026-06-30')
+  expect((await github(TWO, '2026-06-30T22:00:00Z').activity()).today).toBe('2026-07-01')
+})
+
+test('activity: a day GitHub has not begun is 0, and an old answer shows no day it knows nothing about', async () => {
+  const s = github(TWO, '2026-11-30T22:30:00Z'); await s.activity()
+  s.now += HOUR; s.whole = () => new Response('', { status: 500 }) // 1 December here
+  const old = await s.activity()
+  expect([old.today, old.state, old.days[0].date, old.days.at(-1)!.date]).toEqual(['2026-12-01', 'stale', '2026-11-01', '2026-11-30'])
+  await s.activity(); expect(s.calls.length).toBe(4) // not again for every visitor
+  s.now += 31 * 24 * HOUR // so long that nothing it knew is on the calendar any more
+  expect(await s.activity()).toEqual({ today: '2027-01-01', days: [], state: 'none' })
+  s.whole = null; s.now += MINUTE
+  s.whole = login => Response.json({ data: { user: { contributionsCollection: { contributionCalendar: { weeks: [{ contributionDays: Array.from({ length: 31 }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, contributionCount: 2 })) }] } } } } })
+  const first = await s.activity()
+  expect([first.state, first.days.at(-1)]).toEqual(['live', { date: '2027-01-01', total: 0 }])
+})
+
+test('activity: gives up after 5 seconds', async () => {
+  const s = github(TWO, '2026-12-23T12:00:00Z'), start = Date.now()
+  s.answer = init => new Promise((_, no) => { const t = setTimeout(() => {}, 9000); init!.signal!.onabort = () => { clearTimeout(t); no(init!.signal!.reason) } })
+  expect((await s.activity()).state).toBe('none')
+  expect(Date.now() - start).toBeGreaterThan(4500); expect(Date.now() - start).toBeLessThan(7000)
+})
+
+test('activity: no account, repository or token in the answer, its headers or the log, whatever goes wrong', async () => {
+  const leaky = 'secret-home ghp_secret_shared secret/repository'
+  for (const whole of [null, () => new Response(leaky, { status: 401, statusText: 'secret-home' }), () => new Response(leaky), () => { throw new TypeError(leaky) }, () => { throw leaky }, () => Response.json({ errors: [{ message: leaky }] })]) {
+    const s = github(TWO, '2026-12-23T12:00:00Z'); s.whole = whole
+    const r = await s.app.request('/api/activity')
+    expect(r.status).toBe(200); expect(r.headers.get('cache-control')).toBe('no-store')
+    expect(await r.text() + [...r.headers].join() + s.log.join()).not.toMatch(/secret|ghp_/)
+  }
 })
 
 // ---------- the note ----------

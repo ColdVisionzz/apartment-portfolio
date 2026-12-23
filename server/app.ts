@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
 import { secureHeaders } from 'hono/secure-headers'
+import { monthBefore, stockholm, type Activity } from './days.ts'
 import { LIMITS, tooLong } from './limits.ts'
 
 export interface Parts {
@@ -10,7 +11,7 @@ export interface Parts {
   /** Milliseconds, like Date.now. */
   clock: () => number
   env: Record<string, string | undefined>
-  /** Never gets the webhook URL. Gets the text of a note only in development without a webhook. */
+  /** Never gets the webhook URL, a token or an account's name. Gets the text of a note only in development without a webhook. */
   log: (line: string) => void
   /** The built site. Left out in vite dev, where Vite serves the files. */
   dist?: string
@@ -31,6 +32,8 @@ export function createApp(parts: Parts) {
   app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
   const weather = weatherSource(parts)
   app.get('/api/weather', async c => c.json(await weather()))
+  const activity = activitySource(parts)
+  app.get('/api/activity', async c => c.json(await activity()))
   noteRoute(app, parts)
   app.all('/api/*', c => c.json({ ok: false, error: 'Not found.' }, 404))
   if (parts.dist) site(app, parts.dist)
@@ -74,6 +77,75 @@ function readForecast(json: any) {
     temperature: now.temperature_2m as number, code: now.weather_code as number, wind: now.wind_speed_10m as number,
     isDay: now.is_day === 1, sunrise: sunrise as string, sunset: sunset as string,
   }
+}
+
+// ---------- contributions on GitHub ----------
+
+const GITHUB = 'https://api.github.com/graphql'
+const CONTRIBUTIONS = 'query($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { contributionCalendar { weeks { contributionDays { date contributionCount } } } } } }'
+
+/** Contributions per day, summed over all accounts. Only dates and sums leave this function: no account names, and nothing GitHub says goes in the log. */
+function activitySource({ fetch, clock, env, log }: Parts) {
+  const accounts = (env.GITHUB_LOGINS ?? '').split(',').map(login => login.trim())
+    .map((login, i) => ({ login, token: (env[`GITHUB_TOKEN_${i + 1}`] || env.GITHUB_TOKEN)?.trim() })).filter(a => a.login) // the number is the place in the list, also after an empty one
+  const ready = accounts.length > 0 && accounts.every(a => a.token)
+  if (accounts.length && !ready) log('activity: an account has no token')
+  let last: Activity['days'] | null = null, fresh = false, askAgain = -Infinity, asked = '' // the day it was last asked
+  let asking: Promise<void> | null = null
+
+  async function count({ login, token }: (typeof accounts)[number], first: string, today: string) {
+    const r = await fetch(GITHUB, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'wall-calendar' },
+      body: JSON.stringify({ query: CONTRIBUTIONS, variables: { login, from: `${first}T00:00:00Z`, to: `${today}T23:59:59Z` } }),
+    })
+    if (!r.ok) throw new Refused(`status ${r.status}`)
+    return readDays(await r.json(), first, today)
+  }
+
+  async function ask(today: string) {
+    asked = today
+    try {
+      const first = `${monthBefore(today.slice(0, 7))}-01`
+      // One account missing would make every sum too small, so then there is no new answer at all.
+      const all = await Promise.all(accounts.map(a => count(a, first, today)))
+      last = all[0].map(({ date }, i) => ({ date, total: all.reduce((sum, days) => sum + days[i].total, 0) }))
+      fresh = true
+      askAgain = clock() + 60 * MINUTE
+    } catch (e) {
+      log(`activity: ${e instanceof Refused ? e.message : e instanceof Error ? e.name : 'failed'}`) // another error's message could hold anything
+      fresh = false
+      askAgain = clock() + MINUTE
+    }
+  }
+
+  return async (): Promise<Activity> => {
+    if (ready && (clock() >= askAgain || asked !== stockholm(clock()))) await (asking ??= ask(stockholm(clock())).finally(() => { asking = null }))
+    const today = stockholm(clock()), first = `${monthBefore(today.slice(0, 7))}-01`
+    const days = (last ?? []).filter(d => d.date >= first && d.date <= today)
+    return { today, days, state: !days.length ? 'none' : fresh ? 'live' : 'stale' }
+  }
+}
+
+/** An error whose words are our own, so they may be written down. */
+class Refused extends Error {}
+
+/** Every day from `first` to `today`, or an error when one is missing or strange. GitHub counts in UTC, so just after midnight here it may not have started on today yet. */
+function readDays(json: any, first: string, today: string): Activity['days'] {
+  const weeks = json?.errors ? null : json?.data?.user?.contributionsCollection?.contributionCalendar?.weeks
+  const found = new Map<string, number>([[today, 0]])
+  if (!Array.isArray(weeks)) throw new Refused('unexpected answer')
+  for (const d of weeks.flatMap(w => (Array.isArray(w?.contributionDays) ? w.contributionDays : [null]))) {
+    if (typeof d?.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d.date) || !Number.isInteger(d.contributionCount) || d.contributionCount < 0 || d.contributionCount > 100_000) throw new Refused('unexpected answer')
+    found.set(d.date, d.contributionCount)
+  }
+  const days: Activity['days'] = []
+  for (let t = Date.parse(first); t <= Date.parse(today); t += 24 * 60 * MINUTE) {
+    const date = new Date(t).toISOString().slice(0, 10), total = found.get(date)
+    if (total === undefined) throw new Refused('days are missing')
+    days.push({ date, total })
+  }
+  return days
 }
 
 // ---------- the note ----------

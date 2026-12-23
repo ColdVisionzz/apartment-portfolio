@@ -41,7 +41,7 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
-  bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea',
+  bookshelf: '#f4b47c', cereal: '#8ccbff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb', page: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
   figurine_1: '#f5aaa4', figurine_2: '#aee6c4', figurine_3: '#f3e09a', figurine_4: '#cbb6f2',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea',
@@ -62,6 +62,8 @@ export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, 
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }
+/** The calendar's page when it turns: metres, the radius of its bend, seconds, and the colour of its back. `scale` is how much bigger the calendar hangs than it was modelled. */
+export const LEAF = { scale: 5 / 3, w: .4, h: .6, r: .014, time: .55, back: '#d3c9aa' }
 /** New plastic: what its shine mirrors. Lights are colour, strength, width, height and place round the toy, +z towards the visitor. */
 export const GLOSS = {
   roughness: .16, shine: 1, blur: .012, room: '#3a3d30',
@@ -94,7 +96,7 @@ export const ROOM: SceneStyle & {
   doorway: number
   /** Just inside the door, where the intro stops for a breath. */
   step: Framing
-  cameras: Record<Exclude<ViewId, 'door' | 'noticeboard' | 'pc' | 'tv'>, Framing>
+  cameras: Record<Exclude<ViewId, 'door' | 'noticeboard' | 'pc' | 'tv' | 'calendar'>, Framing>
   /** How much brighter than painted the diplomas' paper and the figurines are, so they stand out from the dark wall. */
   paper: number; toys: number
   /** Where frames hang other than in the model, metres right and up. */
@@ -126,7 +128,7 @@ export const ROOM: SceneStyle & {
   hang: { frame_1: [0, .02], frame_2: [-.012, .02], frame_3: [0, .02], frame_4: [-.02, -.03], frame_5: [0, -.03], frame_6: [0, -.03], frame_7: [0, .02] },
   dressing: { box: { x: 1.08, z: .28, turn: 14 }, mug: { x: 1.235, z: .4, turn: -35 }, chair: { x: .3, z: .5, turn: 3 }, monitor: { x: 1.76, z: .25, turn: -20 },
     tv: { x: 1.86, z: 1.72, turn: -30 }, bookcase: { x: -1.75, z: .15, turn: 0 }, window: { x: -.5, z: 0, turn: 0 },
-    shelf: { x: 2.299, z: 1.55, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: 2.299, z: .5, turn: -90 }, bed: { x: -1.8, z: 2.5, turn: 0 } },
+    shelf: { x: 2.299, z: 1.55, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: .72, z: .006, turn: 0 }, bed: { x: -1.8, z: 2.5, turn: 0 } },
 }
 
 /** Cameras worked out from the model: how much of the picture the thing fills, of the height and at most of the width. `down` is degrees, `shift` puts it in the upper part. */
@@ -134,6 +136,8 @@ export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
   board: { landscape: { fill: .92, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .97, fov: 40, down: 0, shift: 0, lean: 3 } },
+  // Whole, with room for a button and a name under it. On a lying phone the picture on top is out of sight, so the days can be read.
+  calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: 1.28, fov: 40, down: 0, shift: .252, lean: 2 } },
   // Measured with its depth, a TV that looks 80% high is .875.
   tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }

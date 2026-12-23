@@ -94,13 +94,14 @@ const numbered = <P extends string, N extends string>(prefix: P, _: N, list: str
 export const names = {
   cv: 'Paper', slot: 'Letter Slot', handle: 'Door', light: 'Light', noticeboard: 'Noticeboard', note: 'Write a note',
   pc: 'Computer', cereal: 'Cereal Box', bookshelf: 'Bookshelf', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window', calendar: 'Calendar',
+  page: 'Turn the page', page_back: 'Turn back',
   button_up: 'Channel up', button_down: 'Channel down',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
   ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
   ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7', diplomas.map(d => d.title)),
 }
 
-/** What each thing is for: the second line, in parentheses. A diploma, a button on the TV and the note have none. */
+/** What each thing is for: the second line, in parentheses. A diploma, a button on the TV, the calendar's page and the note have none. */
 export const purposes: Partial<Record<keyof typeof names, string>> = {
   cv: '(CV)', slot: '(Leave a Note)', handle: '(Come In)', light: '(On and Off)', noticeboard: '(How This Works)',
   pc: '(About Me, CV and Blog)', cereal: '(How I Work)', bookshelf: '(Experience)', figurines: '(Projects)', tv: '(Personal Art)', diplomas: '(Skills and Education)', window: '(Stockholm Right Now)', calendar: '(GitHub Activity)',
@@ -118,7 +119,6 @@ export const lines = {
   chair: "It goes up. It doesn't go down.",
   mug: "Yesterday's.",
   vhs: 'No label. No player.',
-  calendar: "I'll change it.",
   strip: 'It has always done that.',
   floor: 'Easy to clean. Apparently.',
 }

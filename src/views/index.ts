@@ -3,8 +3,9 @@ import { lines, names, purposes } from '../content/content'
 import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
-import { DOOR, FACE, GLOWS, OVERCAST, ROOM, type Framing, type Light, type Pose, type Shape, type SceneStyle } from '../render/style'
+import { DOOR, FACE, GLOWS, LEAF, OVERCAST, ROOM, type Framing, type Light, type Pose, type Shape, type SceneStyle } from '../render/style'
 import type { Hotspot, ViewId } from '../types'
+import type { Leaf } from '../world/leaf'
 import type { Live } from '../world/outside'
 import { buildRoom } from '../world/room'
 import type { Screen } from '../world/screen'
@@ -13,9 +14,9 @@ import { buildStairwell } from '../world/stairwell'
 import type { Tv } from '../world/tv'
 
 /** What a click does. `hold` lifts it, `close` moves the camera, `go` opens another view, `enter` is the front door, `lamp` the stairwell timer,
- *  `note` opens the note form, `channel` changes the TV. */
+ *  `note` opens the note form, `channel` changes the TV, `page` turns the calendar's page. */
 export type Spot = Hotspot & { colour: string; /** Meshes that take on the colour, when not all of them. */ tint?: string[]; /** Only there while something is close. */ near?: true } & (
-  { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
+  { does: 'link' | 'hold' | 'lamp' | 'enter' | 'note' | 'page' } | { does: 'channel'; by: 1 | -1 } | { does: 'go'; to: ViewId } | { does: 'close'; camera: Framing; /** Hotspots still there up close. */ keeps: string[] })
 /** Room views share one scene. */
 /** Never lights up and has no name, but answers a click with a dry line. */
 export type Secret = { id: string; meshes: string[]; line: string }
@@ -48,16 +49,16 @@ const hold = (id: string): Spot => ({ ...call(id), meshes: [`prop:${id}`], does:
 const count = (n: number, id: string) => Array.from({ length: n }, (_, i) => `${id}_${i + 1}`)
 const SPOTS: Record<RoomView, Spot[]> = {
   hub: [
-    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
+    go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane']), go('calendar', ['prop:calendar']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
     go('figurines', [...count(4, 'prop:figurine'), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
   ],
   cereal: [hold('cereal')],
   pc: [], bookshelf: SHELF.map(n => hold(`book_${n}`)), figurines: count(4, 'figurine').map(hold),
   tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ ...call(id), meshes: [id], does: 'channel', by }))],
-  diplomas: [], window: [],
+  diplomas: [], window: [], calendar: [{ ...call('page'), meshes: ['prop:calendar'], does: 'page' }],
 }
 /** Everything in the room with something dry to say, in every view. */
-const SECRETS = Object.entries({ chair: 'prop:chair', radiator: 'prop:radiator', calendar: 'prop:calendar', mug: 'prop:mug', vhs: 'vhs', curtains: 'curtains', strip: 'strip', floor: 'floor' })
+const SECRETS = Object.entries({ chair: 'prop:chair', radiator: 'prop:radiator', mug: 'prop:mug', vhs: 'vhs', curtains: 'curtains', strip: 'strip', floor: 'floor' })
   .map(([id, mesh]): Secret => ({ id, meshes: [mesh], line: String((lines as Record<string, unknown>)[id] ?? '') })).filter(s => s.line)
 export const isView = (id: string): id is ViewId => id === 'door' || id === 'noticeboard' || Object.hasOwn(SPOTS, id)
 
@@ -85,6 +86,9 @@ function facingBoard(o: Object3D): Framing {
   return facing(box.getCenter(new Vector3()), new Vector3(0, 0, 1), size.x, size.y, FACE.board)
 }
 
+/** The front of the sheet is what counts, not its curled corner. */
+function facingCalendar(o: Object3D): Framing { return facing(o.position.clone(), new Vector3(0, 0, 1), LEAF.w, LEAF.h, FACE.calendar) }
+
 /** Straight in front of the whole set, whichever way it stands. */
 function facingTv(o: Object3D, glass: Object3D): Framing {
   const own = o.matrixWorld.clone().invert(), box = new Box3()
@@ -110,7 +114,7 @@ function dimmer(a: Assets, all: Object3D[], scene: Scene) {
 }
 
 /** Builds the stairwell and the room when first asked for. `sky` changes the light and what is outside, at any time. */
-export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean; screen: Screen }) {
+export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { calm: boolean; still: boolean; screen: Screen; leaf: Leaf }) {
   let hall: Promise<Record<HallView, StageView>> | undefined, room: Promise<Record<RoomView, StageView>> | undefined, now = first
   const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => meshes(scene, s).forEach(a.own))
   const stairwell = async (): Promise<Record<HallView, StageView>> => {
@@ -134,7 +138,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
   const apartment = async () => {
     const { scene, tv, outside, moving } = await buildRoom(a, host, opts), light = at(ROOM, now, true), lights = lit(scene, light)
     outside.set(now); scene.updateMatrixWorld()
-    const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!) }
+    const cameras: Record<RoomView, Framing> = { ...ROOM.cameras, pc: facingGlass(scene.getObjectByName('screen_pc')!), tv: facingTv(scene.getObjectByName('prop:tv')!, scene.getObjectByName('screen_tv')!), calendar: facingCalendar(scene.getObjectByName('prop:calendar')!) }
     const frames = count(7, 'frame').map((id): Spot => ({ ...call(id), meshes: [id], does: 'close', camera: facingFrame(scene.getObjectByName(id)!), keeps: [] }))
     const single = dimmer(a, frames.map(f => scene.getObjectByName(f.id)!), scene)
     const all = () => own(scene, [...Object.values(SPOTS).flat(), ...frames])

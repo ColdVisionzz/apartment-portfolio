@@ -56,7 +56,7 @@ const look = async (page: Page, l: Look) => {
 }
 /** Moves close to the slot or a frame. */
 const near = (page: Page, id: string) => page.evaluate(id => window.__STAGE!.activate(id), id)
-const all: ViewId[] = ['door', 'noticeboard', 'pc', 'tv', ...Object.keys(ROOM.cameras) as ViewId[]], views = all.filter(v => !only || v === only)
+const all: ViewId[] = ['door', 'noticeboard', 'pc', 'tv', 'calendar', ...Object.keys(ROOM.cameras) as ViewId[]], views = all.filter(v => !only || v === only)
 if (!views.length) { console.error(`--only: no view "${only}". Views: ${all.join(', ')}`); process.exit(1) }
 if (flag('edges')) {
   // The clear colour is magenta, so a single magenta pixel means the set has an edge in view.
@@ -90,7 +90,7 @@ if (flag('edges')) {
     ...all.flatMap(v => sizes.flatMap(size => ['day', 'night'].map(t => ({ name: `${v}-${t}`, v, query: `time=${t}`, size })))),
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
     ...['slot', 'handle', 'light', 'noticeboard'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
-    ...['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
+    ...['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
     ...[['hub', 'left', 0], ['hub', 'right', 2], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts in the middle, the others at the left
     ...all.map(v => ({ name: `${v}-day`, v, query: 'time=day', size: lying })),
     { name: 'door-close', v: 'door', size: lying, near: 'slot' }, { name: 'cereal-held-front', v: 'cereal', query: 'hold=cereal', size: lying }, { name: 'diplomas-close-2', v: 'diplomas', size: lying, near: 'frame_2' },

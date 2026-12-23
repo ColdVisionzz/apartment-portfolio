@@ -16,7 +16,6 @@ const sheets: Record<string, Sheet> = {
   book_1: book(1), book_2: book(2), book_3: book(3), book_4: book(4),
   diplomas: { size: [2048, 2048], scale: 1 },
   figurines: { size: [1024, 1304], scale: 2, small: 512, quality: 92 },
-  calendar: { size: [512, 768], scale: 1 },
   flyer: { size: [390, 400], scale: 1.6, quality: 80 },
   noticeboard: { size: [512, 524], scale: 1, quality: 55 },
 }

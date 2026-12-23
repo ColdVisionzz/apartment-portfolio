@@ -4,6 +4,7 @@ import { createPipeline } from '../render/pipeline'
 import { GLIDE, HEIGHT, HELD, HINT, INTRO, LEAN, LOW, ROOM, SWEEP, type Framing, type Pose, type Shape } from '../render/style'
 import type { Hud, MountHud, Stage } from '../types'
 import type { Spot, StageView } from '../views'
+import { createLeaf } from '../world/leaf'
 import { createScreen } from '../world/screen'
 import { createAssets } from './assets'
 import { createInspect } from './inspect'
@@ -20,7 +21,7 @@ const SAG = .12 // resting places a finger can pull past the last one
 const RATTLE = .5 // seconds the locked handle shakes
 const BEEN = 'been-home'
 /** What the things that never light up sound like when they are pressed. */
-const USELESS: Record<string, string> = { curtains: 'rustle', chair: 'chair', radiator: 'radiator', mug: 'mug', vhs: 'vhs', floor: 'lino', calendar: 'calendar' }
+const USELESS: Record<string, string> = { curtains: 'rustle', chair: 'chair', radiator: 'radiator', mug: 'mug', vhs: 'vhs', floor: 'lino' }
 const PULLED = 350 // ms the CV takes out of the slot before it opens
 const SLID = .3 // seconds a book takes out of the row before it is in the hand
 const LOOK = 90 // ms at least between two looks at what lies under a resting mouse
@@ -51,12 +52,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   const pipe = createPipeline(renderer, opts.edges, calm), camera = new PerspectiveCamera(50, 1, .05, 20)
   const sound = createSound()
-  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm)
+  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm), leaf = createLeaf(renderer, calm)
 
   let view: StageView | null = null, close: Extract<Spot, { does: 'close' }> | null = null, held: Spot | null = null
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let reading = false // the computer fills the picture, or is about to, or did a moment ago
+  let leafing = false // the same for the calendar
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
   let slid = 0, wantSlid = 0, swaying = false, lookAt = 0 // which resting place, in portrait; parts of one on the way
   let sweep = 0, wished: string | null = null // when the look round the room began, and what the keyboard asked for meanwhile
@@ -132,6 +134,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
+    if (leafing) leaf.sharp(view.scene, camera)
     inspect.render(W / H)
     window.__STATS = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
     dirty = false
@@ -172,7 +175,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** On the way from a pose to where the view wants to be. */
   const glided = (a: Pose, t: number) => { const dip = bump(t ** 1.6); return sunk(mix(a, goal(), ease(t)), GLIDE.drop * dip, GLIDE.tilt * dip) }
   function settle() {
-    glide = 1; input = performance.now(); reading = view!.id === 'pc'; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
+    glide = 1; input = performance.now(); reading = view!.id === 'pc'; leafing = view!.id === 'calendar'; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -184,7 +187,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
     const was = close
     kept.set(view!, wantSlid)
-    reading = next.id === 'pc' || view!.id === 'pc'
+    reading = next.id === 'pc' || view!.id === 'pc'; leafing = next.id === 'calendar' || view!.id === 'calendar'
     from = pose; view = next; close = up
     slid = wantSlid = kept.get(next) ?? start(next.camera)
     // Next and Previous may have gone to a diploma out of the picture. Back on the wall it is in sight.
@@ -283,6 +286,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       else if (s.does === 'go') location.hash = `#${s.to}`
       else if (s.does === 'enter') goIn()
       else if (s.does === 'note') { sound.play('paper'); hud.note() }
+      else if (s.does === 'page') hud.turn()
       else if (s.does === 'channel') { sound.play('button'); view!.tv!.press(s.by) }
       else { lamp(!dark); sound.play('timer') }
     },
@@ -305,6 +309,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       return corners(o.userData.flat ??= flat(o), camera, W, H)
     },
     picture(p) { screen.show(p); dirty = true },
+    page(canvas, by) { leaf.show(canvas, by); dirty = true },
     skip() { if (intro) arrive() },
     /** Goes to a view: a glide within the room, a cut between room and stairwell. Resolves when it has settled, or another has taken over. */
     show(next) {
@@ -475,6 +480,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (swaying && !sway && !down.size) hud.moved()
     swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
+    if (leaf.tick(dt)) dirty = true
     if (view?.id === 'noticeboard') lampAt = now // the light stays on for someone who reads
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) { lamp(true); sound.play('timer') }
     hints(now, dt); listen(); alive(now)
@@ -499,7 +505,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   resize()
 
   return Object.assign(stage, {
-    assets, calm, screen, sound,
+    assets, calm, screen, leaf, sound,
+    activity: hud.activity,
     /** The room is in, so the handle works. Drawn once out of sight, so the door doesn't stutter. */
     ready(hub: StageView) {
       hub.own(); home = hub

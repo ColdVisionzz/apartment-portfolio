@@ -10,15 +10,15 @@ const go = async (page: Page, view: string) => { await page.evaluate(v => { loca
 const n = (id: string, count: number) => Array.from({ length: count }, (_, i) => `${id}_${i + 1}`)
 /** What may light up, in each view. Everything else in the room never does. */
 const LIT: Record<string, string[]> = {
-  door: ['cv', 'slot', 'handle', 'light', 'noticeboard'], noticeboard: [], hub: ['bookshelf', 'diplomas', 'window', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
-  figurines: n('figurine', 4), tv: ['button_up', 'button_down'], diplomas: n('frame', 7), window: [],
+  door: ['cv', 'slot', 'handle', 'light', 'noticeboard'], noticeboard: [], hub: ['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
+  figurines: n('figurine', 4), tv: ['button_up', 'button_down'], diplomas: n('frame', 7), window: [], calendar: ['page'],
 }
 /** Which of them a thing in the scene belongs to, by the names of itself and what it is part of. */
 const OWNER: Record<string, Record<string, string>> = {
   door: { cv: 'cv', slot: 'slot', flap_slot: 'slot', sticker: 'slot', handle: 'handle', 'prop:light_button': 'light', 'prop:noticeboard': 'noticeboard' }, noticeboard: {},
-  hub: { 'prop:bookcase': 'bookshelf', ...Object.fromEntries(n('prop:book', 4).map(b => [b, 'bookshelf'])), 'prop:frames': 'diplomas', window: 'window', pane: 'window', 'prop:cereal': 'cereal', 'prop:pc': 'pc', 'prop:shelf': 'figurines', ...Object.fromEntries(n('prop:figurine', 4).map(b => [b, 'figurines'])), 'prop:tv': 'tv', 'prop:tv_stand': 'tv' },
+  hub: { 'prop:bookcase': 'bookshelf', ...Object.fromEntries(n('prop:book', 4).map(b => [b, 'bookshelf'])), 'prop:frames': 'diplomas', window: 'window', pane: 'window', 'prop:calendar': 'calendar', 'prop:cereal': 'cereal', 'prop:pc': 'pc', 'prop:shelf': 'figurines', ...Object.fromEntries(n('prop:figurine', 4).map(b => [b, 'figurines'])), 'prop:tv': 'tv', 'prop:tv_stand': 'tv' },
   cereal: { 'prop:cereal': 'cereal' }, pc: {}, bookshelf: Object.fromEntries(n('book', 4).map(b => [`prop:${b}`, b])), figurines: Object.fromEntries(n('figurine', 4).map(b => [`prop:${b}`, b])),
-  tv: { button_up: 'button_up', button_down: 'button_down' }, diplomas: Object.fromEntries(n('frame', 7).map(f => [f, f])), window: {},
+  tv: { button_up: 'button_up', button_down: 'button_down' }, diplomas: Object.fromEntries(n('frame', 7).map(f => [f, f])), window: {}, calendar: { 'prop:calendar': 'page' },
 }
 for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view at ${w}x${h}: only the listed ones have a highlight, a name, a pointer or a place in the tab order`, async ({ page }) => {
   test.setTimeout(170_000)
@@ -31,7 +31,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
     const stops = await page.locator('.hud .spots > *').evaluateAll(l => l.map(b => b.getAttribute('aria-label')))
     expect(stops.sort(), view).toEqual(allowed.map(label).sort())
     // Asked for by name, by click or by focus, nothing else answers either.
-    for (const id of ['books', 'curtains', 'radiator', 'chair', 'mug', 'plant', 'calendar', 'bed', 'lamp', 'strip', 'floor', 'stain', 'vhs', 'desk']) {
+    for (const id of ['books', 'curtains', 'radiator', 'chair', 'mug', 'plant', 'bed', 'lamp', 'strip', 'floor', 'stain', 'vhs', 'desk']) {
       expect(await page.evaluate(id => { window.__STAGE!.highlight(id); const s = window.__STAGE!.state(); return [s.lit, Object.keys(s.glow)] }, id), `${view}: ${id}`).toEqual([null, []])
     }
     const places = h > w && view === 'hub' ? [0, 1, 2] : h > w && ['figurines', 'diplomas'].includes(view) ? [0, 1] : [0]
@@ -47,7 +47,7 @@ for (const [w, h] of [[1440, 900], [412, 915]]) test(`every object in every view
         }
         return [...seen].map(([key, p]) => ({ key, ...p }))
       }, [slide, OWNER[view]] as const)
-      expect(points.length, view).toBeGreaterThan(view === 'pc' || view === 'door' ? 1 : 3)
+      expect(points.length, view).toBeGreaterThan(['pc', 'door', 'calendar'].includes(view) ? 1 : 3)
       for (const p of points) {
         if (await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', p)) continue // one of the page's own controls
         await page.mouse.move(p.x, p.y)
@@ -68,7 +68,7 @@ test('things that never light up still answer a click with a dry line, and ordin
     for (let y = innerHeight / 4; y < innerHeight; y += 10) for (let x = 5; x < innerWidth; x += 10) if (window.__STAGE!.under(x, y)?.includes(part)) return { x, y }
     return null
   }, part).then(async p => { expect(p, part).not.toBeNull(); await page.mouse.click(p!.x, p!.y) })
-  for (const [part, line] of [['prop:radiator', lines.radiator], ['prop:chair', lines.chair], ['curtains', lines.curtains], ['prop:calendar', lines.calendar], ['prop:mug', lines.mug]]) {
+  for (const [part, line] of [['prop:radiator', lines.radiator], ['prop:chair', lines.chair], ['curtains', lines.curtains], ['prop:mug', lines.mug]]) {
     await click(part); await expect(page.locator('.hud .word')).toHaveText(line)
     expect(await state(page)).toMatchObject({ view: 'hub', lit: null, held: null })
   }
@@ -99,7 +99,7 @@ const glowing = async (page: Page) => Object.values((await state(page)).glow).fi
 
 for (const phone of [false, true]) test.describe(phone ? 'hint on a phone' : 'hint on a computer', () => {
   test.use(phone ? { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true } : { viewport: { width: 800, height: 520 } }) // small, so a slow machine keeps time
-  for (const [view, least] of [['hub', phone ? 4 : 7], ['door', 5], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
+  for (const [view, least] of [['hub', phone ? 5 : 8], ['door', 5], ['bookshelf', 4], ['figurines', phone ? 2 : 4]] as const) test(`${view}: after a second one thing after another lights up and stays lit, and any input fades them together`, async ({ page }) => {
     test.setTimeout(90_000)
     // The page's clock goes on only when told to, so this measures the hint and not how fast a processor without a graphics card can draw.
     await page.clock.install()
@@ -159,7 +159,7 @@ test('hint: never while something is held or read, and only where there is a cho
 test('hint: with reduced motion everything lights up at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, '/#hub'); await watch(page)
-  await expect.poll(() => glowing(page), { timeout: 15_000 }).toBe(7)
+  await expect.poll(() => glowing(page), { timeout: 15_000 }).toBe(8)
   expect(new Set((await seen(page)).map(f => Object.values(f.glow).join())).size).toBe(2) // nothing, then all
 })
 

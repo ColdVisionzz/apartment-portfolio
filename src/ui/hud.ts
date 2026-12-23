@@ -1,5 +1,6 @@
-import { diplomas, identity, notes } from '../content/content'
+import { diplomas, identity, names, notes } from '../content/content'
 import type { Hotspot, MountHud, ViewId } from '../types'
+import { mountCalendar } from './calendar'
 import { mountDesktop } from './desktop'
 import './hud.css'
 import { openNote } from './note'
@@ -29,6 +30,7 @@ export const mountHud: MountHud = (root, stage) => {
         <button class="control" type="button" data-step="-1">Previous</button>
         <button class="control" type="button" data-step="1">Next</button>
       </div>
+      <div class="hold leaf" role="group" aria-label="Calendar" hidden><button class="control" type="button"></button></div>
       <a class="control plain" href="/cv">Plain version</a>
     </div>
     <button class="control sound" type="button"></button>
@@ -37,12 +39,20 @@ export const mountHud: MountHud = (root, stage) => {
   const find = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!
   find('h1').textContent = `${identity.name}, ${identity.title}`
   const layer = find('.layer'), spots = find('.spots'), back = find<HTMLButtonElement>('.back'), word = find('.word')
-  const plain = find('.plain'), hold = find('.hold'), pair = find('.pair'), sheet = find('.sheet'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
+  const plain = find('.plain'), hold = find('.hold'), pair = find('.pair'), leaf = find('.leaf'), sheet = find('.sheet'), read = find<HTMLButtonElement>('[data-do=read]'), status = find('[role=status]')
   root.append(el)
   const sound = find<HTMLButtonElement>('.sound'), tell = () => { sound.textContent = stage.sound.on ? 'Sound on' : 'Sound off' }
   sound.onclick = () => { stage.sound.set(!stage.sound.on); tell() }
   tell()
   const desk = mountDesktop(layer, back, stage)
+  /** A sheet can be turned two ways, so its name depends on how it hangs. */
+  const title = (spot: Hotspot) => (spot.id === 'page' && calendar.back ? names.page_back : spot.name)
+  let dates = '' // what the calendar shows, in words
+  const calendar = mountCalendar(stage, (text, back) => {
+    dates = text; leaf.firstElementChild!.textContent = back ? 'This month' : 'Previous month'
+    if (view !== 'calendar') return
+    sheet.innerHTML = dates; list(); show()
+  })
 
   let canGoBack = false
   let lit: Hotspot | null = null, inHand: Hotspot | null = null, byKey = false
@@ -55,7 +65,7 @@ export const mountHud: MountHud = (root, stage) => {
 
   const show = () => {
     const spot = !line && !inHand && lit, small = document.createElement('small')
-    word.replaceChildren(line || (spot ? spot.name : ''))
+    word.replaceChildren(line || (spot ? title(spot) : ''))
     if (spot && spot.purpose) { small.textContent = spot.purpose; word.append(' ', small) }
   }
   const hush = () => { clearTimeout(lineTimer); line = ''; status.textContent = '' }
@@ -77,7 +87,7 @@ export const mountHud: MountHud = (root, stage) => {
       if (b instanceof HTMLAnchorElement) b.href = spot.href!
       else { b.type = 'button'; b.onclick = () => stage.activate(spot.id) }
       b.className = 'spot'
-      b.setAttribute('aria-label', [spot.name, spot.purpose].filter(Boolean).join(' '))
+      b.setAttribute('aria-label', [title(spot), spot.purpose].filter(Boolean).join(' '))
       b.onfocus = () => { lastSpot.set(place, spot.id); stage.highlight(spot.id) }
       b.onblur = () => stage.highlight(null)
       buttons.set(spot.id, b)
@@ -130,6 +140,9 @@ export const mountHud: MountHud = (root, stage) => {
     b.onclick = e => { if (!spun || e.detail === 0) stage.turn(dir * STEP, 0); spun = false }
   })
   pair.querySelectorAll<HTMLButtonElement>('button').forEach(b => { b.onclick = () => stage.step(Number(b.dataset.step) as 1 | -1) })
+  leaf.querySelector('button')!.onclick = () => calendar.turn()
+  // The camera leaves before the engine has a new view to name.
+  addEventListener('hashchange', () => { if (location.hash !== '#calendar') leaf.hidden = true })
   const reading = () => document.querySelector('dialog[open]') !== null
   const openText = () => { if (inHand && !reading()) { release(); stage.sound.play('page'); openRead(root, inHand.id) } }
   read.onclick = openText
@@ -155,6 +168,9 @@ export const mountHud: MountHud = (root, stage) => {
     } else if (diploma && KEYS[e.key]?.[0]) {
       e.preventDefault()
       if (!e.repeat) stage.step(KEYS[e.key][0] as 1 | -1)
+    } else if (view === 'calendar' && !leaf.hidden && KEYS[e.key]?.[0]) {
+      e.preventDefault() // left is back in time, and only where there is something to turn to
+      if (!e.repeat && KEYS[e.key][0] < 0 !== calendar.back) calendar.turn()
     } else if (inHand && KEYS[e.key]) {
       e.preventDefault(); press(e.key, KEYS[e.key])
     } else if (inHand && e.key === 'Enter' && !(e.target as Element).closest?.('a,button')) {
@@ -175,10 +191,11 @@ export const mountHud: MountHud = (root, stage) => {
 
   return {
     view(id, canBack) {
-      const next = `${id} ${canBack}`, was = view
+      const next = `${id} ${canBack}`
       if (next !== place) { arrived = true; cameFrom = view; view = id; place = next }
       hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack
-      if (id === 'noticeboard') sheet.replaceChildren(...notes.map(n => Object.assign(document.createElement('p'), { textContent: n }))); else if (was === 'noticeboard') sheet.replaceChildren()
+      leaf.hidden = id !== 'calendar'; layer.classList.toggle('leafing', id === 'calendar')
+      if (id === 'calendar') sheet.innerHTML = dates; else if (id === 'noticeboard') sheet.innerHTML = notes.map(n => `<p>${n}</p>`).join(''); else if (!diploma) sheet.innerHTML = ''
       desk.show(id === 'pc'); list(); show(); land(); backToFrame()
     },
     highlight(spot) {
@@ -213,6 +230,7 @@ export const mountHud: MountHud = (root, stage) => {
       if (opened && byKey) pair.querySelector<HTMLElement>('[data-step="1"]')!.focus({ preventScroll: true })
       backToFrame()
     },
+    turn: () => calendar.turn(), activity: a => calendar.set(a),
     note: () => openNote(root, say, () => stage.sound.play('flap')),
     say,
   }

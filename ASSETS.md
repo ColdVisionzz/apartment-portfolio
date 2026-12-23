@@ -23,7 +23,7 @@ Every outside asset, font or sound: source and licence.
 | Font: Courier Prime (Regular, Bold) | Price sticker and date stamp on the cereal box | https://github.com/google/fonts/tree/main/ofl/courierprime. Download to `assets-src/print/fonts/` before `npm run print` (git-ignored) | SIL OFL 1.1 |
 | Font: VT323 | The computer's desktop. `src/ui/desk.woff2` is a Latin subset under the name "Desk". Copyright 2011 The VT323 Project Authors | https://github.com/google/fonts/tree/main/ofl/vt323 | SIL OFL 1.1 |
 | Font: Besley | Diplomas and one book cover (download to `assets-src/print/fonts/Besley.ttf`, git-ignored), the opened job books and the leaflets (`src/ui/page.woff2`, a Latin subset under the name "Page"). Copyright 2020 The Besley Project Authors | https://github.com/google/fonts/tree/main/ofl/besley | SIL OFL 1.1 |
-| Font: Archivo (variable, width and weight) | Book covers and calendar. Download to `assets-src/print/fonts/Archivo.ttf` before `npm run print` (git-ignored). Copyright 2020 The Archivo Project Authors | https://github.com/google/fonts/tree/main/ofl/archivo | SIL OFL 1.1 |
+| Font: Archivo (variable, width and weight) | Book covers, and the print on the calendar (`src/ui/calendar.woff2`, only the letters of its months and firm, weight 780 and width 88, under the name "Calendar Print"). For the book covers, download to `assets-src/print/fonts/Archivo.ttf` before `npm run print` (git-ignored). Copyright 2020 The Archivo Project Authors | https://github.com/google/fonts/tree/main/ofl/archivo | SIL OFL 1.1 |
 
 **Weather data:** [Open-Meteo](https://open-meteo.com), CC BY 4.0, fetched by the server while it runs. Nothing from it is stored in the project.
 

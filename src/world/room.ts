@@ -2,9 +2,10 @@ import { Box3, BufferAttribute, Group, Mesh, MeshBasicMaterial, Scene, Vector3, 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
-import { ROOM as s, type Placed } from '../render/style'
+import { LEAF, ROOM as s, type Placed } from '../render/style'
 import { blob, block, decal, dust, edge, join, panel, pool } from './build'
 import { createOutside, type Live, type Outside } from './outside'
+import type { Leaf } from './leaf'
 import type { Screen } from './screen'
 import { createTv, type Tv } from './tv'
 
@@ -16,7 +17,7 @@ const DESK = { x: 1.4, w: 1.4, d: .65, h: .73 }
 export type Room = { scene: Scene; tv: Tv; outside: Outside; moving: Live[] }
 
 /** The apartment room. Back wall at z = 0, x from -2.3 to 2.3, open towards +z, up to the front door. */
-export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: boolean; still: boolean; screen: Screen }): Promise<Room> {
+export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: boolean; still: boolean; screen: Screen; leaf: Leaf }): Promise<Room> {
   const scene = new Scene(), { w, d, h } = SIZE, ao = s.ao
   const deskL = DESK.x - DESK.w / 2, deskR = DESK.x + DESK.w / 2
   // The wall under the desk top sits in its shade.
@@ -110,7 +111,12 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   }
   frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
   figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && ['gloss', 'print_logo'].includes((o.material as Material).name)) (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
-  place(calendar, cal, 1.5); scene.add(fittings)
+  place(calendar, cal, 1.81); calendar.scale.setScalar(LEAF.scale); scene.add(fittings)
+  // The nail borrowed its colour from the old print. Now that is the dark band with the firm's name.
+  calendar.traverse(o => { const uv = o instanceof Mesh && o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - .652) < .012 && Math.abs(uv.getY(i) - .364) < .004) uv.setXY(i, .9, .28) })
+  const behind = blob(LEAF.w + .15, LEAF.h + .12, s.shadow); behind.name = 'under:calendar'; behind.position.set(cal.x + .02, 1.8, .0025); // any lower and it shows in the `cereal` picture
+  behind.rotation.x = 0; scene.add(behind)
+  opts.leaf.hang(calendar, a.material('print_calendar'), scene)
   place(bed, s.dressing.bed, 0); shade({ x: s.dressing.bed.x, z: s.dressing.bed.z + 1, turn: 0 }, 1.3, 2.5, 0)
 
   // The same book four times, each with its own print, spine out.

@@ -202,7 +202,7 @@ test.describe('HUD on its own', () => {
       const stage: Stage = {
         hotspots: () => spots, box: () => ({ x: 10, y: 10, width: 50, height: 50 }),
         highlight: id => hud.highlight(spots.find(s => s.id === id) ?? null),
-        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][], picture: p => { window.FAKE_SCREEN = p }, sound: { on: true, play() {}, set(on: boolean) { (this as { on: boolean }).on = on } },
+        activate: call('activate'), turn: call('turn'), resetTurn: call('reset'), putBack: call('putBack'), back: call('back'), step: call('step'), corners: () => glass as [number, number][], picture: p => { window.FAKE_SCREEN = p }, page() {}, sound: { on: true, play() {}, set(on: boolean) { (this as { on: boolean }).on = on } },
         skip: () => { log.push('skip'); hud.intro(false); window.FAKE.go('hub') },
       }
       const hud = Hud.mountHud(document.body, stage)

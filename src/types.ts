@@ -1,4 +1,6 @@
-export type ViewId = 'door' | 'hub' | 'pc' | 'cereal' | 'bookshelf' | 'figurines' | 'tv' | 'diplomas' | 'window' | 'noticeboard'
+import type { Activity } from '../server/days'
+
+export type ViewId = 'door' | 'hub' | 'pc' | 'cereal' | 'bookshelf' | 'figurines' | 'tv' | 'diplomas' | 'window' | 'calendar' | 'noticeboard'
 
 /** Screen box in CSS pixels, or null when it is off screen. */
 export type ScreenBox = { x: number; y: number; width: number; height: number }
@@ -28,6 +30,8 @@ export interface Stage {
   corners(mesh: string): [number, number][] | null
   /** What the computer shows, at every distance. Called again when it has been painted again. */
   picture(p: ScreenPicture): void
+  /** What the calendar shows. `by`: 1 lifts the page away from it, -1 lays it over the page that hangs there, 0 only swaps. */
+  page(canvas: HTMLCanvasElement, by: -1 | 0 | 1): void
   /** Ends the intro at once, in `hub`. */
   skip(): void
   /** The sound switch, remembered on this device. */
@@ -44,6 +48,10 @@ export interface Hud {
   close(id: string | null): void
   /** The visitor wants to write a note for the letter slot. */
   note(): void
+  /** The visitor turns the calendar's page. */
+  turn(): void
+  /** Contributions for the calendar, or none. */
+  activity(a: Activity): void
   /** Boxes moved, after a lean or a resize. */
   moved(): void
   /** The intro has started or ended. While it plays there are no controls, and any key calls `stage.skip()`. */
