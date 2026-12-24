@@ -1,6 +1,6 @@
-import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene, type Material } from 'three'
+import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene, type Material, type Object3D } from 'three'
 import type { Assets } from '../engine/assets'
-import { DOOR as s } from '../render/style'
+import { DOOR as s, OUT } from '../render/style'
 import { cvPage } from './cv'
 import { flyer } from './flyer'
 import { blob, block, decal, edge, panel } from './build'
@@ -65,7 +65,10 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
   if (packet && flap) {
     scene.updateMatrixWorld()
     const open = flap.rotation.x
-    packet.userData.hand = cvPage(a, packet); packet.userData.taken = (out: boolean) => { flap.rotation.x = out ? 0 : open } // nothing holds the flap up any more
+    packet.userData.hand = cvPage(a, packet)
+    const mouth: Object3D[] = packet.userData.mouth = [] // hides what is still inside
+    door.traverse(o => { if (o instanceof Mesh && o !== packet && o.userData.under === undefined && !packet.children.includes(o)) mouth.push(o) })
+    packet.userData.taken = (way: number) => { flap.rotation.x = open * (1 - Math.min(1, Math.max(0, (way - OUT) / .15))) } // once the paper is out, nothing holds the flap up
   }
   return scene
 }

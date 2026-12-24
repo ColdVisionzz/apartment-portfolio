@@ -23,7 +23,7 @@ export function bounds(o: Object3D, camera: PerspectiveCamera, w: number, h: num
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   o.traverse(m => {
     const p = (m as Mesh).geometry?.attributes.position
-    for (let i = 0; i < (p?.count ?? 0); i++) { corner.fromBufferAttribute(p!, i).applyMatrix4(m.matrixWorld).project(camera); const x = (corner.x + 1) / 2 * w, y = (1 - corner.y) / 2 * h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+    for (let i = 0; i < (p?.count ?? 0); i++) { (m as Mesh).getVertexPosition(i, corner).applyMatrix4(m.matrixWorld).project(camera); const x = (corner.x + 1) / 2 * w, y = (1 - corner.y) / 2 * h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
   })
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }

@@ -149,9 +149,6 @@ export const cereal = {
   ],
 }
 
-/** Written by hand on the back of the CV in the letter slot, on two lines. Every letter must exist in `assets-src/print/hand.js`. */
-export const cvBack = ['One page.', 'You can stop turning.']
-
 /** What hangs on the noticeboard, for screen readers. The prints are `flyer_cv.html`, `flyer.html` and `noticeboard.html` in `assets-src/print/`. */
 export const notes = [
   'In a hurry? Just read my CV. Along the bottom there are strips to tear off. Two are gone.',

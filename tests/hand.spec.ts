@@ -234,3 +234,55 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the C
   await expect.poll(async () => (await state(page)).held).toBeNull()
   expect(await seen('cv')).toBe(true)
 })
+
+// ---------- the way to the hand and back ----------
+type Box = { x: number; y: number; width: number; height: number }
+/** How far apart two boxes' edges are at most, in px. */
+const apart = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x - b.width), Math.abs(a.y + a.height - b.y - b.height))
+const HOLD: [view: string, ids: string[]][] = [['door', ['cv']], ['slot', ['cv']], ['cereal', ['cereal']], ['bookshelf', ['book_1', 'book_2', 'book_3', 'book_4']], ['figurines', ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']]]
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) for (const [view, ids] of HOLD) test(`${ids[0].replace(/_1$/, 's')} from ${view} at ${width}x${height}: the first and last moment of the way to the hand is exactly where it stands`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, view === 'slot' ? '/?still=1' : `/?still=1#${view}`)
+  if (view === 'slot') await page.evaluate(() => { window.__STAGE!.activate('slot'); window.__STAGE!.look({}) })
+  for (const id of ids) {
+    const [there, start, hand] = await page.evaluate(async id => {
+      const s = window.__STAGE!, spot = s.hotspots().find(h => h.id === id)!, there = s.outline(spot.meshes[0])!
+      await s.hold(id, 0, 0); const hand = s.holding()!; s.carry(0); const start = s.holding()!; s.carry(1)
+      s.putBack(); await new Promise(r => { const f = () => s.state().held ? requestAnimationFrame(f) : r(0); f() })
+      return [there, start, hand]
+    }, id)
+    expect(apart(there, start), id).toBeLessThan(Math.max(2, there.height * .02))
+    expect(hand.height, id).toBeGreaterThan(there.height)
+  }
+})
+
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) for (const from of ['door', 'slot']) test(`the CV from ${from} at ${width}x${height}: one smooth way out of the slot and back, never twice, never nowhere, never on the floor`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await page.clock.install()
+  await open(page, '/')
+  await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 500)
+  if (from === 'slot') { await page.evaluate(() => window.__STAGE!.activate('slot')); await page.clock.runFor(1500) }
+  await page.evaluate(() => {
+    const w = window as unknown as { film: { box: Box | null; there: boolean }[] }; w.film = []
+    const f = () => { w.film.push({ box: window.__STAGE!.holding(), there: window.__STAGE!.there('cv') }); requestAnimationFrame(f) }; f()
+  })
+  const film = () => page.evaluate(() => { const w = window as unknown as { film: { box: Box | null; there: boolean }[] }, all = w.film; w.film = []; return all })
+  const slot = (await page.evaluate(() => window.__STAGE!.outline('cv')))!, mid = (b: Box) => b.y + b.height / 2
+  const check = (all: { box: Box | null; there: boolean }[], first: number) => {
+    for (const f of all) expect(!!f.box).toBe(!f.there) // in one place, always
+    const way = all.flatMap(f => f.box ?? []), hand = way.at(first ? 0 : -1)!, low = Math.max(mid(slot), mid(hand))
+    expect(way.length).toBeGreaterThan(20)
+    expect(apart(way.at(first)!, slot)).toBeLessThan(height * .02)
+    for (const [i, b] of way.entries()) {
+      expect(mid(b)).toBeLessThan(low + height * (from === 'slot' ? .1 : .06)) // it slides out and down a little, more so close up, and no further
+      if (i) expect(Math.abs(mid(b) - mid(way[i - 1]))).toBeLessThan(height * .06) // no jumps
+    }
+  }
+  await page.evaluate(() => window.__STAGE!.activate('cv')); await page.clock.runFor(1200)
+  expect((await state(page)).held).toBe('cv')
+  check(await film(), 0)
+  await page.evaluate(() => window.__STAGE!.putBack()); await page.clock.runFor(1200)
+  expect((await state(page)).held).toBeNull()
+  check(await film(), -1)
+})

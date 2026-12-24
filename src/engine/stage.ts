@@ -134,6 +134,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   function draw() {
     if (!view || !pose) return
     aim(); paint()
+    const taken = held && meshes(view.scene, held)[0].userData.taken
+    if (taken) { taken(inspect.way); shadows(view, held!.id, inspect.way < .2) }
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
@@ -173,7 +175,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** Holding is over, whichever way it ended. */
   function letGo() {
     if (!held) return
-    shadows(view!, held.id, true); meshes(view!.scene, held)[0].userData.taken?.(false)
+    shadows(view!, held.id, true); meshes(view!.scene, held)[0].userData.taken?.(0)
     held = null; busy = false; hud.held(null); rest()
   }
 
@@ -263,7 +265,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const [object] = meshes(view!.scene, s)
     dim(); held = s
     aim()
-    shadows(view!, s.id, false); object.userData.taken?.(true)
+    if (!object.userData.taken) shadows(view!, s.id, false)
     const sharp = inspect.lift(object.userData.hand ?? object, camera, object)
     dirty = true; hud.held(s); shake(0)
     if (stuff(s.id) === 'book') { sound.play('slide'); sound.play('book', SLID) } else sound.play(stuff(s.id))
@@ -551,6 +553,8 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     /** For tests: what lies under a point, how a thing lies in the picture, and the colours of the highlights. */
     under: (x: number, y: number) => { aim(); return names(view!.scene, camera, x, y, W, H) },
     holding: () => inspect.box(W, H),
+    there: (name: string) => !!view?.scene.getObjectByName(name)?.visible,
+    carry(way: number) { inspect.at(way); draw() },
     outline: (name: string) => { const o = view?.scene.getObjectByName(name); aim(); return o ? bounds(o, camera, W, H) : null },
     colours: () => Object.fromEntries((view?.spots ?? []).map(s => [s.id, s.colour])),
     state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, glow: Object.fromEntries([...glow].map(([s, l]) => [s.id, l])), held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, sweep: !!sweep, shift: pipe.shift(), pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov, tv: (view?.tv ?? home?.tv)?.state() ?? null, at: close?.id ?? null }),
