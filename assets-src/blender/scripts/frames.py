@@ -1,8 +1,8 @@
 """Nine framed diplomas. Origin: middle of the group, on the wall. Every frame's own origin is the middle of its paper; the tilt is on the object.
 Paper sizes and cells on the sheet `diplomas` from DECISIONS.md. Mouldings: hangings() in scripts/textures.ts."""
 PAPER = [(.30,.40),(.40,.30),(.35,.45),(.30,.40),(.40,.30),(.30,.42),(.21,.30),(.22,.15),(.22,.15)]
-# corner of each paper on the sheet, and its pixels per metre. The degree and the certificates are denser: 480 px wide
-CELL = [(i%4*512, i//4*1024, 1100) for i in range(7)] + [(1536,1024,480/.22),(1536,1536,480/.22)]; CELL[5] = (512,1024,1600)
+# corner of each paper on the sheet, and its pixels per metre. The degree is denser, 480 px wide, and so are the certificates, 726 px, in the strip under the top row
+CELL = [(i%4*512, i//4*1024, 1100) for i in range(7)] + [(0,524,3300),(1024,524,3300)]; CELL[5] = (512,1024,1600)
 #        x, y, degrees (positive leans left), moulding
 SPOT = [(-.600,.200,1.1,'gold'),(-.160,.243,-1.6,'black'),(.312,.212,1.0,'pine'),(-.100,-.222,1.9,'black'),(-.556,-.250,-1.3,'pine'),(.345,-.308,-1.0,'black'),(.682,.262,1.7,'black'),(.688,-.060,-1.3,'thin'),(.680,-.316,1.0,'thin')]
 # where the two pale streaks in the glass begin and end, their slant, and how much paler they are

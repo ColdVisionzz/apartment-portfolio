@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>The wall of diplomas</title>
 <link rel="stylesheet" href="print.css">
 <style>
-/* 4 x 2 cells of 512 x 1024. Each paper fills the top left of its cell at 1100 px a metre, see DECISIONS.md. The last three are denser: 480 px wide, and the certificates share a cell. */
+/* 4 x 2 cells of 512 x 1024. Each paper fills the top left of its cell at 1100 px a metre, see DECISIONS.md. The degree is denser, 480 px wide, and so are the certificates, 726 px wide, in the free strip under the top row. */
 @font-face{font-family:Capitals;font-weight:400 800;src:url(degree-capitals.woff2)}
 @font-face{font-family:Degree;font-weight:400 700;src:url(degree.woff2)}
 @font-face{font-family:Degree;font-weight:400 700;font-style:italic;src:url(degree-italic.woff2)}
@@ -30,23 +30,23 @@ h2{font:800 38px/54px Besley;letter-spacing:-.02em;white-space:nowrap;width:calc
 .degree .logo{left:308px;top:538px;width:146px;height:121px}
 /* The certificates: pale paper with a slanted green corner. */
 .course{padding:0;color:#1c211b;text-align:left;font:700 27px/1 Barlow}
-.course>*{position:absolute;left:20px;white-space:nowrap}
-.course .corner{left:0;top:0;width:480px;height:327px}
-.course .pill{top:26px;left:18px;height:35px;padding:0 12px;border-radius:7px;background:#25382a;color:#e6e4cd;font-size:23px;line-height:35px;letter-spacing:.03em;text-transform:uppercase}
-.course .who{top:77px;font:750 38px/39px Archivo;font-stretch:84%;letter-spacing:-.01em;word-spacing:.06em;padding-bottom:9px;border-bottom:2px dotted #6d705c;white-space:pre}
-.course .what{top:187px;font:800 47px/52px Archivo;font-stretch:76%;letter-spacing:-.015em;word-spacing:.1em}
-.course .when{top:248px;font-size:33px;color:#3d6a2f}
-.course .by{left:auto;right:14px;top:29px;font-size:32px;color:#e6e4cd}
+.course>*{position:absolute;left:32px;white-space:nowrap}
+.course .corner{left:0;top:0;width:726px;height:495px}
+.course .pill{top:50px;left:29px;height:50px;padding:0 14px;border-radius:9px;background:#25382a;color:#e6e4cd;font-size:34px;line-height:50px;letter-spacing:.025em;text-transform:uppercase}
+.course .who{top:134px;font:750 37px/44px Archivo;font-stretch:84%;letter-spacing:-.005em;word-spacing:.06em;padding-bottom:8px;border-bottom:2px dotted #6d705c}
+.course .what{top:227px;font:800 45px/52px Archivo;font-stretch:80%;letter-spacing:-.01em;word-spacing:.08em}
+.course .when{top:296px;font-size:40px;color:#3d6a2f}
+.course .by{left:auto;right:40px;top:56px;font-size:38px;color:#e6e4cd}
 svg.all{position:absolute;inset:0;width:2048px;height:2048px;mix-blend-mode:multiply;pointer-events:none}
 </style>
 <body>
 <script type="module">
 import { diplomas } from '/src/content/content.ts'
 import { $, esc, shrink, stains } from './kit.js'
-const paper = [[330, 440], [440, 330], [385, 495], [330, 440], [440, 330], [480, 672], [231, 330], [480, 327], [480, 327]]
+const paper = [[330, 440], [440, 330], [385, 495], [330, 440], [440, 330], [480, 672], [231, 330], [726, 495], [726, 495]]
 const tone = ['#dccfa6', '#d9cda9', '#dfd3ad', '#d6c89c', '#dcd1ad', '#f2eedf', '#ddd2b0', '#dedcc8', '#dcd9c6']
 const size = [36, 36, 45, 40, 36, 35, 34] // px of the skills
-const at = i => i === 8 ? [1536, 1536] : [i % 4 * 512, Math.floor(i / 4) * 1024], pale = i => i === 5 || i > 6
+const at = i => i > 6 ? [(i - 7) * 1024, 524] : [i % 4 * 512, Math.floor(i / 4) * 1024], pale = i => i === 5 || i > 6, under = i => i > 6 ? 5 : 28 // how far the paper goes on below its edge: under the certificates lies the next row
 
 // The institute's mark: a stapler in a rosette. It has no motto.
 const petals = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * 2 * Math.PI, r = i % 2 ? 43 : 49; return `${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}` }).join()
@@ -61,17 +61,17 @@ const degree = ([sv, en, title, field, name, , datum, date]) => {
   <div class="caps" style="top:107px;font-size:29px;line-height:36px;font-weight:540;letter-spacing:.035em">${esc(en.toUpperCase())}</div>
   ${line(189, title, 'font-style:italic')}${line(226, `${of}:`, 'font-style:italic')}${line(263, subject, 'font-style:italic')}${line(338, name, 'font-size:44px;line-height:56px')}${line(425, datum, small)}${line(456, date, `${small};font-style:italic`)}${logo('6 0 198 174', 'logo')}`
 }
-/** Rows of faint hexagons, a few of them brighter. */
-const hexagons = Array.from({ length: 70 }, (_, i) => { const r = Math.floor(i / 10), x = 214 + (i % 10) * 34 + r % 2 * 17, y = r * 59 / 2 * 1.9; return `<path d="M${x},${y - 18}l15.600,9v18l-15.600,9l-15.600,-9v-18z" opacity="${i * 7 % 5 ? .1 : .3}"/>` }).join('')
-const course = ({ title, items: [by, what, who, when] }) => `<svg class="corner" viewBox="0 0 480 327"><defs><linearGradient id="green" x1=".55" y1="0" x2=".75" y2="1"><stop stop-color="#1e2b25"/><stop offset=".55" stop-color="#2a4230"/><stop offset="1" stop-color="#4c6a34"/></linearGradient><clipPath id="slant"><path d="M296,0H510V357H468Z"/></clipPath></defs>
+/** Rows of faint hexagons, a few of them brighter, and none behind the name on them. */
+const hexagons = Array.from({ length: 70 }, (_, i) => { const r = Math.floor(i / 10), x = 214 + (i % 10) * 34 + r % 2 * 17, y = r * 59 / 2 * 1.9; return r === 1 && x > 335 ? '' : `<path d="M${x},${y - 18}l15.600,9v18l-15.600,9l-15.600,-9v-18z" opacity="${i * 7 % 5 ? .1 : .3}"/>` }).join('')
+const course = ({ title, items: [by, what, who, when] }) => `<svg class="corner" viewBox="0 0 480 327"><defs><linearGradient id="green" x1=".55" y1="0" x2=".75" y2="1"><stop stop-color="#1e2b25"/><stop offset=".55" stop-color="#2a4230"/><stop offset="1" stop-color="#4c6a34"/></linearGradient><clipPath id="slant"><path d="M271,0H510V357H472Z"/></clipPath></defs>
   <g clip-path="url(#slant)"><path d="M0,0H510V357H0Z" fill="url(#green)"/><g fill="none" stroke="#8fae6a" stroke-width="2">${hexagons}</g></g></svg>
-  <div class="pill">${esc(what)}</div><div class="who">${esc(who.replace(/ (?=\S+$)/, '\n'))}</div><div class="what">${esc(title)}</div><div class="when">${esc(when)}</div><div class="by">${esc(by)}</div>`
+  <div class="pill">${esc(what)}</div><div class="who">${esc(who)}</div><div class="what">${esc(title)}</div><div class="when">${esc(when)}</div><div class="by">${esc(by)}</div>`
 
 diplomas.forEach((d, i) => {
   const [x, y] = at(i), [w, h] = paper[i], el = document.createElement('section')
   el.className = d.institute ? 'doc' : i === 5 ? 'doc degree' : i > 6 ? 'doc course' : w < 300 ? 'doc plain small' : 'doc plain'
   el.dataset.fit = `frame_${i + 1}`
-  el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${tone[i]};box-shadow:0 0 0 30px ${tone[i]};clip-path:inset(0 -30px -30px 0);--size:${size[i]}px`
+  el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${tone[i]};box-shadow:0 0 0 30px ${tone[i]};clip-path:inset(0 -30px ${i > 6 ? -under(i) : -30}px 0);--size:${size[i]}px`
   const words = d.institute
     ? `<div>${d.items.map((s, k) => `<span${s.length > 14 ? ' class="long"' : ''}>${esc(s)}${k < d.items.length - 1 ? ',' : ''}</span>`).join(' ')}</div>`
     : d.items.map(s => `<div>${esc(s)}</div>`).join('')
@@ -81,7 +81,7 @@ diplomas.forEach((d, i) => {
   document.body.append(el)
 })
 
-const clip = old => paper.map(([w, h], i) => { const [x, y] = at(i); return pale(i) === old ? '' : `M${x},${y}h${w + 28}v${h + 28}h${-w - 28}z` }).join('')
+const clip = old => paper.map(([w, h], i) => { const [x, y] = at(i); return pale(i) === old ? '' : `M${x},${y}h${w + 28}v${h + under(i)}h${-w - 28}z` }).join('')
 const [dx, dy] = at(3)
 document.body.insertAdjacentHTML('beforeend', `<svg class="all"><defs>${stains('foxed', 8, [.45, .31, .12], .014, .9, -.4)}
 <filter id="soft"><feGaussianBlur stdDeviation="11"/></filter>

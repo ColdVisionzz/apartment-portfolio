@@ -83,4 +83,4 @@
 .read.beside.leaving{opacity:0;transition:opacity .3s}
 @keyframes unfold{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.read.beside{animation:none;transition:none}}
-@media (max-height:31.25rem){.read.beside{top:.75rem;transform:translateX(-50%);max-height:calc(100% - 4.5rem);font-size:1.0625rem}.read.beside header{padding-block:.375rem}.read.beside .print>*{padding-block:.75rem}}
+@media (max-height:31.25rem){.read.beside{top:.5rem;transform:translateX(-50%);max-height:calc(100% - 4.25rem);font-size:1rem;line-height:1.3}.read.beside header{padding-block:.25rem}.read.beside .print>*{padding-block:.375rem}.read.beside .links{padding-block:0}}

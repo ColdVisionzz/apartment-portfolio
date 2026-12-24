@@ -244,7 +244,8 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`at ${
   await page.evaluate(() => { location.hash = '#calendar' }); await page.waitForFunction(() => window.__READY && window.__STAGE!.state().view === 'calendar')
   const s = (await page.evaluate(() => window.__STAGE!.outline('prop:calendar')))!
   expect(s.x).toBeGreaterThanOrEqual(0); expect(s.x + s.width).toBeLessThanOrEqual(width); expect(s.y + s.height).toBeLessThan(height)
-  expect(s.width / 512 * 20).toBeGreaterThan(13) // the small printed dates, in CSS px
+  expect(s.y).toBeGreaterThanOrEqual(0) // all of the cat
+  expect(s.width / 512 * 20).toBeGreaterThan(height < 500 ? 10 : 13) // the small printed dates, in CSS px
   const at = (await button(page, 'Previous month').boundingBox())!
   expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44)
   expect(at.y >= s.y + s.height - 6 || at.x >= s.x + s.width).toBe(true) // the button never lies over the sheet

@@ -41,7 +41,7 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
 /** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The flyer is read while it is lit.
  *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
-export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1, 1.15], print_diplomas: [.55, 1.05], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
+export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb',
@@ -61,11 +61,11 @@ export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
 /** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
 /** The figurine shelf with everything on it: where its board meets the wall, and how much larger it is than it was modelled, so that the four can be told apart from the doorway. */
-export const TOYS = { x: 2.3, y: 1.55, z: 1.4, size: 1.6 }
+export const TOYS = { x: 2.3, y: 1.67, z: 1.4, size: 1.6 }
 /** A camera in front of it, metres from the wall, above the board and along it, in the model's own size. */
 const toys = (away: number, up: number, along: number, p: Partial<Pose>) => pose(TOYS.x - away * TOYS.size, TOYS.y + up * TOYS.size, TOYS.z + along * TOYS.size, { yaw: -90, lean: 5, ...p })
 const shelf = (away: number, along: number) => toys(away, .05, along, { fov: 28, shift: .01 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
-export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
+export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }
@@ -123,17 +123,17 @@ export const ROOM: SceneStyle & {
       landscape: pose(0, 1.6, 4.3, { pitch: -8, fov: 65 }), low: pose(0, 1.45, 4.35, { pitch: -7, fov: 55 }),
       portrait: HUB[2], rests: HUB, drag: 1.2,
     },
-    cereal: { landscape: pose(1.06, 1.15, 1.34, { pitch: -16 }), low: pose(1.08, 1.04, 1.1, { pitch: -14 }), portrait: pose(1.12, 1.15, 1.42, { pitch: -14.4 }) },
+    cereal: { landscape: pose(1.08, 1.22, 1.17, { pitch: -20, fov: 46 }), low: pose(1.1, 1.1, 1.08, { pitch: -16 }), portrait: pose(1.145, 1.5, 1.3, { pitch: -27, fov: 46, shift: .045 }) },
     bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), low: pose(-1.72, 1.37, .92, { pitch: -3 }), portrait: pose(-1.775, 1.3, 1.47, { shift: .08 }) }, // four spines fill a phone
     figurines: { // two at a time on a phone, and a sliver of the next
       landscape: toys(.62, .065, -.005, { fov: 40 }), low: toys(.555, .065, -.005, { fov: 38 }), portrait: shelf(1.53, -.132), rests: [shelf(1.53, -.132), shelf(1.61, .131)], drag: 1.15,
     },
-    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), low: pose(-.94, 1.535, 1.81, { yaw: 88 }), portrait: wall(-.25, 2.012, -.082), rests: [wall(-.25, 2.012, -.082), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
-    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.42, 1.4, 1.56, { shift: .14 }), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
+    diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), low: pose(-.94, 1.535, 1.81, { yaw: 88 }), portrait: wall(-.25, 2.012, .05), rests: [wall(-.25, 2.012, .05), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
+    window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.42, 1.4, 1.66), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },
   },
   paper: 1.4, toys: 1,
   hang: { frame_1: [0, .02], frame_2: [-.012, .02], frame_3: [0, .02], frame_4: [-.02, -.03], frame_5: [0, -.03], frame_6: [0, -.03], frame_7: [0, .02] },
-  dressing: { box: { x: 1.08, z: .5, turn: -15 }, mug: { x: 1.235, z: .4, turn: -35 }, chair: { x: .3, z: .5, turn: 3 }, monitor: { x: 1.76, z: .25, turn: -20 },
+  dressing: { box: { x: 1.08, z: .44, turn: -15 }, mug: { x: 1.29, z: .49, turn: -35 }, chair: { x: .3, z: .5, turn: 3 }, monitor: { x: 1.76, z: .25, turn: -20 },
     tv: { x: 1.86, z: 1.72, turn: -30 }, bookcase: { x: -1.75, z: .15, turn: 0 }, window: { x: -.5, z: 0, turn: 0 },
     shelf: { x: 2.299, z: TOYS.z, turn: -90 }, frames: { x: -2.299, z: 1.65, turn: 90 }, calendar: { x: .72, z: .006, turn: 0 }, bed: { x: -1.8, z: 2.5, turn: 0 } },
 }
@@ -143,8 +143,8 @@ export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
   board: { landscape: { fill: .92, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .97, fov: 40, down: 0, shift: 0, lean: 3 } },
-  // Whole, with room for a button and a name under it. On a lying phone most of the cat is out of sight, so the days can be read.
-  calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: 1.28, fov: 40, down: 0, shift: .185, lean: 2 } },
+  // Whole, with room for a button and a name under it. On a lying phone it takes all of the height.
+  calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: .96, fov: 40, down: 0, shift: 0, lean: 2 } },
   // Measured with its depth, a TV that looks 80% high is .875.
   tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }

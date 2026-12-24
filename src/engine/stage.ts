@@ -127,8 +127,9 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   function paint() {
     const now = new Map<Object3D, [Spot, number]>()
     if (!held) for (const [s, level] of glow) for (const o of meshes(view!.scene, s, s.tint)) now.set(o, [s, level])
+    else if (view!.id === 'figurines') for (const s of spots()) if (s !== held) for (const o of meshes(view!.scene, s)) now.set(o, [s, inspect.lifted])
     for (const o of tinted) if (!now.has(o)) { assets.tint(o, '#000', 0); tinted.delete(o) }
-    for (const [o, [s, level]] of now) { assets.tint(o, s.colour, level, STRENGTH[s.id]); tinted.add(o) }
+    for (const [o, [s, level]] of now) { if (held) assets.tint(o, HELD.others, level, [2, 1]); else assets.tint(o, s.colour, level, STRENGTH[s.id]); tinted.add(o) }
   }
   function draw() {
     if (!view || !pose) return
