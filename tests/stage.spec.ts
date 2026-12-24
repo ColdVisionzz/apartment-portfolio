@@ -558,7 +558,11 @@ test('without WebGL the visitor gets the plain version', async ({ page }) => {
 })
 
 // ---------- the way in ----------
-const atDoor = async (page: Page) => { await open(page, '/'); await expect.poll(async () => (await state(page)).home, { timeout: 20_000 }).toBe(true) }
+/** The room is drawn once out of sight when it is in. Without a graphics card that takes seconds, and reading a pixel waits for it. */
+const atDoor = async (page: Page) => {
+  await open(page, '/'); await expect.poll(async () => (await state(page)).home, { timeout: 20_000 }).toBe(true)
+  await page.evaluate(() => { const gl = document.querySelector('canvas')!.getContext('webgl2')!; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) })
+}
 const press = (page: Page) => page.evaluate(() => { window.__STAGE!.activate('handle'); return window.__STAGE!.state() })
 
 test('the handle opens the door: a walk in, under five seconds, that ends exactly at hub, and shorter the next time', async ({ page }) => {
