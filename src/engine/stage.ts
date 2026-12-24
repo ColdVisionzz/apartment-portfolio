@@ -180,7 +180,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** On the way from a pose to where the view wants to be. */
   const glided = (a: Pose, t: number) => { const dip = bump(t ** 1.6); return sunk(mix(a, goal(), ease(t)), GLIDE.drop * dip, GLIDE.tilt * dip) }
   function settle() {
-    glide = 1; input = performance.now(); reading = view!.id === 'pc'; fine = FINE[view!.id]; pose = goal(); view!.single?.(close?.id ?? null, 1); draw()
+    glide = 1; input = performance.now(); reading = view!.id === 'pc'; fine = FINE[view!.id]; pose = goal(); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -477,7 +477,6 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       pose = glided(from, glide); dirty = true
       if (glide === 1) settle()
     }
-    if (view?.single?.(close?.id ?? null, dt / GLIDE.time)) dirty = true
     if (rattle) {
       const t = (now - rattle) / 1000 / RATTLE, k = t < 1 ? Math.sin(t * Math.PI * 7) * (1 - t) : 0
       hinge(.5 * k, 16 * Math.abs(k))

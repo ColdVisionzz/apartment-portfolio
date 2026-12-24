@@ -104,15 +104,13 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   // Hung a little closer side by side and further apart up and down than they were modelled, so two columns fill a phone.
   Object.entries(s.hang).forEach(([id, [x, y]]) => { const o = frames.getObjectByName(id); if (o) { o.position.x += x; o.position.y += y } })
   frames.updateWorldMatrix(true, true)
-  const alone: Mesh[] = []
+  const all: Mesh[] = []
   for (let i = 1; i <= 9; i++) {
     const o = frames.getObjectByName(`frame_${i}`); if (!o) continue
     const size = new Box3().setFromObject(o), at = size.getCenter(new Vector3()), m = blob(size.max.z - size.min.z + .12, size.max.y - size.min.y + .12, s.shadow)
-    m.position.set(-w / 2 + .0025, at.y - .02, at.z + .008); m.rotation.set(0, Math.PI / 2, 0); m.name = `under:${o.name}`; alone.push(m)
+    m.position.set(-w / 2 + .0025, at.y - .02, at.z + .008); m.rotation.set(0, Math.PI / 2, 0); all.push(m)
   }
-  // All nine as one, and each by itself for when only one frame is there.
-  const nine = pool(alone.map(m => { const c = m.clone(); c.geometry = m.geometry.clone(); return c })); nine.name = 'under:frames'; scene.add(nine)
-  for (const m of alone) { m.visible = false; scene.add(m) }
+  scene.add(pool(all))
   frames.traverse(o => { if (o instanceof Mesh && (o.material as Material).name === 'print_diplomas') (o.material as MeshLambertMaterial).color.setScalar(s.paper) })
   figurines.forEach(f => f.traverse(o => { if (o instanceof Mesh && ['gloss', 'print_logo'].includes((o.material as Material).name)) (o.material as MeshLambertMaterial).color.setScalar(s.toys) }))
   place(calendar, cal, 1.81); calendar.scale.setScalar(LEAF.scale); scene.add(fittings)
