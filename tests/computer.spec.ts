@@ -180,10 +180,14 @@ test.describe('on a big screen', () => {
     await expect(page.locator('.desk')).toBeHidden()
   })
 
-  test('without posts the blog says so', async ({ page }) => {
+  test('the real blog shows its first post, here and on a page of its own', async ({ page }) => {
+    const title = 'I built this apartment mostly while asleep'
     await sit(page)
     await icon(page, 'blog').click()
-    expect(await page.locator('[data-win=blog] .text').allTextContents()).toEqual(['Nothing here yet.'])
+    await expect(page.getByRole('navigation', { name: 'Posts' }).getByRole('button').filter({ hasText: title })).toHaveCount(1)
+    const post = await page.request.get('/blog/i-built-this-apartment-mostly-while-asleep')
+    expect(post.status()).toBe(200)
+    expect(await post.text()).toContain(title)
     expect((await page.request.get('/blog')).status()).toBe(404)
   })
 
