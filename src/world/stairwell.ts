@@ -11,7 +11,7 @@ const BUTTON = { x: .585, y: 1.1 }
 /** Middle of the noticeboard. It is .62 x .80 m, so its right edge is 6 cm from the door frame: a standing phone has no room for more. */
 const BOARD = { x: -.88, y: 1.5 }
 /** The pin of the neighbour's flyer, on the lower edge of the board's frame. `turn` is how crooked it hangs, in radians, `size` how much larger it is than drawn, for a phone. */
-const FLYER = { x: -.895, y: 1.118, z: .0185, turn: .1, size: 1.13 }
+const FLYER = { x: -.895, y: 1.106, z: .0185, turn: .1, size: 1.13 }
 
 /** Stairwell outside the flat. The wall is z = 0 and the door opening is centred on x = 0. */
 export async function buildStairwell(a: Assets): Promise<Scene> {
@@ -56,7 +56,7 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
   flatShadow(.13, .1, .9, .085, .632, .0246, 'cv') // its raised corner, off to one side
   flatShadow(.095, .095, .7, BUTTON.x + .004, BUTTON.y - .006, .005)
   flatShadow(.72, .9, .8, BOARD.x + .006, BOARD.y - .014, .005)
-  flatShadow(.53, .56, .8, FLYER.x + .035, FLYER.y - .28, .0052)
+  flatShadow(.55, .58, 1.15, FLYER.x + .04, FLYER.y - .28, .0052)
   flatShadow(.2, .035, .55, .33, .985, .0175) // under the lever
   const under = blob(.7, .5, s.shadow * 1.5); under.position.set(.02, .002, .36); under.rotation.z = -.05
   const sill = blob(1.05, .16, s.shadow * .8); sill.position.set(0, .0015, .05)

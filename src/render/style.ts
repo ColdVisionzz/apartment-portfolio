@@ -41,7 +41,7 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
 /** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The two flyers are read while they are lit.
  *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
-export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], print_flyer_cv: [.45, 1.2], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
+export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], print_flyer_cv: [.8, 1.15], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb',
@@ -145,7 +145,7 @@ export const FACE = {
   /** The two certificates are small. As near as the others, the wallpaper round them would be all blocks. */
   small: { fill: .6, fov: 40, down: 0, shift: 0, lean: 3 },
   /** With the first line of the flyer that hangs from its lower edge. */
-  board: { landscape: { fill: .84, fov: 40, down: 0, shift: .062, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .86, fov: 40, down: 0, shift: .058, lean: 3 } },
+  board: { landscape: { fill: .875, fov: 40, down: 0, shift: .05, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .875, fov: 40, down: 0, shift: .05, lean: 3 } },
   // Whole, with room for a button and a name under it. On a lying phone it takes all of the height.
   calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: .96, fov: 40, down: 0, shift: 0, lean: 2 } },
   // Measured with its depth, a TV that looks 80% high is .875.

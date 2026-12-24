@@ -41,6 +41,8 @@
  /* Other diplomas hang behind the words, so the picture gets darker towards the top and the bottom. */
  .hud .closeup::before{content:"";position:absolute;inset:0;background:linear-gradient(#14110bd9,#14110bb3 5.5rem,#14110b00 9rem,#14110b00 calc(100% - 8rem),#14110bcc calc(100% - 4rem),#14110be6)}
 }
+/* On a lying screen only in the corners and under the two buttons. */
+@media (orientation:landscape){.hud .closeup::before{content:"";position:absolute;inset:0;background:radial-gradient(9rem 5rem at 0 0,#14110be0 35%,#14110b00),radial-gradient(9rem 5rem at 100% 0,#14110be0 35%,#14110b00),radial-gradient(10rem 5rem at 100% 100%,#14110be0 35%,#14110b00),radial-gradient(10rem 5rem at 0 100%,#14110bb3 35%,#14110b00),radial-gradient(11rem 4rem at 50% 100%,#14110bb3 35%,#14110b00)}}
 /* A lying phone. */
 @media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}.hud.split .sound{top:var(--top);bottom:auto}
  /* Beside the sheet, which needs all the height. */

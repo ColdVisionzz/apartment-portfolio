@@ -29,6 +29,8 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     let away = far / zoom
     // However it is turned and however close it comes, no corner of it reaches the text.
     if (beside()) for (const q of points) { p.copy(q).applyQuaternion(turn); away = Math.max(away, Math.abs(p.x) / (half * room * HELD.beside) + p.z) }
+    // A page is tall for its lens: turned, a corner comes near and would leave the picture.
+    if (folds.length) for (const q of points) { p.copy(q).applyQuaternion(turn); away = Math.max(away, (Math.abs(p.y) / (half * .93) + p.z) / zoom) }
     pivot.position.lerpVectors(start.pos, new Vector3(0, rise * 2 * half * away, -away), t)
     pivot.quaternion.slerpQuaternions(start.q, turn, t)
     for (const m of folds) m.morphTargetInfluences![0] = 1 - t

@@ -119,6 +119,16 @@ export function createAssets(renderer: WebGLRenderer) {
     const key = from.userData.of ?? from.uuid, hit = sharps.get(key)
     if (hit) return hit
     const m = lightable((from as Lit).clone()), file = SURFACES[from.name]?.sharp
+    if (from.name === 'print_cv_page') {
+      // Its letters are 9 pixels high on an ordinary screen. Four finer looks at each pixel keep the thin strokes that one coarse look loses.
+      const compile = m.onBeforeCompile, key = m.customProgramCacheKey()
+      m.onBeforeCompile = (s, r) => { compile.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec2 px = dFdx(vMapUv), py = dFdy(vMapUv);
+          diffuseColor *= .25 * (texture2D(map, vMapUv + .125 * px + .375 * py, -1.) + texture2D(map, vMapUv - .125 * px - .375 * py, -1.) + texture2D(map, vMapUv + .375 * px - .125 * py, -1.) + texture2D(map, vMapUv - .375 * px + .125 * py, -1.));
+        #endif`) }
+      m.customProgramCacheKey = () => `${key} page`
+    }
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy
