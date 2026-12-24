@@ -75,7 +75,7 @@ export const page = (title: string, description: string, body: string) => `<!doc
 <meta property="og:site_name" content="Rustam's Apartment">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/favicon.png">
 <style>${css}</style>
 </head>
 <body>
