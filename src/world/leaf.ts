@@ -1,15 +1,8 @@
-import { CanvasTexture, CustomToneMapping, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, NoToneMapping, PlaneGeometry, ShaderChunk, SRGBColorSpace, type Material, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import { CanvasTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import { DECAL } from '../render/pipeline'
-import { LEAF, ROOM } from '../render/style'
+import { LEAF } from '../render/style'
 
-const FINE = 5 // the layer of what is drawn once more at full resolution
-/** What the last pass of the room picture does to colours, for ordinary materials: greyer, soft where it is bright, and dimmed. */
-ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', /* glsl */`vec3 CustomToneMapping( vec3 c ) {
-  c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), ${ROOM.fade.toFixed(3)});
-  return toneMappingExposure * mix(c, .7 + .3 * (1. - exp(-(c - .7) / .3)), step(.7, c));
-}`)
-
-/** The calendar's paper: what is on it, the page that turns, and the full resolution it gets when you stand in front of it, so the pen can be read. */
+/** The calendar's paper: what is on it, and the page that turns. */
 export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
   const picture = () => {
     const c = document.createElement('canvas'), t = new CanvasTexture(c); c.width = 1024; c.height = 1536
@@ -20,7 +13,7 @@ export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
   const { w, h, r, time } = LEAF, geometry = new PlaneGeometry(w, h, 1, 40), p = geometry.attributes.position, uv = geometry.attributes.uv
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
   const front = new Mesh(geometry, new MeshLambertMaterial({ map: over.map })), rear = new Mesh(geometry, new MeshLambertMaterial({ color: LEAF.back, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
-  front.add(rear); front.visible = false; front.traverse(o => { o.layers.set(DECAL); o.layers.enable(FINE) }) // never in the way of a finger
+  front.add(rear); front.visible = false; front.traverse(o => { o.layers.set(DECAL) }) // never in the way of a finger
   let turning: { by: 1 | -1; at: number; then: () => void } | null = null, hung: Object3D | null = null
 
   /** The page at t: 0 flat on the wall, 1 gone over the top. It rolls from its lower edge round a bend of radius r, and what has passed the bend lies in front of the rest. */
@@ -60,13 +53,6 @@ export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
     },
     /** For tests: what hangs there, and whether its page is on the move. */
     picture: () => sheet.map.image as HTMLCanvasElement, turning: () => !!turning,
-    /** Draws the calendar, or another paper thing on a wall, again over the room picture, in the screen's own pixels. Nothing ever stands in front of it. */
-    sharp(scene: Scene, camera: PerspectiveCamera, names: string[], dim = 1) {
-      for (const n of names) scene.getObjectByName(n)?.traverse(o => o.layers.enable(FINE)); scene.traverse(o => { if ('isLight' in o) o.layers.enable(FINE) }); camera.layers.set(FINE)
-      renderer.toneMapping = CustomToneMapping; renderer.toneMappingExposure = dim // as dark as the room behind something held
-      renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
-      renderer.toneMapping = NoToneMapping
-    },
   }
 }
 export type Leaf = ReturnType<typeof createLeaf>

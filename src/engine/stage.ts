@@ -12,7 +12,6 @@ import { RATTLES } from '../render/sound-style'
 import { bounds, corners, flat, meshes, pick, screenBox, under as names } from './pick'
 import { createSound } from './sound'
 
-const FINE: Partial<Record<ViewId, string[]>> = { calendar: ['prop:calendar'], noticeboard: ['prop:noticeboard', 'cv_ad'], door: ['cv_ad'] } // what is read there, drawn in the screen's own pixels
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
 const TAP = 350 // ms a press on a held thing may last and still be a tap
@@ -54,13 +53,12 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
 
   const pipe = createPipeline(renderer, opts.edges, calm), camera = new PerspectiveCamera(50, 1, .05, 20)
   const sound = createSound()
-  const assets = createAssets(renderer), inspect = createInspect(renderer, assets, calm, () => !!held?.id.startsWith('figurine') && !portrait()), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm), leaf = createLeaf(renderer, calm)
+  const assets = createAssets(renderer), inspect = createInspect(assets, calm, () => !!held?.id.startsWith('figurine') && !portrait()), screen = createScreen(renderer.capabilities.getMaxAnisotropy(), calm), leaf = createLeaf(renderer, calm)
 
   let view: StageView | null = null, close: Extract<Spot, { does: 'close' }> | null = null, held: Spot | null = null
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let reading = false // the computer fills the picture, or is about to, or did a moment ago
-  let fine: string[] | undefined // the same for the paper on a wall: the calendar, or the noticeboard
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
   let slid = 0, wantSlid = 0, swaying = false, lookAt = 0 // which resting place, in portrait; parts of one on the way
   let sweep = 0, wished: string | null = null // when the look round the room began, and what the keyboard asked for meanwhile
@@ -137,10 +135,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     const taken = held && meshes(view.scene, held)[0].userData.taken
     if (taken) { taken(inspect.way); shadows(view, held!.id, inspect.way < .2) }
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
-    else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
-    if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
-    if (fine && !intro) leaf.sharp(view.scene, camera, fine, 1 - inspect.lifted * (1 - HELD.dim))
-    inspect.render(W / H)
+    else {
+      pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim), undefined, 0, inspect.ready(W / H))
+      const glass = reading && view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen)
+    }
     window.__STATS = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
     dirty = false
   }
@@ -182,7 +180,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** On the way from a pose to where the view wants to be. */
   const glided = (a: Pose, t: number) => { const dip = bump(t ** 1.6); return sunk(mix(a, goal(), ease(t)), GLIDE.drop * dip, GLIDE.tilt * dip) }
   function settle() {
-    glide = 1; input = performance.now(); reading = view!.id === 'pc'; fine = FINE[view!.id]; pose = goal(); draw()
+    glide = 1; input = performance.now(); reading = view!.id === 'pc'; pose = goal(); draw()
     hud.view(view!.id, !!close || view!.id !== 'door')
     if (view!.id === 'diplomas') hud.close(close?.id ?? null)
     rest()
@@ -194,7 +192,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (view!.id === 'diplomas' && close && !up) hud.close(null) // on its way; a step to a neighbour isn't
     const was = close
     kept.set(view!, wantSlid)
-    reading = next.id === 'pc' || view!.id === 'pc'; fine = FINE[next.id] ?? FINE[view!.id]
+    reading = next.id === 'pc' || view!.id === 'pc'
     from = pose; view = next; close = up
     slid = wantSlid = kept.get(next) ?? start(next.camera)
     // Next and Previous may have gone to a diploma out of the picture. Back on the wall it is in sight.
@@ -266,10 +264,10 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     dim(); held = s
     aim()
     if (!object.userData.taken) shadows(view!, s.id, false)
-    const sharp = inspect.lift(object.userData.hand ?? object, camera, object)
+    const print = inspect.lift(object.userData.hand ?? object, camera, object)
     dirty = true; hud.held(s); shake(0)
     if (stuff(s.id) === 'book') { sound.play('slide'); sound.play('book', SLID) } else sound.play(stuff(s.id))
-    await sharp
+    await print
     draw()
   }
 
@@ -538,7 +536,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     relight() { if (dark && view?.off) view.lights(view.off); dirty = true },
     /** For pictures: resolves when the TV shows its still frame, if it is in the picture. */
     async still() { alive(performance.now()); const v = intro ? home! : view; if (v?.tv && frustum.intersectsBox(v.tv.box) && !held) await v.tv.settled(); draw() },
-    /** For the URL hook: lift and wait for the sharp print. */
+    /** For the URL hook: lift and wait for the big print. */
     async hold(id: string, x: number, y: number) { const s = spot(id); if (s?.does !== 'hold') return; await lift(s); inspect.rotate(x, 0); inspect.rotate(0, y); draw() },
     /** For pictures and the edge check: an exact lean in degrees, a resting place, everything lit, or one moment of the intro or of the way here from `hub`, 0 to 1. */
     look({ yaw: y = 0, pitch: p = 0, slide = view ? start(framing()) : 0, intro: t = -1, glide: g = -1, all = false, fresh = false }: { yaw?: number; pitch?: number; slide?: number; intro?: number; glide?: number; all?: boolean; /** The pixel grid as after loading, so two pictures can be compared. */ fresh?: boolean }) {

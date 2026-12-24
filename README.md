@@ -33,7 +33,7 @@ Blog posts are Markdown files in `src/content/blog/`. How to write one is in [it
 - Models made in Blender, exported as glTF. Sources and build scripts are in `assets-src/blender/`
 - Playwright for tests and screenshots, sharp for textures
 
-The room is drawn at low resolution and scaled up with dithering. The object in your hand is drawn at full resolution, so its small print can be read. So are the computer's screen, the calendar and the noticeboard when you stand in front of them.
+The room is drawn at low resolution and scaled up with dithering. So is everything in it, near, far or in your hand. Only the buttons, the texts you open and the picture on the computer's screen are sharp.
 
 ## Credits
 - **Photo textures:** [Poly Haven](https://polyhaven.com), CC0: Oak Veneer 01, Linoleum Brown, Painted Plaster Wall, Terrazzo Tiles, Ceiling Interior and Plastered Wall 04.

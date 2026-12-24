@@ -6,8 +6,8 @@ import { GLOSS, HIGHLIGHT, STRENGTH } from '../render/style'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Material name -> texture. `tile` is metres per repeat (1 UV unit = 1 m). No tile = unique 0..1 UVs.
-// `sharp` is the big print, loaded only when the object is picked up.
-type Surface = { file: string; tile?: number; print?: true; sharp?: string }
+// `held` is the big print, loaded only when the object is picked up.
+type Surface = { file: string; tile?: number; print?: true; held?: string }
 const SURFACES: Record<string, Surface> = {
   laminate: { file: 'laminate', tile: .5 }, plastic: { file: 'plastic', tile: .5 }, steel: { file: 'steel', tile: .5 },
   edging: { file: 'edging', tile: .5 }, chair: { file: 'chair', tile: .5 }, frame: { file: 'frame', tile: .5 }, chipboard: { file: 'chipboard', tile: .25 },
@@ -19,13 +19,13 @@ const SURFACES: Record<string, Surface> = {
   tv: { file: 'tv' }, pc: { file: 'pc' }, window: { file: 'window' }, fittings: { file: 'fittings' }, strip_light: { file: 'strip_light' },
   'wear-left': { file: 'wear-left' }, 'wear-right': { file: 'wear-right' }, 'wear-floor': { file: 'wear-floor' },
   bookcase: { file: 'bookcase' }, hangings: { file: 'hangings' }, toy_lamp: { file: 'toy_lamp' }, bed: { file: 'bed' },
-  print_logo: { file: 'logo', print: true, sharp: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
-  cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
-  book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
-  print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true },
+  print_logo: { file: 'logo', print: true, held: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
+  cereal: { file: 'cereal-small', print: true, held: 'cereal' },
+  book_1: { file: 'book_1-small', print: true, held: 'book_1' }, book_2: { file: 'book_2-small', print: true, held: 'book_2' }, book_3: { file: 'book_3-small', print: true, held: 'book_3' }, book_4: { file: 'book_4-small', print: true, held: 'book_4' },
+  print_figurines: { file: 'figurines-small', print: true, held: 'figurines' }, print_diplomas: { file: 'diplomas', print: true },
   noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true }, print_ad: { file: 'ad.webp', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
-  print_cv_page: { file: 'cv_page-small', print: true, sharp: 'cv_page' }, print_cv_back: { file: 'cv_back', print: true, sharp: 'cv_back' },
+  print_cv_page: { file: 'cv_page-small', print: true, held: 'cv_page' }, print_cv_back: { file: 'cv_back', print: true, held: 'cv_back' },
 }
 
 type Lit = MeshLambertMaterial | MeshStandardMaterial
@@ -57,12 +57,6 @@ function lightable(m: Lit) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINT}`).replace('#include <opaque_fragment>', 'outgoingLight = tinted(outgoingLight, 1.);\n#include <opaque_fragment>')
     if (m instanceof MeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>')
   }
-  // The newspaper ad only gets brighter, so its black stays black and its red stays red.
-  if (m.name === 'print_ad') {
-    const usual = m.onBeforeCompile
-    m.onBeforeCompile = (s, r) => { usual.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('tinted(outgoingLight, 1.)', 'outgoingLight * (1. + .55 * tint.a * tint.rgb)') }
-    m.customProgramCacheKey = () => 'print_ad'
-  }
   return m
 }
 const tints = new WeakMap<Material, { value: Vector4 }>()
@@ -72,7 +66,7 @@ const SHINY = ['gloss', 'print_logo']
 export function createAssets(renderer: WebGLRenderer) {
   const maxAnisotropy = renderer.capabilities.getMaxAnisotropy()
   let reflection: Texture | undefined
-  const cache = new Map<string, Lit>(), sharps = new Map<string, { material: Lit; ready: Promise<void> }>()
+  const cache = new Map<string, Lit>(), hands = new Map<string, { material: Lit; ready: Promise<void> }>()
   const jobs: Promise<unknown>[] = []
   let done = 0, mark = [0, 0]
   const job = <T>(p: Promise<T>) => { jobs.push(p.then(() => { done++ })); return p }
@@ -121,28 +115,18 @@ export function createAssets(renderer: WebGLRenderer) {
   }
   const hue = new Color()
 
-  /** The same material for the hand: full-size print, smooth filtering. Shows the small print until the big one is in. */
-  function sharp(from: Material) {
-    const key = from.userData.of ?? from.uuid, hit = sharps.get(key)
+  /** The same material for the hand: the big print, shrunk smoothly. Shows the small print until the big one is in. */
+  function held(from: Material) {
+    const key = from.userData.of ?? from.uuid, hit = hands.get(key)
     if (hit) return hit
-    const m = lightable((from as Lit).clone()), file = SURFACES[from.name]?.sharp
-    if (from.name === 'print_cv_page') {
-      // Its letters are 9 pixels high on an ordinary screen. Four finer looks at each pixel keep the thin strokes that one coarse look loses.
-      const compile = m.onBeforeCompile, key = m.customProgramCacheKey()
-      m.onBeforeCompile = (s, r) => { compile.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
-        #ifdef USE_MAP
-          vec2 px = dFdx(vMapUv), py = dFdy(vMapUv);
-          diffuseColor *= .25 * (texture2D(map, vMapUv + .125 * px + .375 * py, -1.) + texture2D(map, vMapUv - .125 * px - .375 * py, -1.) + texture2D(map, vMapUv + .375 * px - .125 * py, -1.) + texture2D(map, vMapUv - .375 * px + .125 * py, -1.));
-        #endif`) }
-      m.customProgramCacheKey = () => `${key} page`
-    }
+    const m = lightable((from as Lit).clone()), file = SURFACES[from.name]?.held
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
       t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy
       t.needsUpdate = true; m.map = t; m.needsUpdate = true
-    }, () => console.warn(`Missing sharp print "${file}"`))
+    }, () => console.warn(`Missing held print "${file}"`))
     const made = { material: m, ready }
-    sharps.set(key, made)
+    hands.set(key, made)
     return made
   }
 
@@ -170,6 +154,6 @@ export function createAssets(renderer: WebGLRenderer) {
   const count = () => { mark = [done, jobs.length] }
   /** How many of the files asked for since `count` are in. */
   const percent = () => 100 * (done - mark[0]) / Math.max(1, jobs.length - mark[1])
-  return { material, sharp, own, tint, model, ready, count, percent }
+  return { material, held, own, tint, model, ready, count, percent }
 }
 export type Assets = ReturnType<typeof createAssets>

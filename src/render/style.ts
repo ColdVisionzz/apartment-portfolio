@@ -67,7 +67,7 @@ const toys = (away: number, up: number, along: number, p: Partial<Pose>) => pose
 const shelf = (away: number, along: number) => toys(away, .05, along, { fov: 28, shift: .01 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
 /** The CV slides out of the slot before it comes to the hand: the share of the way that takes, metres, and seconds for all of the way. */
 export const OUT = .35, SLIDE = { far: .078, time: .8 }
-export const HELD = { fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
+export const HELD = { /** The size of the pixels of what is held, in the room's pixels. */ pixels: 1, fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }

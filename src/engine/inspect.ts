@@ -1,4 +1,4 @@
-import { AmbientLight, Box3, DirectionalLight, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type BufferAttribute, type Material, type Object3D, type WebGLRenderer } from 'three'
+import { AmbientLight, Box3, Color, DirectionalLight, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector2, Vector3, type BufferAttribute, type Light, type Material, type Object3D } from 'three'
 import { HELD, LOW, OUT, SLIDE } from '../render/style'
 import type { Assets } from './assets'
 import { bounds } from './pick'
@@ -6,19 +6,21 @@ import { bounds } from './pick'
 const { lerp } = MathUtils, smooth = (t: number) => t * t * (3 - 2 * t)
 const FINGER = 22, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), rad = Math.PI / 180
 
-/** Holding an object. Drawn in its own pass at full resolution, on top of the finished room. Shared by everything that can be held.
+/** Holding an object. Drawn in the room's own pixels, on top of the dimmed room. Shared by everything that can be held.
  *  `beside`: its text stands to the right of it, so it has the left half to itself. */
-export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boolean, beside: () => boolean) {
+export function createInspect(assets: Assets, calm: boolean, beside: () => boolean) {
   const scene = new Scene(), camera = new PerspectiveCamera(HELD.fov, 1, .02, 20)
-  const key = new DirectionalLight('#fffaf0', HELD.key * Math.PI); key.position.set(-.5, .8, 1.5)
-  scene.add(new AmbientLight('#fffaf0', HELD.ambient * Math.PI), key)
+  /** The hand's light, in the order of the room's: from everywhere, from one side, and the lamp in the ceiling, which doesn't reach. */
+  const HAND = ([[HELD.ambient, 0, 0, 1], [HELD.key, -.5, .8, 1.5], [0, 0, 1, 0]] as const).map(([power, ...from]) => ({ color: new Color('#fffaf0'), power: power * Math.PI, from: new Vector3(...from).normalize() }))
+  const lights = [new AmbientLight(), new DirectionalLight(), new DirectionalLight()], tone = new Color()
+  scene.add(...lights)
 
   let source: Object3D | null = null, folds: Mesh[] = [], pivot: Object3D | null = null
   let lift = 0, goal = 0, zoom = 1, reset = false, done: (() => void) | null = null
   const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), centre = new Vector3(), points: Vector3[] = [], p = new Vector3(), ray = new Raycaster()
 
   /** From where: the thing itself and the camera of the room. `size` is how much larger it stands there than it is held. */
-  let from: { object: Object3D; main: PerspectiveCamera } | null = null
+  let from: { object: Object3D; main: PerspectiveCamera; lights: Light[] } | null = null
   const start = { pos: new Vector3(), q: new Quaternion(), size: new Vector3() }, m = new Matrix4(), way = new Vector3(), hand = new Vector3(), ONE = new Vector3(1, 1, 1)
   /** What hides it while it is still inside something, drawn without colour. */
   let mouth: [Object3D, Object3D][] = []
@@ -76,7 +78,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       const copy = object.clone(), box = new Box3()
       copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0)
       const ready: Promise<void>[] = []
-      copy.traverse(o => { if (!(o instanceof Mesh)) return; const swap = (m: Material) => { const s = assets.sharp(m); ready.push(s.ready); return s.material }; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material) })
+      copy.traverse(o => { if (!(o instanceof Mesh)) return; const swap = (m: Material) => { const s = assets.held(m); ready.push(s.ready); return s.material }; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material) })
       folds = []; copy.traverse(o => { if (o instanceof Mesh && o.morphTargetInfluences?.length) folds.push(o) })
       // Three counts a folded shape in with the open one, so an unfolding page is measured by its own points.
       if (folds.length) { box.makeEmpty(); for (const f of folds) box.union(new Box3().setFromBufferAttribute(f.geometry.attributes.position as BufferAttribute)) } else box.setFromObject(copy)
@@ -87,7 +89,8 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       copy.updateMatrixWorld()
       copy.traverse(o => { const at = o instanceof Mesh && o.geometry.attributes.position; if (at) for (let i = 0; i < at.count; i++) { const v = new Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld), id = v.toArray().map(n => n.toFixed(3)).join(); if (!seen.has(id)) { seen.add(id); points.push(v) } } })
 
-      from = { object, main }
+      let root = stands; while (root.parent) root = root.parent
+      from = { object, main, lights: root.children.filter((o): o is Light => 'isLight' in o) }
       mouth = ((stands.userData.mouth ?? []) as Object3D[]).map(o => { const c = o.clone(false) as Mesh; c.material = unseen; c.matrixAutoUpdate = false; c.renderOrder = -1; scene.add(c); return [o, c] })
       turn.identity(); speed.x = speed.y = 0; zoom = 1; goal = 1; lift = calm ? 1 : 0; reset = false
       stands.visible = false
@@ -113,8 +116,9 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       }
       return busy
     },
-    render(aspect: number) {
-      if (!pivot || !from) return
+    /** What to draw for this moment. */
+    ready(aspect: number) {
+      if (!pivot || !from) return null
       camera.aspect = aspect
       if (beside()) camera.setViewOffset(aspect, 1, aspect * .25, 0, aspect, 1); else camera.clearViewOffset() // to the middle of the left half
       camera.updateProjectionMatrix(); place()
@@ -126,7 +130,14 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       // And straight across the screen. In a straight line through the room it would dip towards the floor on the way.
       const at = pivot.position
       at.x = (lerp(a.x, b.x, t) + lens[8]) * -at.z / lens[0]; at.y = (lerp(a.y, b.y, t) + lens[9]) * -at.z / lens[5]
-      renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
+      // The room's light where it stands, the hand's own light in the hand.
+      const near = MathUtils.smoothstep(t, 0, .7), turned = new Quaternion().setFromRotationMatrix(from.main.matrixWorldInverse)
+      for (const [i, l] of lights.entries()) {
+        const there = from.lights[i], here = HAND[i]
+        l.color.copy(there.color).multiplyScalar(there.intensity * (1 - near)).add(tone.copy(here.color).multiplyScalar(here.power * near)); l.intensity = 1
+        if (i) l.position.copy(there.position).normalize().applyQuaternion(turned).lerp(here.from, near)
+      }
+      return { scene, camera }
     },
     /** Whether it lies at (x, y) in CSS px, or a fingertip beside it. */
     hit(x: number, y: number, w: number, h: number, touch: boolean) {
