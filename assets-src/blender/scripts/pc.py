@@ -2,7 +2,7 @@
 In the room the origin is at (1.76, .73, .25), turned -20 degrees, so place() takes room coordinates and squares the rest up with the desk."""
 W, H = .96, 1.06*432/271; W0 = .96
 at = lambda x, y: (x/W, 1-y/H)
-fine = lambda x, y: (x*512/246, 1-(271+y*512)/432)      # the sheet under the rest, at twice the detail: front, note, darkness
+fine = lambda x, y: (x*512/246, 1-(271+y*512)/432)      # the sheet under the rest, at twice the detail: front, darkness
 cl = lambda v, a, b: min(max(v,a),b)
 clear(); root = empty('pc_root')
 def place(x, y, z, turn=0):
@@ -99,20 +99,13 @@ for i,(a,b2) in enumerate(zip(RR, RR[1:])): loft(O, a, b2, 'pc', True, (.7,1,1)[
 O.face(RR[-1], None, 'pc', True)
 cable(O, [(0,.046,.010),(.003,.075,.004),(-.02,.13,.003),(-.012,.24,.003),(-.05,.36,.003),(-.06,.49,.003)])
 p2, r2 = place(2.056, .73, .535, 9); mou = O.make('mouse', root, (0,0,0)); mou.location = p2; mou.rotation_euler = r2
-# the note: glued along its top, half of it over the edge of the front, its foot curling out
-N = Mesh(); nw = .076; us, vs_ = (0,.5,1), (0,.25,.55,1); t = math.radians(4)
-def npt(u, v, back=0):
-    x, z = (u-.5)*nw, (v-1)*nw; y = -.0012-.014*(1-v)**2*(.6+.8*u)+back; return V((.176+x*math.cos(t)+z*math.sin(t), F+y, .335-x*math.sin(t)+z*math.cos(t)))
-N.grid([[npt(u,v) for u in us] for v in vs_], [[fine(.3668+u*.0764, .0782-v*.0764) for u in us] for v in vs_], 'pc')
-N.grid([[npt(u,v,.0004) for u in us[::-1]] for v in vs_], [[fine(.370+u*.06,.012-v*.008) for u in us] for v in vs_], 'pc', True, .8)
-note = N.make('note', root)
 lean = Matrix.Rotation(math.radians(-2), 4, 'X')
-for ob in (mon, scr, note):   # tips the head, not the foot
+for ob in (mon, scr):   # tips the head, not the foot
     for v in ob.data.vertices:
         w = v.co + ob.location
         if w.z > .045: v.co = lean @ (w-V((0,0,.05))) + V((0,0,.05)) - ob.location
-all_ = [mon, scr, tow, key, mou, note]
+all_ = [mon, scr, tow, key, mou]
 for ob in (mon, tow, mou): sharpen(ob, 32)
-ao([mon,scr,note,key,mou], dist=.14, low=.38, floor=0, lows=dict(screen=.75, keyboard=.5)); ao([tow], dist=.2, low=.4, floor=-.73)
+ao([mon,scr,key,mou], dist=.14, low=.38, floor=0, lows=dict(screen=.75, keyboard=.5)); ao([tow], dist=.2, low=.4, floor=-.73)
 result = dict(tris=tris(), total=sum(tris().values()), glass=[tuple(round(c,4) for c in scr.matrix_world@scr.data.vertices[i].co) for i in (0,5,30,35)]); assert result['total'] <= 2000, result
 export('pc')
