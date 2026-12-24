@@ -1,5 +1,7 @@
-PLACEHOLDER. Rustam, replace this text. The file is src/content/greeting.txt. Nobody has written your greeting yet, so this is all filler. Aim for 100 to 150 words, in a few short paragraphs.
+Hi, my name is Rustam. I build things for the web, and right now I do it at Proposales as a Full-Stack Engineer.
 
-Filler sentence number one. Filler sentence number two is slightly longer. Filler sentence number three says nothing at all, on purpose.
+A coworker of mine had a cool personal website. I wanted one too, but my attention span was too short for static pages, so I made an interactive apartment instead. Growing up in the outskirts of Stockholm my childhood home was a lot like this. The wallpaper was beige instead of green and things were a little less dirty, but the idea still stands.
 
-The real text should stop in the middle of a sentence, as if somebody got up and left the desk, with the cursor after the last word. This placeholder does the same. Filler sentence four is very short, too. The last filler sentence stops right in the middle of
+When I'm not working, I'm making visualizers, ricing my setup or hanging out with my girlfriend <3.
+
+Play around. If you want to tell me something, there is a mailbox on the front door. And check out the secret behind
