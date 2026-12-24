@@ -1,0 +1,6 @@
+# Only what the Dockerfile copies, so no secret can end up in the image.
+*
+!package.json
+!package-lock.json
+!server
+!dist

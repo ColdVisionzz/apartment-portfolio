@@ -1,0 +1,25 @@
+# Runs the site behind Caddy, which reaches it as portfolio:4173 on the network "edge". No port is opened on the host:
+# TRUST_PROXY is only safe while nobody can get past Caddy.
+services:
+  portfolio:
+    image: portfolio:live
+    pull_policy: never
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "4173"
+      TRUST_PROXY: "1"
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    pids_limit: 100
+    oom_score_adj: 500
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+networks:
+  edge:
+    external: true
