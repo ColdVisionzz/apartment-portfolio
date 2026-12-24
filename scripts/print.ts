@@ -1,7 +1,7 @@
 // npm run print: renders assets-src/print/<name>.html to public/textures/print/<name>.png.
 import { chromium } from '@playwright/test'
 import sharp, { type Sharp } from 'sharp'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { createServer } from 'vite'
 
 // Width and height of the page in its own units, and how many pixels each unit gets. The atlases are in DECISIONS.md.
@@ -18,7 +18,6 @@ const sheets: Record<string, Sheet> = {
   diplomas: { size: [2048, 2048], scale: 1 },
   figurines: { size: [1024, 1304], scale: 2, small: 512, quality: 92 },
   flyer: { size: [390, 400], scale: 1.6, quality: 80 },
-  flyer_cv: { size: [420, 512], scale: 1.6, quality: 80 },
   noticeboard: { size: [512, 524], scale: 2, quality: 55 },
 }
 const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey
@@ -63,6 +62,12 @@ async function carton(shot: Buffer) {
 }
 
 mkdirSync(out, { recursive: true })
+// Rustam's finished picture, only made smaller. Nothing hidden in the file comes along.
+const AD = 'assets-raw/feedback/newspaper-ad.png'
+if ((!only.length || only.includes('ad')) && existsSync(AD)) {
+  const { width, height, size } = await sharp(AD).resize(900, null, { kernel: 'lanczos3' }).webp({ quality: 90, alphaQuality: 100, effort: 6 }).toFile(`${out}/ad.webp`)
+  console.log(`${out}/ad.webp ${width}x${height} ${Math.round(size / 1024)} KB`)
+}
 // The sheets import src/content, so the site's own server hands them out.
 const server = await createServer({ configFile: false, logLevel: 'error', cacheDir: 'node_modules/.vite-print', server: { port: 5199, hmr: false } })
 await server.listen()

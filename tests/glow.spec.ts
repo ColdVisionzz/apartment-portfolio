@@ -10,12 +10,12 @@ const go = async (page: Page, view: string) => { await page.evaluate(v => { loca
 const n = (id: string, count: number) => Array.from({ length: count }, (_, i) => `${id}_${i + 1}`)
 /** What may light up, in each view. Everything else in the room never does. */
 const LIT: Record<string, string[]> = {
-  door: ['cv', 'slot', 'handle', 'light', 'noticeboard', 'flyer'], noticeboard: ['flyer'], hub: ['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
+  door: ['cv', 'slot', 'handle', 'light', 'noticeboard', 'ad'], noticeboard: ['ad'], hub: ['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'], cereal: ['cereal'], pc: [], bookshelf: n('book', 4),
   figurines: n('figurine', 4), tv: ['button_up', 'button_down'], diplomas: n('frame', 9), window: [], calendar: ['page'],
 }
 /** Which of them a thing in the scene belongs to, by the names of itself and what it is part of. */
 const OWNER: Record<string, Record<string, string>> = {
-  door: { cv: 'cv', slot: 'slot', flap_slot: 'slot', sticker: 'slot', handle: 'handle', 'prop:light_button': 'light', 'prop:noticeboard': 'noticeboard', cv_flyer: 'flyer' }, noticeboard: { cv_flyer: 'flyer' },
+  door: { cv: 'cv', slot: 'slot', flap_slot: 'slot', sticker: 'slot', handle: 'handle', 'prop:light_button': 'light', 'prop:noticeboard': 'noticeboard', cv_ad: 'ad' }, noticeboard: { cv_ad: 'ad' },
   hub: { 'prop:bookcase': 'bookshelf', ...Object.fromEntries(n('prop:book', 4).map(b => [b, 'bookshelf'])), 'prop:frames': 'diplomas', window: 'window', pane: 'window', 'prop:calendar': 'calendar', 'prop:cereal': 'cereal', 'prop:pc': 'pc', 'prop:shelf': 'figurines', ...Object.fromEntries(n('prop:figurine', 4).map(b => [b, 'figurines'])), 'prop:tv': 'tv', 'prop:tv_stand': 'tv' },
   cereal: { 'prop:cereal': 'cereal' }, pc: {}, bookshelf: Object.fromEntries(n('book', 4).map(b => [`prop:${b}`, b])), figurines: Object.fromEntries(n('figurine', 4).map(b => [`prop:${b}`, b])),
   tv: { button_up: 'button_up', button_down: 'button_down' }, diplomas: Object.fromEntries(n('frame', 9).map(f => [f, f])), window: {}, calendar: { 'prop:calendar': 'page' },

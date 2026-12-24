@@ -102,7 +102,7 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
   const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => [...meshes(scene, s), ...meshes(scene, s, s.tint)].forEach(a.own))
   const stairwell = async (): Promise<Record<HallView, StageView>> => {
     const scene = await buildStairwell(a), light = at(DOOR, now, false)
-    const paper: Spot = { ...call('flyer'), meshes: ['cv_flyer'], href: '/cv', does: 'link' }
+    const paper: Spot = { ...call('ad'), meshes: ['cv_ad'], href: '/cv', does: 'link' }
     const door: StageView = {
       id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera, own: () => own(scene, door.spots),
       spots: [

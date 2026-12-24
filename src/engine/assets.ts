@@ -23,7 +23,7 @@ const SURFACES: Record<string, Surface> = {
   cereal: { file: 'cereal-small', print: true, sharp: 'cereal' },
   book_1: { file: 'book_1-small', print: true, sharp: 'book_1' }, book_2: { file: 'book_2-small', print: true, sharp: 'book_2' }, book_3: { file: 'book_3-small', print: true, sharp: 'book_3' }, book_4: { file: 'book_4-small', print: true, sharp: 'book_4' },
   print_figurines: { file: 'figurines-small', print: true, sharp: 'figurines' }, print_diplomas: { file: 'diplomas', print: true },
-  noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true }, print_flyer_cv: { file: 'flyer_cv', print: true },
+  noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true }, print_ad: { file: 'ad.webp', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
   print_cv_page: { file: 'cv_page-small', print: true, sharp: 'cv_page' }, print_cv_back: { file: 'cv_back', print: true, sharp: 'cv_back' },
 }
@@ -57,6 +57,12 @@ function lightable(m: Lit) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINT}`).replace('#include <opaque_fragment>', 'outgoingLight = tinted(outgoingLight, 1.);\n#include <opaque_fragment>')
     if (m instanceof MeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>')
   }
+  // The newspaper ad only gets brighter, so its black stays black and its red stays red.
+  if (m.name === 'print_ad') {
+    const usual = m.onBeforeCompile
+    m.onBeforeCompile = (s, r) => { usual.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('tinted(outgoingLight, 1.)', 'outgoingLight * (1. + .55 * tint.a * tint.rgb)') }
+    m.customProgramCacheKey = () => 'print_ad'
+  }
   return m
 }
 const tints = new WeakMap<Material, { value: Vector4 }>()
@@ -81,10 +87,11 @@ export function createAssets(renderer: WebGLRenderer) {
     const key = `${name}|${vertexColors}`, hit = cache.get(key)
     if (hit) return hit
     const s = SURFACES[name], wear = name.startsWith('wear-')
-    const m: Lit = SHINY.includes(name) ? new MeshStandardMaterial({ name, vertexColors, roughness: GLOSS.roughness, envMap: reflection ??= mirror(renderer), envMapIntensity: GLOSS.shine }) : new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border', 'print_flyer_cv'].includes(name) ? DoubleSide : 0 })
+    const m: Lit = SHINY.includes(name) ? new MeshStandardMaterial({ name, vertexColors, roughness: GLOSS.roughness, envMap: reflection ??= mirror(renderer), envMapIntensity: GLOSS.shine }) : new MeshLambertMaterial({ name, vertexColors, side: ['cereal', 'chair', 'print_cv', 'mat', 'mat_border', 'print_ad'].includes(name) ? DoubleSide : 0 })
     lightable(m)
     if (wear) { m.visible = false; m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 }
     if (GLOWS[name]) m.color.set('#0c0e0b')
+    if (name === 'print_ad') { m.transparent = true; m.alphaTest = .02 } // its torn edge
     cache.set(key, m)
     if (['gloss', 'screen_pc', 'screen_tv', 'book', 'print_calendar'].includes(name)) return m // colours from the model; the room puts its own pictures on the others
     if (!s) { console.warn(`No texture for material "${name}"`); return m }

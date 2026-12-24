@@ -3,10 +3,10 @@ import { DECAL } from '../render/pipeline'
 import { LEAF, ROOM } from '../render/style'
 
 const FINE = 5 // the layer of what is drawn once more at full resolution
-/** What the last pass of the room picture does to colours, for ordinary materials: greyer, and soft where it is bright. */
+/** What the last pass of the room picture does to colours, for ordinary materials: greyer, soft where it is bright, and dimmed. */
 ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', /* glsl */`vec3 CustomToneMapping( vec3 c ) {
   c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), ${ROOM.fade.toFixed(3)});
-  return mix(c, .7 + .3 * (1. - exp(-(c - .7) / .3)), step(.7, c));
+  return toneMappingExposure * mix(c, .7 + .3 * (1. - exp(-(c - .7) / .3)), step(.7, c));
 }`)
 
 /** The calendar's paper: what is on it, the page that turns, and the full resolution it gets when you stand in front of it, so the pen can be read. */
@@ -61,9 +61,9 @@ export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
     /** For tests: what hangs there, and whether its page is on the move. */
     picture: () => sheet.map.image as HTMLCanvasElement, turning: () => !!turning,
     /** Draws the calendar, or another paper thing on a wall, again over the room picture, in the screen's own pixels. Nothing ever stands in front of it. */
-    sharp(scene: Scene, camera: PerspectiveCamera, names: string[]) {
+    sharp(scene: Scene, camera: PerspectiveCamera, names: string[], dim = 1) {
       for (const n of names) scene.getObjectByName(n)?.traverse(o => o.layers.enable(FINE)); scene.traverse(o => { if ('isLight' in o) o.layers.enable(FINE) }); camera.layers.set(FINE)
-      renderer.toneMapping = CustomToneMapping
+      renderer.toneMapping = CustomToneMapping; renderer.toneMappingExposure = dim // as dark as the room behind something held
       renderer.setRenderTarget(null); renderer.clearDepth(); renderer.render(scene, camera)
       renderer.toneMapping = NoToneMapping
     },

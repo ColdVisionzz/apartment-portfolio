@@ -89,7 +89,7 @@ if (flag('edges')) {
   const list: Shot[] = [
     ...all.flatMap(v => sizes.flatMap(size => ['day', 'night'].map(t => ({ name: `${v}-${t}`, v, query: `time=${t}`, size })))),
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
-    ...['slot', 'handle', 'light', 'noticeboard', 'flyer'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
+    ...['slot', 'handle', 'light', 'noticeboard', 'ad'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
     ...['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
     ...[['hub', 'left', 0], ['hub', 'window', 1], ['hub', 'right', 3], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts at the desk, the others at the left
     ...all.map(v => ({ name: `${v}-day`, v, query: 'time=day', size: lying })),

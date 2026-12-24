@@ -937,15 +937,15 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the n
   await expect(page.locator('.hud')).not.toContainText('New here?')
 })
 
-for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the flyer at ${width}x${height}: hangs half below the noticeboard on the wall, and one press on it opens /cv`, async ({ page }) => {
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the newspaper ad at ${width}x${height}: hangs mostly below the noticeboard on the wall, and one press on it opens /cv`, async ({ page }) => {
   await page.setViewportSize({ width, height })
   await open(page, '/?still=1')
-  const [paper, board, door] = await page.evaluate(() => ['cv_flyer', 'prop:noticeboard', 'door'].map(n => window.__STAGE!.outline(n)!)), foot = board.y + board.height
+  const [paper, board, door] = await page.evaluate(() => ['cv_ad', 'prop:noticeboard', 'door'].map(n => window.__STAGE!.outline(n)!)), foot = board.y + board.height
   expect(paper.x).toBeGreaterThanOrEqual(0); expect(paper.x + paper.width).toBeLessThan(door.x)
   expect(paper.y).toBeLessThan(foot); expect(paper.y + paper.height).toBeGreaterThan(foot + paper.height / 2); expect(paper.y + paper.height).toBeLessThan(height)
   const at = { x: paper.x + paper.width / 2, y: paper.y + paper.height / 2 }
   await page.mouse.move(at.x, at.y)
-  await expect(word(page)).toHaveText('Flyer (Plain CV)')
+  await expect(word(page)).toHaveText('Newspaper Ad (Plain CV)')
   await page.mouse.click(at.x, at.y)
   await expect(page).toHaveURL(/\/cv/)
   await expect(page.getByRole('heading', { name: 'Experience' })).toBeVisible()

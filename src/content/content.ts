@@ -95,7 +95,7 @@ const numbered = <P extends string, N extends string>(prefix: P, _: N, list: str
 
 /** Names of the things that light up, shown small at the bottom of the screen. */
 export const names = {
-  cv: 'Paper', slot: 'Letter Slot', handle: 'Door', light: 'Light', noticeboard: 'Noticeboard', flyer: 'Flyer', note: 'Write a note',
+  cv: 'Paper', slot: 'Letter Slot', handle: 'Door', light: 'Light', noticeboard: 'Noticeboard', ad: 'Newspaper Ad', note: 'Write a note',
   pc: 'Computer', cereal: 'Cereal Box', bookshelf: 'Bookshelf', figurines: 'Figurines', tv: 'TV', diplomas: 'Diplomas', window: 'Window', calendar: 'Calendar',
   page: 'Turn the page', page_back: 'Turn back',
   button_up: 'Channel up', button_down: 'Channel down',
@@ -106,7 +106,7 @@ export const names = {
 
 /** What each thing is for: the second line, in parentheses. A diploma, a button on the TV, the calendar's page and the note have none. */
 export const purposes: Partial<Record<keyof typeof names, string>> = {
-  cv: '(CV)', slot: '(Leave a Note)', handle: '(Come In)', light: '(On and Off)', noticeboard: '(How This Works)', flyer: '(Plain CV)',
+  cv: '(CV)', slot: '(Leave a Note)', handle: '(Come In)', light: '(On and Off)', noticeboard: '(How This Works)', ad: '(Plain CV)',
   pc: '(About Me, CV and Blog)', cereal: '(How I Work)', bookshelf: '(Experience)', figurines: '(Projects)', tv: '(Personal Art)', diplomas: '(Skills and Education)', window: '(Stockholm Right Now)', calendar: '(GitHub Activity)',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => `(${years(j)})`)),
   ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => `(${p.what})`)),
@@ -149,9 +149,9 @@ export const cereal = {
   ],
 }
 
-/** What hangs on the noticeboard, for screen readers. The prints are `flyer_cv.html`, `flyer.html` and `noticeboard.html` in `assets-src/print/`. */
+/** What hangs on the noticeboard, for screen readers. The prints are `ad.webp`, a finished picture from Rustam, and `flyer.html` and `noticeboard.html` in `assets-src/print/`. */
 export const notes = [
-  'In a hurry? Just read my CV. Along the bottom there are strips to tear off. Two are gone.',
+  'An advertisement torn out of a newspaper: In a hurry? Grab my CV. CV has a red ring round it. Full-stack engineer, Stockholm. House-trained. Works well with agents and people. One page, no stairs. Press here.',
   'New here? Press things. Stand still for a second and they light up.',
   'Tvättstugan. Almost every slot is taken by the third floor. Someone has added: Vad tvättar ni?',
   'En pizzakartong är inte glas. Inte färgat. Inte ofärgat. / En som sorterar. Underneath, in another pen: Vilken pizza?',

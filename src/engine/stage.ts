@@ -12,7 +12,7 @@ import { RATTLES } from '../render/sound-style'
 import { bounds, corners, flat, meshes, pick, screenBox, under as names } from './pick'
 import { createSound } from './sound'
 
-const FINE: Partial<Record<ViewId, string[]>> = { calendar: ['prop:calendar'], noticeboard: ['prop:noticeboard', 'cv_flyer'] } // what is read there, drawn in the screen's own pixels
+const FINE: Partial<Record<ViewId, string[]>> = { calendar: ['prop:calendar'], noticeboard: ['prop:noticeboard', 'cv_ad'], door: ['cv_ad'] } // what is read there, drawn in the screen's own pixels
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
 const TAP = 350 // ms a press on a held thing may last and still be a tap
@@ -139,7 +139,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     if (intro) pipe.room(home!.scene, camera, lerp(view.fade, home!.fade, walked(intro.t)), 1, view.scene, ROOM.doorway)
     else pipe.room(view.scene, camera, view.fade, 1 - inspect.lifted * (1 - HELD.dim))
     if (reading) { const glass = view.scene.getObjectByName('screen_pc'); if (glass) pipe.sharp(view.scene, camera, glass, screen) }
-    if (fine) leaf.sharp(view.scene, camera, fine)
+    if (fine && !intro) leaf.sharp(view.scene, camera, fine, 1 - inspect.lifted * (1 - HELD.dim))
     inspect.render(W / H)
     window.__STATS = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }
     dirty = false

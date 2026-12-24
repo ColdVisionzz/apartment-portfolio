@@ -43,7 +43,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     // Exactly where it is in the room, as the room's camera sees it.
     m.multiplyMatrices(from.main.matrixWorldInverse, from.object.matrixWorld).decompose(start.pos, start.q, start.size)
     start.size.divide(from.object.scale); start.pos.copy(centre).divide(from.object.scale).applyMatrix4(m)
-    if (folds.length) { const s = lift / OUT; start.pos.addScaledVector(way.set(0, -.17, 1).transformDirection(m), SLIDE.far * (s < 1 ? s * s : 2 * s - 1)) }
+    if (folds.length) { const s = lift / OUT; start.pos.addScaledVector(way.set(0, -.17, 1).transformDirection(m), SLIDE.far * (s < 1 ? s * s : 1 + (1 - Math.exp(6 - 6 * s)) / 3)) }
     for (const [o, copy] of mouth) { copy.visible = lift < OUT; copy.matrix.multiplyMatrices(from.main.matrixWorldInverse, o.matrixWorld) }
     pivot.scale.lerpVectors(start.size, ONE, t)
     pivot.position.lerpVectors(start.pos, hand.set(0, rise * 2 * half * away, -away), t)
