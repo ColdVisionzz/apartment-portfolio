@@ -348,8 +348,8 @@ const INK = hex('#14110d'), DUST = hex('#8f8772'), RUST = hex('#7a4526')
 /** Letters on the texel grid: nothing else survives at 256 px per metre. */
 const GLYPHS: Record<string, string[]> = {
   N: ['1000001', '1100001', '1110001', '1011001', '1001101', '1000111', '1000011', '1000001'], O: ['01110', '11011', '10001', '10001', '10001', '10001', '11011', '01110'], R: ['11110', '10011', '10001', '10011', '11110', '10110', '10011', '10001'], D: ['11110', '10011', '10001', '10001', '10001', '10001', '10011', '11110'],
+  C: ['01110', '11001', '10000', '10000', '10000', '10000', '11001', '01110'], L: ['1000', '1000', '1000', '1000', '1000', '1000', '1000', '1111'],
   V: ['10001', '10001', '10001', '11011', '01010', '01010', '01110', '00100'], I: ['1', '1', '1', '1', '1', '1', '1', '1'], S: ['01110', '11001', '10000', '11100', '00111', '00001', '10011', '01110'],
-  n: ['00000', '11110', '10001', '10001', '10001'], e: ['0110', '1001', '1111', '1000', '0111'], j: ['001', '000', '001', '001', '001', '101', '010'],
 }
 /** Five texels high, for the 512 px per metre of the monitor's front. */
 const SMALL: Record<string, string[]> = { D: ['110', '101', '101', '101', '110'], A: ['010', '101', '111', '101', '101'], T: ['111', '010', '010', '010', '010'], O: ['010', '101', '101', '101', '010'], R: ['110', '101', '110', '101', '101'] }
@@ -377,7 +377,7 @@ async function tv() {
   img.paint(INK, (_, y) => clamp((y - .44) / .12) * .22, 0, 0, .68, .56)
   for (const x of [.0195, .6328]) for (let i = 0; i < 24; i++) { const y = .055 + i * 3 / NEAR; img.rect(x, y, .0275, 1 / NEAR, INK, .85); img.rect(x, y + 1 / NEAR, .0275, 1 / NEAR, hex('#5d5145'), .35) } // speaker slits
   img.rect(0, .4688, .68, 1 / NEAR, INK, .7); img.rect(0, .4727, .68, 1 / NEAR, hex('#6a5d50'), .5) // the joint above the strip
-  write(img, 'NORDVISION', .035, .4805, hex('#bdb39a'), .9, 0, 2)
+  write(img, 'COLDVISIONS', .035, .4805, hex('#bdb39a'), .9, 0, 2)
   img.rect(.335, .49, .155, .048, INK, .92); for (let i = 0; i < 4; i++) img.rect(.352 + i * .034, .503, .016, .012, hex('#4c4238'), .9) // behind the flap
   for (const [i, x] of [.513, .5475].entries()) { img.rect(x + .007, .4766, .0117, .0039, hex('#a39a84'), .75); if (!i) img.rect(x + .011, .4727, .0039, .0117, hex('#a39a84'), .75) }
   img.blotch(.634, .508, .05, .045, hex('#8a7b68'), .5, 3); img.rect(.5938, .5039, .0078, .0078, hex('#e2452c'), 1) // rubbed round the power button, and the standby light
@@ -420,7 +420,7 @@ async function tv() {
   await save(img, 'tv', 64)
 }
 
-/** Computer: monitor, tower, keyboard, mouse, note. Four batches of beige that aged apart. */
+/** Computer: monitor, tower, keyboard, mouse. Four batches of beige that aged apart. */
 async function pc() {
   const base = '#cbbf98', img = await atlas(.96, 1.06, base, 7, 6), r = rng(301), SUN = hex('#b3924f'), SEAM = hex('#5b5139'), LIGHT = hex('#e3dcc2')
   const seam = (x: number, y: number, w: number, h: number) => { img.rect(x, y, w, 1 / NEAR, SEAM, .8); img.rect(x, y + h, w, 1 / NEAR, SEAM, .8); img.rect(x, y, 1 / NEAR, h, SEAM, .8); img.rect(x + w, y, 1 / NEAR, h + 1 / NEAR, SEAM, .8) }
@@ -470,7 +470,7 @@ async function pc() {
   all.d.set(img.d); all.d.set(front.d, img.d.length)
   await save(all, 'pc', 96)
 }
-/** Monitor front .36 x .31 at (0, 0), note .08 x .08 at (.365, 0), darkness .11 x .11 at (.365, .09). `t` counts texels: small parts are drawn on the grid, where pc.py has them standing out. */
+/** Monitor front .36 x .31 at (0, 0), darkness .11 x .11 at (.365, .09). `t` counts texels: small parts are drawn on the grid, where pc.py has them standing out. */
 async function monitorFront(base: string, SUN: RGB, SEAM: RGB, LIGHT: RGB) {
   const ppm = 2 * NEAR, img = await surface('plastic', 246, 161, ppm, base, 6, 4), r = rng(301)
   const t = (x: number, y: number, w: number, h: number, c: RGB | string, a = 1) => img.rect(x / ppm, y / ppm, w / ppm, h / ppm, typeof c === 'string' ? hex(c) : c, a)
@@ -493,12 +493,6 @@ async function monitorFront(base: string, SUN: RGB, SEAM: RGB, LIGHT: RGB) {
   well(103, 138, 43, 12); for (let i = 0; i < 4; i++) { cap(106 + i * 10, 141, 7, 6, '#c3b78f', 1); t(108 + i * 10, 135, 3, 1, SEAM, .7); if (i % 2) t(109 + i * 10, 134, 1, 3, SEAM, .7) }
   t(149, 143, 2, 3, '#5fae4c'); t(149, 143, 1, 1, '#c4eba0'); t(149, 146, 2, 1, INK, .4); t(149, 142, 2, 1, INK, .35)
   well(153, 135, 18, 15); cap(156, 138, 12, 9, '#c3b78f', 1); img.blotch(162 / ppm, 143 / ppm, .009, .007, GRIME, .4, 45); t(162, 140, 1, 3, SEAM, .8); t(160, 141, 1, 3, SEAM, .7); t(164, 141, 1, 3, SEAM, .7); t(161, 144, 3, 1, SEAM, .7) // greasy, with the sign for power
-  // The note, in felt pen.
-  const N = .365, PEN = hex('#23283a'), pen = (...p: number[]) => { for (let i = 0; i + 3 < p.length; i += 2) img.line(N + p[i], p[i + 1], N + p[i + 2], p[i + 3], .0022, PEN, .92) }
-  img.rect(N, 0, .08, .08, hex('#cfc070'), 1, .05, 40); img.rect(N, 0, .08, .0156, hex('#b5a557'), .45); img.blotch(N + .07, .07, .02, .02, hex('#9c8a48'), .5, 41); img.line(N + .003, .052, N + .078, .047, .001, hex('#a8984e'), .6)
-  pen(.0145, .0255, .0155, .042); pen(.0155, .031, .020, .0265, .025, .027, .027, .031, .0275, .0425)
-  pen(.034, .0345, .0445, .0325, .043, .0275, .039, .026, .035, .029, .0335, .036, .036, .041, .041, .0425, .046, .040)
-  pen(.056, .0275, .0565, .046, .054, .0515, .050, .0525, .047, .050); pen(.0555, .0205, .0562, .0215)
   img.rect(.363, .088, .12, .12, hex('#2b271e'), 1, .1, 45)
   return img
 }
