@@ -37,18 +37,18 @@ const red = (page: Page, month: string, day: number) => page.evaluate(([lead, we
 // ---------- red days ----------
 // Written out by hand. Checked on 2026-12-23 against the list of Swedish public holidays at date.nager.at.
 const RED: Record<number, string> = {
-  2026: '01-01 01-06 04-03 04-05 04-06 05-01 05-14 05-24 06-06 06-19 06-20 10-31 12-24 12-25 12-26 12-31',
-  2027: '01-01 01-06 03-26 03-28 03-29 05-01 05-06 05-16 06-06 06-25 06-26 11-06 12-24 12-25 12-26 12-31',
-  2028: '01-01 01-06 04-14 04-16 04-17 05-01 05-25 06-04 06-06 06-23 06-24 11-04 12-24 12-25 12-26 12-31',
-  2029: '01-01 01-06 03-30 04-01 04-02 05-01 05-10 05-20 06-06 06-22 06-23 11-03 12-24 12-25 12-26 12-31',
-  2030: '01-01 01-06 04-19 04-21 04-22 05-01 05-30 06-06 06-09 06-21 06-22 11-02 12-24 12-25 12-26 12-31',
+  2026: '01-01 01-06 04-03 04-05 04-06 05-01 05-14 05-24 06-06 06-19 06-20 10-31 12-25 12-26',
+  2027: '01-01 01-06 03-26 03-28 03-29 05-01 05-06 05-16 06-06 06-25 06-26 11-06 12-25 12-26',
+  2028: '01-01 01-06 04-14 04-16 04-17 05-01 05-25 06-04 06-06 06-23 06-24 11-04 12-25 12-26',
+  2029: '01-01 01-06 03-30 04-01 04-02 05-01 05-10 05-20 06-06 06-22 06-23 11-03 12-25 12-26',
+  2030: '01-01 01-06 04-19 04-21 04-22 05-01 05-30 06-06 06-09 06-21 06-22 11-02 12-25 12-26',
 }
 for (const [year, days] of Object.entries(RED)) test(`the red days of ${year}`, () => expect([...holidays(Number(year))].sort()).toEqual(days.split(' ').map(d => `${year}-${d}`)))
 
 test('the painted page prints exactly the Sundays and the red days red', async ({ page }) => {
   let today = '2026-12-02'
   await answer(page, () => ({ today, days: [], state: 'none' }))
-  for (const [now, want] of [['2026-12-02', [6, 13, 20, 24, 25, 26, 27, 31]], ['2027-05-31', [1, 2, 6, 9, 16, 23, 30]]] as const) {
+  for (const [now, want] of [['2026-12-02', [6, 13, 20, 25, 26, 27]], ['2027-05-31', [1, 2, 6, 9, 16, 23, 30]]] as const) {
     today = now
     await open(page, `/?still=1&${now}#calendar`)
     const got = []; for (let d = 1; d <= 31; d++) if (await red(page, now.slice(0, 7), d) > 15) got.push(d)
@@ -274,4 +274,16 @@ test('no account name, token or GitHub address reaches the browser: not in the p
   expect(await page.content()).not.toMatch(secret)
   const files = (dir: string): string[] => readdirSync(dir).flatMap(f => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
   for (const f of files('dist').filter(f => /\.(js|css|html|json|map)$/.test(f))) expect(readFileSync(f, 'utf8'), f).not.toMatch(secret)
+})
+
+test('the ring is on today in Stockholm, and moves at midnight there while the page stays open', async ({ page }) => {
+  let today = '2026-12-24'
+  await page.clock.install({ time: new Date('2026-12-24T22:30:00Z') }) // half past eleven at night
+  await answer(page, () => days(today, '2026-11-01', () => 0))
+  await open(page, '/#calendar')
+  /** Blue ink along the upper edge of a day's square, where only the ring goes. */
+  const ring = (day: number) => { const at = day, x = 20 + at % 7 * 472 / 7, y = 340 + Math.floor(at / 7) * 322 / 5; return ink(page, x + 26, y - 4, 24, 14) }
+  await expect(sheet(page)).toContainText('Today is 24 December.'); expect(await ring(24)).toBeGreaterThan(10); expect(await ring(25)).toBe(0)
+  today = '2026-12-25'; await page.clock.runFor('31:00')
+  await expect(sheet(page)).toContainText('Today is 25 December.'); expect(await ring(25)).toBeGreaterThan(10); expect(await ring(24)).toBe(0)
 })

@@ -39,6 +39,10 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
  *  `dark` and `light` are how bright that colour is where the thing is black and where it is white, so its print and shading show through.
  *  `glass` is the share of all this that a lit screen or a window pane takes. */
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
+/** What is read, and how many times it is looked at across one of the room's pixels: its letters stay whole when they are shrunk that far. */
+export const PRINT = { looks: 4, on: ['cereal', 'book_1', 'book_2', 'book_3', 'book_4', 'print_calendar', 'print_cv', 'print_cv_page', 'print_noticeboard', 'print_flyer', 'print_ad', 'print_figurines'] }
+/** A print whose black has to be as black as on the flyer beside it: how light its own black ink is, as light from 0 to 1, and `dark` in `HIGHLIGHT` while it is lit. */
+export const INK: Record<string, { black: number; dark: number }> = { print_ad: { black: .018, dark: 0 } }
 /** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The flyer is read while it is lit.
  *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
 export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
@@ -67,7 +71,7 @@ const toys = (away: number, up: number, along: number, p: Partial<Pose>) => pose
 const shelf = (away: number, along: number) => toys(away, .05, along, { fov: 28, shift: .01 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
 /** The CV slides out of the slot before it comes to the hand: the share of the way that takes, metres, and seconds for all of the way. */
 export const OUT = .35, SLIDE = { far: .078, time: .8 }
-export const HELD = { /** The size of the pixels of what is held, in the room's pixels. */ pixels: 1, fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
+export const HELD = { /** The size of the pixels of what is held, in the room's pixels. Only the CV has smaller ones, so that it can be read. */ pixels: 1, cv: .5, fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }

@@ -137,7 +137,7 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
         l.color.copy(there.color).multiplyScalar(there.intensity * (1 - near)).add(tone.copy(here.color).multiplyScalar(here.power * near)); l.intensity = 1
         if (i) l.position.copy(there.position).normalize().applyQuaternion(turned).lerp(here.from, near)
       }
-      return { scene, camera }
+      return { scene, camera, pixels: folds.length && t > .5 ? HELD.cv : HELD.pixels } // `folds`: the CV. It changes halfway, while it moves the most
     },
     /** Whether it lies at (x, y) in CSS px, or a fingertip beside it. */
     hit(x: number, y: number, w: number, h: number, touch: boolean) {

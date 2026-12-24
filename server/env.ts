@@ -8,8 +8,8 @@ export function realApp(extra: { NODE_ENV?: string; FAKE_UPSTREAM?: string } = {
     for (const k of Object.keys(env)) if (k.startsWith('GITHUB_')) delete env[k] // the real ones stay out of it
     Object.assign(env, { DISCORD_WEBHOOK_URL: 'https://discord.invalid/', GITHUB_LOGINS: 'made-up-home, made-up-work', GITHUB_TOKEN: 'made-up-token' })
   }
-  // The pretend clock starts at the same moment every time, so the calendar in a picture is the same on any day.
-  const start = Date.now(), clock = fake ? () => Date.parse('2026-12-23T12:00:00Z') + Date.now() - start : Date.now
+  // The pretend clock starts at the same moment every time, so the calendar in a picture is the same on any day. FAKE_CLOCK=real keeps today's date, for trying the site out.
+  const start = Date.now(), clock = fake && env.FAKE_CLOCK !== 'real' ? () => Date.parse('2026-12-23T12:00:00Z') + Date.now() - start : Date.now
   return createApp({ fetch: fake ? pretend : fetch, clock, env, log: console.log, dist })
 }
 

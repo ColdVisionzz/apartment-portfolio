@@ -1,4 +1,5 @@
 import { CanvasTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, type Material, type Object3D, type Scene, type WebGLRenderer } from 'three'
+import { lightable } from '../engine/assets'
 import { DECAL } from '../render/pipeline'
 import { LEAF } from '../render/style'
 
@@ -12,7 +13,7 @@ export function createLeaf(renderer: WebGLRenderer, calm: boolean) {
   const sheet = picture(), over = picture()
   const { w, h, r, time } = LEAF, geometry = new PlaneGeometry(w, h, 1, 40), p = geometry.attributes.position, uv = geometry.attributes.uv
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
-  const front = new Mesh(geometry, new MeshLambertMaterial({ map: over.map })), rear = new Mesh(geometry, new MeshLambertMaterial({ color: LEAF.back, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+  const front = new Mesh(geometry, lightable(new MeshLambertMaterial({ name: 'print_calendar', map: over.map }))), rear = new Mesh(geometry, new MeshLambertMaterial({ color: LEAF.back, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
   front.add(rear); front.visible = false; front.traverse(o => { o.layers.set(DECAL) }) // never in the way of a finger
   let turning: { by: 1 | -1; at: number; then: () => void } | null = null, hung: Object3D | null = null
 

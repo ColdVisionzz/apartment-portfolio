@@ -11,11 +11,11 @@ function easter(y: number): [number, number] {
 /** The first Saturday from a day on. */
 const saturday = (y: number, m: number, d: number) => d + 6 - new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 
-/** Every day a Swedish calendar prints red though it may not be a Sunday, as YYYY-MM-DD: the public holidays, and the eves of Christmas, Midsummer and New Year. */
+/** Every day a Swedish calendar prints red though it may not be a Sunday, as YYYY-MM-DD: the public holidays and Midsummer's Eve. Christmas Eve and New Year's Eve are black. */
 export function holidays(y: number): Set<string> {
   const [m, d] = easter(y), midsummer = saturday(y, 6, 20)
   return new Set([
     date(y, 1, 1), date(y, 1, 6), date(y, m, d - 2), date(y, m, d), date(y, m, d + 1), date(y, 5, 1), date(y, m, d + 39), date(y, m, d + 49), date(y, 6, 6),
-    date(y, 6, midsummer - 1), date(y, 6, midsummer), date(y, 10, saturday(y, 10, 31)), date(y, 12, 24), date(y, 12, 25), date(y, 12, 26), date(y, 12, 31),
+    date(y, 6, midsummer - 1), date(y, 6, midsummer), date(y, 10, saturday(y, 10, 31)), date(y, 12, 25), date(y, 12, 26),
   ])
 }

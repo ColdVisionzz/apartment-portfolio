@@ -2,7 +2,7 @@ import {
   Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NearestMipmapLinearFilter,
   PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector4, type Material, type Object3D, type Texture, type WebGLRenderer,
 } from 'three'
-import { GLOSS, HIGHLIGHT, STRENGTH } from '../render/style'
+import { GLOSS, HIGHLIGHT, INK, PRINT, STRENGTH } from '../render/style'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Material name -> texture. `tile` is metres per repeat (1 UV unit = 1 m). No tile = unique 0..1 UVs.
@@ -47,14 +47,28 @@ export const TINT = /* glsl */`
   uniform vec4 tint;
   vec3 tinted(vec3 c, float much){ return mix(c, tint.rgb * mix(${HIGHLIGHT.dark.toFixed(3)}, ${HIGHLIGHT.light.toFixed(3)}, min(1., dot(c, vec3(.2126, .7152, .0722)))), tint.a * much * ${HIGHLIGHT.colour.toFixed(3)}) * (1. + ${HIGHLIGHT.lift.toFixed(3)} * tint.a * much); }
 `
-/** Every material can take a highlight. All are built the same way, so the first one costs no new shader. */
-function lightable(m: Lit) {
+/** Print is looked at PRINT.looks x PRINT.looks times inside each of the room's pixels, each look as fine as the space between two. One look through the usual
+ *  mipmaps takes in the neighbours too, and blurs small letters. The looks are averaged as the eye sees them, not as light, which would turn thin black strokes grey. */
+const LOOKS = /* glsl */`
+  #ifdef USE_MAP
+    vec2 across = dFdx(vMapUv), down = dFdy(vMapUv); vec4 seen = vec4(0.);
+    for (int i = 0; i < ${PRINT.looks}; i++) for (int j = 0; j < ${PRINT.looks}; j++) {
+      vec4 t = texture2D(map, vMapUv + across * ((float(i) + .5) / ${PRINT.looks}. - .5) + down * ((float(j) + .5) / ${PRINT.looks}. - .5), ${(-Math.log2(PRINT.looks)).toFixed(3)});
+      seen += vec4(sqrt(t.rgb) * t.a, t.a);
+    }
+    vec3 ink = seen.rgb / max(seen.a, .001); diffuseColor *= vec4(max(ink * ink - BLACK, 0.) / (1. - BLACK), seen.a / ${PRINT.looks ** 2}.);
+  #endif`
+/** Every material can take a highlight. All are built the same way, so the first one costs no new shader; what is read has one more. */
+export function lightable(m: Lit) {
   const tint = { value: new Vector4(0, 0, 0, 0) } // without the numbers its strength would be 1
+  const print = PRINT.on.includes(m.name), ink = INK[m.name] ?? { black: 0, dark: HIGHLIGHT.dark }
   tints.set(m, tint)
+  m.customProgramCacheKey = () => `${print} ${ink.black} ${ink.dark}`
   // Three lets the even light of the room shine back from smooth plastic as a haze, which turns black into grey. Only the picture in `mirror` may.
   m.onBeforeCompile = s => {
     s.uniforms.tint = tint
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINT}`).replace('#include <opaque_fragment>', 'outgoingLight = tinted(outgoingLight, 1.);\n#include <opaque_fragment>')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TINT.replace(`mix(${HIGHLIGHT.dark.toFixed(3)}`, `mix(${ink.dark.toFixed(3)}`)}`).replace('#include <opaque_fragment>', 'outgoingLight = tinted(outgoingLight, 1.);\n#include <opaque_fragment>')
+    if (print) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', LOOKS.replaceAll('BLACK', ink.black.toFixed(4)))
     if (m instanceof MeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.);\n#include <lights_fragment_maps>')
   }
   return m
@@ -122,7 +136,7 @@ export function createAssets(renderer: WebGLRenderer) {
     const m = lightable((from as Lit).clone()), file = SURFACES[from.name]?.held
     if (!GLOWS[from.name]) m.color.set('#fff') // the hand has its own light
     const ready = !file ? Promise.resolve() : texture(file, true).then(t => {
-      t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.anisotropy = maxAnisotropy
+      t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; if (!PRINT.on.includes(from.name)) t.anisotropy = maxAnisotropy
       t.needsUpdate = true; m.map = t; m.needsUpdate = true
     }, () => console.warn(`Missing held print "${file}"`))
     const made = { material: m, ready }

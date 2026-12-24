@@ -1,10 +1,10 @@
 import { HalfFloatType, Matrix4, NearestFilter, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import type { Screen } from '../world/screen'
-import { HELD, PIXELS } from './style'
+import { PIXELS } from './style'
 
-/** What is in the hand, or on its way there: a scene and a lens of its own. */
-export type Hand = { scene: Scene; camera: PerspectiveCamera }
+/** What is in the hand, or on its way there: a scene and a lens of its own, and the size of its pixels in the room's. */
+export type Hand = { scene: Scene; camera: PerspectiveCamera; pixels: number }
 
 /** How far it is from `p` along `d` to the walls of the room, in metres. */
 const depth = (p: Vector3, d: Vector3) => Math.min(...([['x', -2.3, 2.3], ['y', 0, 2.5], ['z', 0, 6]] as const).map(([k, a, b]) => (d[k] > 1e-6 ? (b - p[k]) / d[k] : d[k] < -1e-6 ? (a - p[k]) / d[k] : Infinity)))
@@ -18,7 +18,7 @@ const vertexShader = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec
 // sRGB, ordered dither, scanlines. Three skips its own sRGB step for render targets and raw ShaderMaterials.
 export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: boolean) {
   const room = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, stencilBuffer: true })
-  // What is held gets a picture of its own, as coarse as the room's, so only the room behind it is dimmed. Its alpha says where it is.
+  // What is held gets a picture of its own, as coarse as the room's or a little finer, so only the room behind it is dimmed. Its alpha says where it is.
   const hand = new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter })
   const size = new Vector2()
   let scale = 1
@@ -26,7 +26,7 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
     depthTest: false, depthWrite: false,
     uniforms: {
       map: { value: room.texture }, scale: { value: 1 }, offset: { value: new Vector2() }, glue: { value: new Vector2() }, dim: { value: 1 }, fade: { value: 0 },
-      hand: { value: hand.texture }, holds: { value: false }, part: { value: HELD.pixels },
+      hand: { value: hand.texture }, holds: { value: false }, part: { value: 1 },
       levels: { value: 2 ** PIXELS.bits - 1 }, dither: { value: plain ? 0 : PIXELS.dither }, scan: { value: plain ? 0 : PIXELS.scanlines },
     },
     vertexShader,
@@ -37,8 +37,8 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
         vec2 px = floor((gl_FragCoord.xy + offset) / scale), grain = px - glue; // the grain moves with the picture
         vec3 c = texelFetch(map, ivec2(px), 0).rgb; float dark = dim;
         if (holds) {
-          vec2 at = floor((gl_FragCoord.xy + offset) / (scale * part)); vec4 h = texelFetch(hand, ivec2(at), 0);
-          if (h.a > 0.) { c = mix(c * dim, h.rgb / h.a, h.a); dark = 1.; if (part != 1.) grain = at - glue; }
+          vec2 at = floor((gl_FragCoord.xy + offset) / part); vec4 h = texelFetch(hand, ivec2(at), 0);
+          if (h.a > 0.) { c = mix(c * dim, h.rgb / h.a, h.a); dark = 1.; if (part != scale) grain = at - glue; }
         }
         c = mix(c, vec3(dot(c, vec3(.2126, .7152, .0722))), fade);
         c = mix(c, .7 + .3 * (1. - exp(-(c - .7) / .3)), step(.7, c)) * dark;
@@ -82,8 +82,11 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
     }
     finish.uniforms.holds.value = !!held
     if (held) { // the same crop as above, for a lens that isn't an ordinary one on its way
-      const e = held.camera.projectionMatrix.elements, [e0, e5, e8, e9] = [e[0], e[5], e[8], e[9]], sx = size.x / wide, sy = size.y / tall
-      e[0] *= sx; e[5] *= sy; e[8] = sx * e8 - ((size.x + 2 * x) / wide - 1); e[9] = sy * e9 - (1 - (size.y - 2 * (y - scale)) / tall)
+      const part = Math.max(1, Math.floor(scale * held.pixels)), nx = Math.ceil(wide / part), ny = Math.ceil(tall / part) // whole pixels of the screen
+      if (hand.width !== nx || hand.height !== ny) hand.setSize(nx, ny)
+      finish.uniforms.part.value = part
+      const e = held.camera.projectionMatrix.elements, [e0, e5, e8, e9] = [e[0], e[5], e[8], e[9]], sx = size.x / (nx * part), sy = size.y / (ny * part)
+      e[0] *= sx; e[5] *= sy; e[8] = sx * e8 - ((size.x + 2 * x) / (nx * part) - 1); e[9] = sy * e9 - ((size.y + 2 * y) / (ny * part) - 1)
       renderer.setRenderTarget(hand); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(held.scene, held.camera)
       e[0] = e0; e[5] = e5; e[8] = e8; e[9] = e9
     }
@@ -99,7 +102,6 @@ export function createPipeline(renderer: WebGLRenderer, plain: boolean, calm: bo
     resize(w: number, h: number, k: number) {
       scale = k; size.set(w * k, h * k)
       room.setSize(w + 1, h + 1) // one spare row and column, for the shift
-      hand.setSize(Math.round((w + 1) / HELD.pixels), Math.round((h + 1) / HELD.pixels))
       finish.uniforms.scale.value = k
     },
     /** `held` is drawn over the dimmed room, in the same pixels, dither, colours and lines. `front` is a second scene in front of the first, seen from `back` metres nearer its origin: the stairwell, while the door is open. */
