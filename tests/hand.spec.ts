@@ -89,6 +89,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
       await expect(leaflet(page)).toContainText(project.about)
       await expect(page.getByRole('button', { name: /^(Read|Close)$/ })).toHaveCount(0)
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(await leaflet(page).locator('.print').evaluate(e => e.scrollHeight - e.clientHeight), 'nothing of it is cut').toBeLessThanOrEqual(0)
       const text = (await leaflet(page).boundingBox())!
       expect(text.x).toBeGreaterThanOrEqual(width / 2); expect(text.x + text.width).toBeLessThanOrEqual(width); expect(text.y).toBeGreaterThanOrEqual(0); expect(text.y + text.height).toBeLessThanOrEqual(height)
       const b = (await held(page))!
@@ -111,7 +112,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
     }
   })
 
-  test('it turns freely while the text is scrolled, marked and followed, and a drag in the text never turns it', async ({ page }) => {
+  test('it turns freely while the text is marked and followed, and a drag in the text never turns it', async ({ page }) => {
     await open(page, '/?still=1&hold=figurine_1#figurines')
     const angle = async () => (await state(page)).angle, x = width / 4, y = height / 2
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 4 }); await page.mouse.up()
@@ -121,7 +122,6 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
     await page.mouse.move(p.x + 24, p.y + p.height / 2); await page.mouse.down(); await page.mouse.move(p.x + 200, p.y + p.height / 2, { steps: 5 }); await page.mouse.up()
     expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(5)
     await page.mouse.wheel(0, 200)
-    if (height < 500) await expect.poll(() => leaflet(page).locator('.print').evaluate(e => e.scrollTop)).toBeGreaterThan(20)
     expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_1')
     const [popup] = await Promise.all([page.waitForEvent('popup'), leaflet(page).getByRole('link', { name: 'Code' }).click()]); await popup.close()
     expect((await state(page)).held).toBe('figurine_1')

@@ -78,7 +78,7 @@ function facingGlass(o: Object3D): Framing {
 }
 function facingFrame(o: Object3D): Framing {
   const size = new Box3().setFromObject(o).getSize(new Vector3()), centre = new Box3().setFromObject(o).getCenter(new Vector3())
-  return facing(centre, new Vector3(1, 0, 0), size.z, size.y, FACE.frame)
+  return facing(centre, new Vector3(1, 0, 0), size.z, size.y, size.y < .2 ? { ...FACE.frame, landscape: FACE.small } : FACE.frame)
 }
 function facingBoard(o: Object3D): Framing {
   const box = new Box3().setFromObject(o), size = box.getSize(new Vector3())

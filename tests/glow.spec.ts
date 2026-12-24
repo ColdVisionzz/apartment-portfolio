@@ -190,7 +190,7 @@ for (const [w, h] of [[1440, 900], [1280, 800], [1037, 683], [412, 915], [390, 8
   const wide = box.width / w, tall = box.height / h
   if (w > h) { expect(tall).toBeGreaterThan(.84); expect(tall).toBeLessThan(.92) } // the box has depth: to the eye the set fills 80%
   else { expect(wide).toBeGreaterThan(.87); expect(wide).toBeLessThan(.94) }
-  expect(Math.abs(box.x + box.width / 2 - w / 2)).toBeLessThan(w * .02); expect(Math.abs(box.y + box.height / 2 - h / 2)).toBeLessThan(h * .03)
+  expect(Math.abs(box.x + box.width / 2 - w / 2)).toBeLessThan(w * .02); expect(Math.abs(box.y + box.height / 2 - h * (w > h ? .5 : .6))).toBeLessThan(h * .03) // lower on a phone, so the figurines above it are whole
   const [a, b, c, d] = glass
   for (const [p, q, axis] of [[a, b, 1], [d, c, 1], [a, d, 0], [b, c, 0]] as const) expect(Math.abs(p[axis] - q[axis])).toBeLessThan(w * .01)
 })

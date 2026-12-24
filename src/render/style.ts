@@ -142,11 +142,13 @@ export const ROOM: SceneStyle & {
 export const FACE = {
   pc: { landscape: { fill: .63, fov: 46, down: 6, shift: .07, lean: 1 }, portrait: { fill: .96, fov: 40, down: 4, shift: .14, lean: 1 }, low: { fill: .9, fov: 46, down: 3, shift: .02, lean: 1 } },
   frame: { landscape: { fill: .8, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, fov: 40, down: 0, shift: .06, lean: 3 }, low: { fill: .82, fov: 40, down: 0, shift: 0, lean: 3 } },
+  /** The two certificates are small. As near as the others, the wallpaper round them would be all blocks. */
+  small: { fill: .6, fov: 40, down: 0, shift: 0, lean: 3 },
   board: { landscape: { fill: .92, fov: 40, down: 0, shift: 0, lean: 3 }, portrait: { fill: .9, wide: .94, fov: 40, down: 0, shift: .05, lean: 3 }, low: { fill: .97, fov: 40, down: 0, shift: 0, lean: 3 } },
   // Whole, with room for a button and a name under it. On a lying phone it takes all of the height.
   calendar: { landscape: { fill: .82, fov: 40, down: 0, shift: .055, lean: 3 }, portrait: { fill: .82, wide: .94, fov: 40, down: 0, shift: .03, lean: 3 }, low: { fill: .96, fov: 40, down: 0, shift: 0, lean: 2 } },
   // Measured with its depth, a TV that looks 80% high is .875.
-  tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: 0, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
+  tv: { landscape: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 }, portrait: { fill: .8, wide: .9, fov: 46, down: 0, shift: -.1, lean: 2 }, low: { fill: .875, fov: 40, down: 0, shift: 0, lean: 2.5 } },
 }
 
 
