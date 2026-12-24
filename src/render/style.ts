@@ -48,7 +48,7 @@ export const GLOWS: Record<string, string> = {
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
   figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#cbb6f2', figurine_4: '#aee6c4',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea', frame_8: '#f7b0cb', frame_9: '#d3e58f',
-  handle: '#f4b47c', cv: '#a3d3f0', slot: '#cbb6f2', light: '#aee6c4', noticeboard: '#f5aaa4', flyer: '#cbb6f2', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
+  handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', noticeboard: '#f5aaa4', flyer: '#cbb6f2', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
 /** The idle hint, in seconds: how long without input before it starts, the time between two things, and how long one takes to come and to go. */
 export const HINT = { after: 1, between: .1, come: .25, go: .25 }
