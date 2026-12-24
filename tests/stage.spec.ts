@@ -797,23 +797,40 @@ test.describe('phone', () => {
     expect(await camera(page)).toEqual(hub)
   })
 
-  test('diplomas: the others fade away while one is close, and Back shows the one last looked at', async ({ page }) => {
+  test('diplomas: the others stay while one is close, Previous and Next are readable on all of them, and Back shows the one last looked at', async ({ page }) => {
     await open(page, '/?still=1#diplomas')
-    /** Mean brightness of a patch of paper. */
-    const paper = (x: number, y: number) => page.evaluate(([x, y]) => {
-      const src = document.querySelector('canvas')!, c = document.createElement('canvas'), k = src.width / innerWidth, n = 20; c.width = c.height = n
-      const g = c.getContext('2d')!; window.__STAGE!.look({}); g.drawImage(src, x * k, y * k, n * k, n * k, 0, 0, n, n)
-      return g.getImageData(0, 0, n, n).data.reduce((a, v, i) => a + (i % 4 < 3 ? v : 0), 0) / n / n / 3
-    }, [x, y])
     const wall = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({ fresh: true }); return document.querySelector('canvas')!.toDataURL() }), before = await wall()
     await page.evaluate(() => window.__STAGE!.activate('frame_2'))
-    expect(await paper(340, 480)).toBeGreaterThan(2 * await paper(300, 720)) // frame_4, below it
-    await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__STAGE!.step(1) })
+    expect(await page.evaluate(() => window.__STAGE!.under(300, 760))).toContain('frame_4') // below it
+    await page.addStyleTag({ content: '.hud .control{color:#0000!important;text-shadow:none!important}' })
+    for (let i = 2; i <= 9; i++) {
+      expect((await state(page)).at).toBe(`frame_${i}`)
+      for (const name of ['Previous', 'Next']) { // the letters are #f3eedd, and WCAG asks for 4.5 to 1
+        const clip = (await page.getByRole('button', { name }).boundingBox())!, png = (await page.screenshot({ clip })).toString('base64')
+        const lightest = await page.evaluate(async png => {
+          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob()), c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')!; g.drawImage(img, 0, 0)
+          const d = g.getImageData(0, 0, c.width, c.height).data, one = (v: number) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; let most = 0
+          for (let i = 0; i < d.length; i += 4) most = Math.max(most, .2126 * one(d[i]) + .7152 * one(d[i + 1]) + .0722 * one(d[i + 2]))
+          return most
+        }, png)
+        expect((.855 + .05) / (lightest + .05), `${name} at frame_${i}`).toBeGreaterThan(4.5)
+      }
+      if (i < 9) await page.evaluate(() => window.__STAGE!.step(1))
+    }
+    await page.evaluate(() => { window.__STAGE!.step(-1); window.__STAGE!.step(-1) })
     expect((await state(page)).at).toBe('frame_7')
     await page.keyboard.press('Escape')
     const b = (await page.evaluate(() => window.__STAGE!.box('frame_7')))!
     expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(412)
-    expect(await wall() === before).toBe(true) // all back
+    expect(await wall() === before).toBe(true)
+  })
+
+  test('tv: the sound switch covers no figurine and nothing else to press', async ({ page }) => {
+    await open(page, '/?still=1#tv')
+    const box = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!, s = await box('Sound on')
+    const apart = (a: { x: number; y: number; width: number; height: number }) => a.x >= s.x + s.width || s.x >= a.x + a.width || a.y >= s.y + s.height || s.y >= a.y + a.height
+    for (const i of [1, 2, 3, 4]) expect(apart((await page.evaluate(i => window.__STAGE!.outline(`prop:figurine_${i}`), i))!), `figurine_${i}`).toBe(true)
+    expect(apart(await box('Back'))).toBe(true); expect(apart((await page.getByRole('link', { name: 'Plain version' }).boundingBox())!)).toBe(true)
   })
 
   test('in another view a sideways drag leans, and letting go straightens', async ({ page }) => {

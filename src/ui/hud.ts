@@ -214,6 +214,7 @@ export const mountHud: MountHud = (root, stage) => {
     view(id, canBack) {
       const next = `${id} ${canBack}`
       if (next !== place) { arrived = true; cameFrom = view; view = id; place = next }
+      el.dataset.view = id
       hush(); canGoBack = canBack; back.hidden = !!inHand || !canBack
       leaf.hidden = id !== 'calendar'; layer.classList.toggle('leafing', id === 'calendar')
       if (id === 'calendar') sheet.innerHTML = dates; else if (id === 'noticeboard') sheet.innerHTML = notes.map(n => `<p>${n}</p>`).join(''); else if (!diploma) sheet.innerHTML = ''

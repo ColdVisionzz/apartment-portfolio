@@ -35,6 +35,12 @@
 .hud [hidden]{display:none}
 .hud .vh{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:40rem){.hud :is(.holding,.closeup,.leafing) .plain{bottom:auto;top:calc(var(--top) + 2.75rem)}}
+@media (orientation:portrait){
+ /* The figurines stand in the TV's top right corner. */
+ .hud[data-view=tv] .sound{top:auto;right:auto;left:var(--edge);bottom:var(--bottom)}
+ /* Other diplomas hang behind the words, so the picture gets darker towards the top and the bottom. */
+ .hud .closeup::before{content:"";position:absolute;inset:0;background:linear-gradient(#14110bd9,#14110bb3 5.5rem,#14110b00 9rem,#14110b00 calc(100% - 8rem),#14110bcc calc(100% - 4rem),#14110be6)}
+}
 /* A lying phone. */
 @media (max-height:31.25rem) and (orientation:landscape){.hud{font-size:1.0625rem}.hud .control{min-height:48px;padding:0 .875rem}.hud .sound{right:auto;left:var(--edge);top:auto;bottom:var(--bottom)}.hud.split .sound{top:var(--top);bottom:auto}
  /* Beside the sheet, which needs all the height. */
