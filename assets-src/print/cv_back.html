@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>The back of the CV, 1 unit = 1 point</title><link rel="stylesheet" href="print.css"><body style="width:595px;height:842px;background:#f1ecdd"><script type="module">
+import { cvBack } from '/src/content/content.ts'
+import { hand } from './hand.js'
+import { stains } from './kit.js'
+const [first, second] = cvBack, pen = { pen: 1, colour: '#2b3f77', shake: .9 }
+document.body.innerHTML = `<svg width="595" height="842"><defs>${stains('soft', 31, [.45, .38, .22], .006, .5, -.2)}</defs>
+<g style="mix-blend-mode:multiply"><rect width="595" height="842" filter="url(#soft)" opacity=".6"/></g>
+${[280.7, 561.3].map(y => `<rect y="${y - 20}" width="595" height="20" fill="#6d6552" opacity=".05"/><rect y="${y}" width="595" height="1" fill="#6d6552" opacity=".3"/><rect y="${y + 1}" width="595" height="1.2" fill="#fff" opacity=".6"/>`).join('')}
+<g transform="rotate(-2 300 420)">${hand(first, 150, 408, 25, { ...pen, seed: 6 })}${hand(second, 150, 456, 25, { ...pen, seed: 15 })}</g></svg>`
+</script></body></html>

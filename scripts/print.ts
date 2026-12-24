@@ -13,10 +13,12 @@ const sheets: Record<string, Sheet> = {
   flap: { size: [512, 96], scale: 2 },
   sticker: { size: [500, 120], scale: 2 },
   cv: { size: [320, 256], scale: 1.6 },
+  cv_page: { size: [595, 842], scale: 3.5, small: 256, quality: 92 }, cv_back: { size: [595, 842], scale: 2, quality: 70 }, // one A4 page in the hand
   book_1: book(1), book_2: book(2), book_3: book(3), book_4: book(4),
   diplomas: { size: [2048, 2048], scale: 1 },
   figurines: { size: [1024, 1304], scale: 2, small: 512, quality: 92 },
   flyer: { size: [390, 400], scale: 1.6, quality: 80 },
+  flyer_cv: { size: [420, 512], scale: 1.6, quality: 80 },
   noticeboard: { size: [512, 524], scale: 2, quality: 55 },
 }
 const GRAIN = { fibres: 60_000, depth: .035, warm: [.75, .9, 1.35], rim: 4, quality: 90 } // dark fibres lose more blue, so white stays paper and never goes grey

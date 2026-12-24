@@ -12,7 +12,7 @@ import { RATTLES } from '../render/sound-style'
 import { bounds, corners, flat, meshes, pick, screenBox, under as names } from './pick'
 import { createSound } from './sound'
 
-const FINE: Partial<Record<ViewId, string>> = { calendar: 'prop:calendar', noticeboard: 'prop:noticeboard' } // what is read there, drawn in the screen's own pixels
+const FINE: Partial<Record<ViewId, string[]>> = { calendar: ['prop:calendar'], noticeboard: ['prop:noticeboard', 'cv_flyer'] } // what is read there, drawn in the screen's own pixels
 const DRAG = 6 // px a press may wander and still be a click
 const TURN = .45 // degrees per px while turning
 const TAP = 350 // ms a press on a held thing may last and still be a tap
@@ -24,7 +24,7 @@ const RATTLE = .5 // seconds the locked handle shakes
 const BEEN = 'been-home'
 /** What the things that never light up sound like when they are pressed. */
 const USELESS: Record<string, string> = { curtains: 'rustle', chair: 'chair', radiator: 'radiator', mug: 'mug', vhs: 'vhs', floor: 'lino' }
-const PULLED = 350 // ms the CV takes out of the slot before it opens
+const PULLED = 350 // ms the flyer takes off its pin before the CV opens
 const SLID = .3 // seconds a book takes out of the row before it is in the hand
 const LOOK = 90 // ms at least between two looks at what lies under a resting mouse
 
@@ -60,7 +60,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   let lit: Spot | null = null, under: Spot | null = null
   let W = 1, H = 1, dpr = 1, yaw = 0, pitch = 0, wantYaw = 0, wantPitch = 0
   let reading = false // the computer fills the picture, or is about to, or did a moment ago
-  let fine: string | undefined // the same for the paper on a wall: the calendar, or the noticeboard
+  let fine: string[] | undefined // the same for the paper on a wall: the calendar, or the noticeboard
   let pose: Pose | null = null, from: Pose | null = null, glide = 1, arrived: (() => void) | null = null
   let slid = 0, wantSlid = 0, swaying = false, lookAt = 0 // which resting place, in portrait; parts of one on the way
   let sweep = 0, wished: string | null = null // when the look round the room began, and what the keyboard asked for meanwhile
@@ -173,7 +173,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** Holding is over, whichever way it ended. */
   function letGo() {
     if (!held) return
-    shadows(view!, held.id, true)
+    shadows(view!, held.id, true); meshes(view!.scene, held)[0].userData.taken?.(false)
     held = null; busy = false; hud.held(null); rest()
   }
 
@@ -258,13 +258,13 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   /** The box rattles when it is picked up, put back or turned far enough. */
   function shake(by: number) { if (held?.id !== 'cereal') return; shaken += Math.abs(by); if (!by || shaken > RATTLES) { shaken = 0; sound.play('box') } }
   /** What it is made of. */
-  const stuff = (id: string) => (id === 'cereal' ? 'card' : id.startsWith('book') ? 'book' : 'plastic')
+  const stuff = (id: string) => (id === 'cereal' ? 'card' : id === 'cv' ? 'paper' : id.startsWith('book') ? 'book' : 'plastic')
   async function lift(s: Spot) {
     const [object] = meshes(view!.scene, s)
     dim(); held = s
     aim()
-    shadows(view!, s.id, false)
-    const sharp = inspect.lift(object, camera)
+    shadows(view!, s.id, false); object.userData.taken?.(true)
+    const sharp = inspect.lift(object.userData.hand ?? object, camera, object)
     dirty = true; hud.held(s); shake(0)
     if (stuff(s.id) === 'book') { sound.play('slide'); sound.play('book', SLID) } else sound.play(stuff(s.id))
     await sharp
@@ -300,7 +300,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     putBack() {
       if (!held || busy) return
       busy = true; dirty = true; shake(0); hud.putting()
-      void inspect.putBack().then(() => { if (held) { sound.play(`${stuff(held.id)}_down`); letGo(); draw() } })
+      void inspect.putBack().then(() => { if (held) { sound.play(held.id === 'cv' ? 'flap' : `${stuff(held.id)}_down`); letGo(); draw() } })
     },
     back() { if (close) moveTo(view!, null); else if (view && view.id !== 'door') location.hash = view.id === 'hub' || view.off ? '#door' : '#hub' },
     step(by) {
@@ -496,7 +496,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
     swaying = sway || (swaying && !!down.size) // a slow finger lets the room catch up; the buttons still wait until it lifts
     if (inspect.tick(dt)) dirty = true
     if (leaf.tick(dt)) dirty = true
-    if (view?.id === 'noticeboard') { if (dark) lamp(false); lampAt = now } // the light comes on and stays on for someone who reads
+    if (view?.id === 'noticeboard' || held) { if (dark) lamp(false); lampAt = now } // the light comes on and stays on for someone who reads
     if (!opts.still && view?.off && still() && !dark && now - lampAt > LAMP * 1000) { lamp(true); sound.play('timer') }
     hints(now, dt); listen(); alive(now)
     if (dirty) draw()

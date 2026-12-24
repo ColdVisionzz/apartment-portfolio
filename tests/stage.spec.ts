@@ -104,16 +104,13 @@ test('lift, coast and put back also finish with motion on', async ({ page }) => 
   await expect.poll(async () => (await state(page)).held, { timeout: 10_000 }).toBeNull()
 })
 
-test('the paper goes to the CV, the letter slot moves close and Back returns', async ({ page }) => {
+test('the letter slot moves close and Back returns', async ({ page }) => {
   await open(page, '/?still=1')
   const slot = (await page.evaluate(() => window.__STAGE!.box('slot')))!
   await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height - 8) // the sticker
   expect((await state(page)).close).toBe(true)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   expect((await state(page)).close).toBe(false)
-  const p = await middle(page, 'cv')
-  await page.mouse.click(p.x, p.y)
-  await expect(page).toHaveURL(/\/cv/)
 })
 
 test('the light button switches the stairwell off and on', async ({ page }) => {
@@ -938,4 +935,18 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the n
   await page.getByRole('button', { name: 'Back' }).click()
   await expect.poll(async () => (await state(page)).view).toBe('door')
   await expect(page.locator('.hud')).not.toContainText('New here?')
+})
+
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the flyer at ${width}x${height}: hangs half below the noticeboard on the wall, and one press on it opens /cv`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1')
+  const [paper, board, door] = await page.evaluate(() => ['cv_flyer', 'prop:noticeboard', 'door'].map(n => window.__STAGE!.outline(n)!)), foot = board.y + board.height
+  expect(paper.x).toBeGreaterThanOrEqual(0); expect(paper.x + paper.width).toBeLessThan(door.x)
+  expect(paper.y).toBeLessThan(foot); expect(paper.y + paper.height).toBeGreaterThan(foot + paper.height / 2); expect(paper.y + paper.height).toBeLessThan(height)
+  const at = { x: paper.x + paper.width / 2, y: paper.y + paper.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await expect(word(page)).toHaveText('Flyer (Plain CV)')
+  await page.mouse.click(at.x, at.y)
+  await expect(page).toHaveURL(/\/cv/)
+  await expect(page.getByRole('heading', { name: 'Experience' })).toBeVisible()
 })

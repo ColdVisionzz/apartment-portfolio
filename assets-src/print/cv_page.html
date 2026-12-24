@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>The CV in the letter slot, one A4 page, 1 unit = 1 point</title>
+<link rel="stylesheet" href="print.css">
+<style>
+/* Laid out like Rustam's own one-page CV. The text is the same as on /cv: src/content. */
+@font-face{font-family:Sans;src:local("Liberation Sans"),local("Arial")}
+@font-face{font-family:Sans;font-weight:700;src:local("Liberation Sans Bold"),local("Arial Bold")}
+@font-face{font-family:Sans;font-style:italic;src:local("Liberation Sans Italic"),local("Arial Italic")}
+body{width:595px;height:842px;background:#f5f1e4;color:#1b1a19;font:9.1px/11.35px Sans}
+#page{position:absolute;left:43px;top:36px;width:509px;height:780px}
+h1{font:700 20.4px/23px Sans;color:#1f4a74}
+.sub{font-size:10.2px;line-height:13px;color:#5d5b57}.contact{font-size:8.3px;line-height:11px;color:#5d5b57}.contact b{font-weight:400;color:#1f4a74}
+h2{font:700 9.7px/11px Sans;color:#1f4a74;text-transform:uppercase;border-bottom:.8px solid #1f4a74;margin:7px 0 2px}
+h2:nth-of-type(4){margin-top:13px} /* so the lower fold runs between two lines */
+h3{font:9.1px/12px Sans;display:flex;gap:4px}h3 b{font-weight:700}h3 i{margin-left:auto;color:#5d5b57}
+li{list-style:none;padding-left:11.5px;position:relative}li::before{content:"•";position:absolute;left:2px}
+svg{position:absolute;left:0;top:0}
+</style>
+<body><svg width="595" height="842" id="paper"></svg><div id="page" data-fit="page"></div>
+<script type="module">
+import { education, identity, projects, skills, summary } from '/src/content/content.ts'
+import { jobs } from '/src/content/jobs.ts'
+import { $, esc, stains } from './kit.js'
+const { degree, other } = education, part = (title, html) => `<h2>${title}</h2>${html}`
+const head = (a, b, when = '') => `<h3><b>${esc(a)}</b> | <span>${esc(b)}</span>${when && `<i>${esc(when)}</i>`}</h3>`, list = l => `<ul>${l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
+const span = ({ from, to }) => `${from} – ${to[0].toUpperCase() + to.slice(1)}`
+$('#page').innerHTML = `<h1>${esc(identity.name)}</h1><p class="sub">${esc(identity.title)}</p><p class="contact">${esc(identity.city)} &nbsp;•&nbsp; <b>${esc(identity.linkedin.replace(/^https:\/\/(www\.)?|\/$/g, ''))}</b></p>` + [
+  part('Summary', `<p>${esc(summary)}</p>`),
+  part('Technical skills', skills.map(s => `<p><b>${esc(s.name)}:</b> ${esc(s.items.join(', '))}</p>`).join('')),
+  part('Experience', jobs.map(j => head(j.role, j.company, span(j)) + list(j.points)).join('')),
+  part('Projects', projects.map(p => head(p.name, p.what) + list([p.about, `Built with ${p.builtWith}.`])).join('')),
+  part('Education', head(degree.name, degree.school, span(degree)) + list(other.filter(o => !o.name.startsWith('TryHackMe')).map(o => `${o.name}: ${o.text}`))),
+  part('Certifications and achievements', list(other.filter(o => o.name.startsWith('TryHackMe')).map(o => `${o.name}: ${o.text}`))),
+].join('')
+// Folded twice to get through the slot. The paper lies under the text, so no letter is hidden.
+const fold = (y, up) => `<rect y="${y - 26}" width="595" height="26" fill="url(#${up ? 'in' : 'out'})"/><rect y="${y - .5}" width="595" height="1" fill="#6d6552" opacity=".34"/><rect y="${y + .5}" width="595" height="1.2" fill="#fff" opacity=".6"/>`
+$('#paper').innerHTML = `<defs>${stains('soft', 14, [.45, .38, .22], .006, .5, -.22)}<linearGradient id="in" x2="0" y2="1"><stop stop-color="#6d6552" stop-opacity="0"/><stop offset="1" stop-color="#6d6552" stop-opacity=".16"/></linearGradient><linearGradient id="out" x2="0" y2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs>
+<g style="mix-blend-mode:multiply"><rect width="595" height="842" filter="url(#soft)" opacity=".6"/></g>${fold(280.7, true)}${fold(561.3, false)}`
+await document.fonts.ready
+</script></body></html>

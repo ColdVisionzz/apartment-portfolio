@@ -207,3 +207,30 @@ test('the site, its links and the CV have their own names', async ({ page }) => 
   await expect(page.locator('h1')).toHaveText('Rustam Charles Nurgushev, Full-Stack Software Engineer')
   await page.goto('/cv'); await expect(page).toHaveTitle('Rustam Charles Nurgushev, Full-Stack Software Engineer')
 })
+
+// ---------- the CV in the letter slot ----------
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the CV at ${width}x${height}: comes out of the slot, turns, is read, and goes back`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1')
+  const seen = (name: string) => page.evaluate(n => { const all: string[][] = []; const b = window.__STAGE!.outline('slot')!; for (let y = b.y; y < b.y + b.height * 2; y += 2) for (let x = b.x; x < b.x + b.width; x += 4) all.push(window.__STAGE!.under(x, y) ?? []); return all.some(a => a.includes(n)) }, name)
+  expect(await seen('cv')).toBe(true)
+  const p = await middle(page, 'cv'); await page.mouse.click(p.x, p.y)
+  expect((await state(page)).held).toBe('cv')
+  await expect(page).toHaveURL(/\/\?still=1$/) // it no longer leaves for /cv
+  const b = (await held(page))!
+  expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(width); expect(b.y + b.height).toBeLessThanOrEqual(height)
+  expect(b.height / b.width).toBeGreaterThan(1.3); expect(b.height / b.width).toBeLessThan(1.5) // A4
+  const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 60, c.y, { steps: 5 }); await page.mouse.move(c.x + 100, c.y, { steps: 5 }); await page.mouse.up()
+  expect((await state(page)).angle).toBeGreaterThan(20)
+  await page.getByRole('button', { name: 'Read' }).click()
+  const dialog = page.getByRole('dialog')
+  for (const name of ['Experience', 'Projects', 'Skills']) await expect(dialog.getByRole('heading', { name, exact: true })).toBeAttached()
+  await expect(dialog.getByRole('link', { name: 'Plain version' })).toHaveAttribute('href', '/cv'); await expect(dialog.getByRole('link', { name: 'Plain version' })).toBeInViewport()
+  expect(await dialog.evaluate(d => [d.scrollWidth <= d.clientWidth, d.getBoundingClientRect().bottom <= innerHeight, new Set([...document.querySelectorAll('[id]')].map(e => e.id)).size === document.querySelectorAll('[id]').length])).toEqual([true, true, true])
+  await page.screenshot({ path: `test-results/cv-read-${width}x${height}.png` })
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Put back' }).click()
+  await expect.poll(async () => (await state(page)).held).toBeNull()
+  expect(await seen('cv')).toBe(true)
+})

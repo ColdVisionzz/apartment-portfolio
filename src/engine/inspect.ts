@@ -13,7 +13,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
   const key = new DirectionalLight('#fffaf0', HELD.key * Math.PI); key.position.set(-.5, .8, 1.5)
   scene.add(new AmbientLight('#fffaf0', HELD.ambient * Math.PI), key)
 
-  let source: Object3D | null = null, pivot: Object3D | null = null
+  let source: Object3D | null = null, folds: Mesh[] = [], pivot: Object3D | null = null
   let lift = 0, goal = 0, zoom = 1, reset = false, done: (() => void) | null = null
   const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), start = { pos: new Vector3(), q: new Quaternion() }, points: Vector3[] = [], p = new Vector3(), ray = new Raycaster()
 
@@ -31,6 +31,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     if (beside()) for (const q of points) { p.copy(q).applyQuaternion(turn); away = Math.max(away, Math.abs(p.x) / (half * room * HELD.beside) + p.z) }
     pivot.position.lerpVectors(start.pos, new Vector3(0, rise * 2 * half * away, -away), t)
     pivot.quaternion.slerpQuaternions(start.q, turn, t)
+    for (const m of folds) m.morphTargetInfluences![0] = 1 - t
   }
 
   const drop = () => {
@@ -46,14 +47,16 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
     get active() { return !!pivot },
     /** 0 in its place, 1 in the hand. */
     get lifted() { return smooth(lift) },
-    async lift(object: Object3D, main: PerspectiveCamera) {
-      source = object
+    /** `stands` is what is seen where it came from, when that is something else: the CV is folded in its slot. */
+    async lift(object: Object3D, main: PerspectiveCamera, stands = object) {
+      source = stands
       const copy = object.clone(), box = new Box3(), centre = new Vector3()
       copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0)
       const ready: Promise<void>[] = []
       copy.traverse(o => { if (!(o instanceof Mesh)) return; const swap = (m: Material) => { const s = assets.sharp(m); ready.push(s.ready); return s.material }; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material) })
       box.setFromObject(copy); box.getCenter(centre); box.getSize(size)
       copy.position.sub(centre)
+      folds = []; copy.traverse(o => { if (o instanceof Mesh && o.morphTargetInfluences?.length) folds.push(o) })
       pivot = new Group().add(copy); scene.add(pivot)
       points.length = 0
       const seen = new Set<string>()
@@ -66,7 +69,7 @@ export function createInspect(renderer: WebGLRenderer, assets: Assets, calm: boo
       start.pos.copy(centre).applyMatrix4(m)
       start.pos.z *= Math.tan(main.fov / 2 * rad) / Math.tan(HELD.fov / 2 * rad)
       turn.identity(); speed.x = speed.y = 0; zoom = 1; goal = 1; lift = calm ? 1 : 0; reset = false
-      object.visible = false
+      stands.visible = false
       await Promise.all(ready)
     },
     rotate,

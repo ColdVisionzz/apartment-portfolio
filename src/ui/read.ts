@@ -1,5 +1,6 @@
 import { cereal, projects } from '../content/content'
 import { jobs } from '../content/jobs'
+import { cvText } from './cv'
 import './read.css'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
@@ -7,7 +8,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 /** The text of a held object, as real HTML that looks like that object. A native dialog traps focus and closes on Esc. */
 export function openRead(root: HTMLElement, id: string) {
   const [, kind, n] = id.match(/^(book|figurine)_(\d)$/) ?? [, id, '1']
-  const html = kind === 'cereal' ? carton() : kind === 'book' ? book(Number(n)) : kind === 'figurine' ? leaflet(Number(n)) : ''
+  const html = kind === 'cereal' ? carton() : kind === 'book' ? book(Number(n)) : kind === 'figurine' ? leaflet(Number(n)) : kind === 'cv' ? sheet() : ''
   if (!html) return
   const d = document.createElement('dialog')
   d.className = `read ${kind} ${id}`
@@ -45,6 +46,14 @@ function carton() {
       <section class="story"><h3>${story.title}</h3><p>${story.text}</p><p class="source">${story.source}</p></section>
       <dl>${side.map(s => `<div><dt>${s.title}</dt><dd>${s.text}</dd></div>`).join('')}</dl>
     </div>`
+}
+
+/** The CV from the letter slot: the text of /cv on a sheet of paper. */
+function sheet() {
+  const { head, body } = cvText(2, 'sheet-')
+  return `${CLOSE}<div class="print" tabindex="0" role="region" aria-labelledby="read-title">
+    ${head.replace('<h2>', '<h2 id="read-title">')}<p class="plain"><a href="/cv">Plain version</a></p>
+    ${body.replace(/<a (href="http[^>]*)>(.*?)<\/a>/g, '<a $1 target="_blank" rel="noopener">$2<span class="vh"> (opens in a new tab)</span></a>')}</div>`
 }
 
 /** The job book, open. Its title page on the left, what it says on the right. */

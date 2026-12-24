@@ -158,9 +158,9 @@ test('arrow keys turn the held box', async ({ page }) => {
   await expect.poll(async () => (await page.locator('canvas').first().screenshot()).equals(before)).toBe(false)
 })
 
-test('Plain version and the paper in the slot both lead to the CV', async ({ page }) => {
+test('Plain version and the flyer both lead to the CV', async ({ page }) => {
   await open(page, '/?still=1')
-  await expect(page.getByRole('link', { name: label('cv'), exact: true })).toHaveAttribute('href', '/cv')
+  await expect(page.getByRole('link', { name: label('flyer'), exact: true })).toHaveAttribute('href', '/cv')
   await page.getByRole('link', { name: 'Plain version' }).click()
   await expect(page.getByRole('heading', { name: 'Experience' })).toBeVisible()
 })

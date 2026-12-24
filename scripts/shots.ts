@@ -89,7 +89,7 @@ if (flag('edges')) {
   const list: Shot[] = [
     ...all.flatMap(v => sizes.flatMap(size => ['day', 'night'].map(t => ({ name: `${v}-${t}`, v, query: `time=${t}`, size })))),
     ...sizes.flatMap(size => [{ name: 'door-hover-cv', v: 'door', query: 'hover=cv', size }, { name: 'cereal-hover', v: 'cereal', query: 'hover=cereal', size }, { name: 'door-close', v: 'door', size, near: 'slot' }]),
-    ...['slot', 'handle', 'light', 'noticeboard'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
+    ...['slot', 'handle', 'light', 'noticeboard', 'flyer'].map(id => ({ name: `door-hover-${id}`, v: 'door', query: `hover=${id}`, size: big })),
     ...['bookshelf', 'diplomas', 'window', 'calendar', 'cereal', 'pc', 'figurines', 'tv'].map(id => ({ name: `hub-hover-${id}`, v: 'hub', query: `hover=${id}`, size: big })),
     ...[['hub', 'left', 0], ['hub', 'window', 1], ['hub', 'right', 3], ['figurines', 'right', 1], ['diplomas', 'right', 1]].map(([v, end, slide]) => ({ name: `${v}-${end}`, v: String(v), size: phone, look: { slide: Number(slide) } })), // hub starts at the desk, the others at the left
     ...all.map(v => ({ name: `${v}-day`, v, query: 'time=day', size: lying })),
@@ -100,6 +100,7 @@ if (flag('edges')) {
     ...['hub', 'window'].flatMap(v => ['time=dusk', 'weather=cloud', 'weather=rain', 'weather=snow', 'weather=fog', 'time=dusk&weather=rain', 'time=night&weather=rain', 'time=night&weather=snow'].map(query => ({ name: `${v}-${query.replace(/time=|weather=/g, '').replace('&', '-')}`, v, query, size: big }))),
     ...['hub', 'window'].map(v => ({ name: `${v}-dusk`, v, query: 'time=dusk', size: phone })), { name: 'door-dusk', v: 'door', query: 'time=dusk', size: big },
     ...[['bookshelf', 'book'], ['figurines', 'figurine']].flatMap(([v, what]) => [1, 2, 3, 4].flatMap(i => [['front', '0,0'], ['back', '180,0'], ['under', '20,-70']].flatMap(([side, turn]) => (side === 'front' ? [big, phone, lying] : [big]).map(size => ({ name: `${what}_${i}-held-${side}`, v, query: `hold=${what}_${i}&turn=${turn}`, size }))))),
+    ...[['front', '0,0'], ['back', '180,0'], ['turned', '50,-15']].flatMap(([side, turn]) => (side === 'turned' ? [big] : [big, phone, lying]).map(size => ({ name: `cv-held-${side}`, v: 'door', query: `hold=cv&turn=${turn}`, size }))),
     { name: 'bookshelf-hover-book_2', v: 'bookshelf', query: 'hover=book_2', size: big }, { name: 'figurines-hover-figurine_3', v: 'figurines', query: 'hover=figurine_3', size: big }, { name: 'tv-hover-button_up', v: 'tv', query: 'hover=button_up', size: big },
     ...[big, phone, lying].flatMap(size => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ name: `diplomas-close-${i}`, v: 'diplomas', size, near: `frame_${i}` }))),
   ]

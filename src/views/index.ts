@@ -102,19 +102,20 @@ export function createViews(a: Assets, host: HTMLElement, first: Sky, opts: { ca
   const follow: (() => void)[] = [], own = (scene: Scene, spots: Spot[]) => spots.forEach(s => [...meshes(scene, s), ...meshes(scene, s, s.tint)].forEach(a.own))
   const stairwell = async (): Promise<Record<HallView, StageView>> => {
     const scene = await buildStairwell(a), light = at(DOOR, now, false)
+    const paper: Spot = { ...call('flyer'), meshes: ['cv_flyer'], href: '/cv', does: 'link' }
     const door: StageView = {
       id: 'door', scene, lights: lit(scene, light), light, off: DOOR.off, fade: DOOR.fade, camera: DOOR.camera, own: () => own(scene, door.spots),
       spots: [
-        { ...call('cv'), meshes: ['cv'], href: '/cv', does: 'link' },
+        { ...call('cv'), meshes: ['cv'], does: 'hold' },
         { ...call('slot'), meshes: ['slot', 'flap_slot', 'sticker'], tint: ['slot', 'flap_slot'], does: 'close', camera: DOOR.close, keeps: ['cv', 'note'] },
         { ...call('note'), meshes: ['flap_slot', 'slot'], does: 'note', near: true },
         { ...call('handle'), meshes: ['handle'], tint: ['handle', 'handle_plate'], does: 'enter' },
         { ...call('light'), meshes: ['prop:light_button'], does: 'lamp' },
-        go('noticeboard', ['prop:noticeboard']),
+        go('noticeboard', ['prop:noticeboard']), paper,
       ], secrets: [],
     }
     scene.updateMatrixWorld()
-    const noticeboard: StageView = { ...door, id: 'noticeboard', spots: [], camera: facingBoard(scene.getObjectByName('prop:noticeboard')!) }
+    const noticeboard: StageView = { ...door, id: 'noticeboard', spots: [paper], camera: facingBoard(scene.getObjectByName('prop:noticeboard')!) }
     follow.push(() => { door.light = noticeboard.light = at(DOOR, now, false); door.lights(door.light) })
     return { door, noticeboard }
   }

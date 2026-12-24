@@ -87,10 +87,10 @@ ${body}
 </html>
 `
 
-/** The CV itself, for /cv and for the paper in the computer. `top` is the level of its first heading. */
-export function cvText(top = 1): { head: string; body: string } {
+/** The CV itself, for /cv and for the paper in the computer. `top` is the level of its first heading, `pre` keeps its ids apart from another one on the same page. */
+export function cvText(top = 1, pre = ''): { head: string; body: string } {
   const { name, title, city, linkedin } = identity, degree = education.degree, [h1, h2, h3] = [top, top + 1, top + 2].map(n => `h${n}`)
-  const section = (id: string, heading: string, text: string) => `<section aria-labelledby="${id}"><${h2} id="${id}">${heading}</${h2}>${text}</section>`
+  const section = (id: string, heading: string, text: string) => `<section aria-labelledby="${pre}${id}"><${h2} id="${pre}${id}">${heading}</${h2}>${text}</section>`
   return {
     head: `<header>
 <${h1}>${esc(name)}</${h1}>

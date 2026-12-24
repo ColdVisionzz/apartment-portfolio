@@ -1,6 +1,8 @@
 import { Group, Mesh, MeshBasicMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp, Scene, type Material } from 'three'
 import type { Assets } from '../engine/assets'
 import { DOOR as s } from '../render/style'
+import { cvPage } from './cv'
+import { flyer } from './flyer'
 import { blob, block, decal, edge, panel } from './build'
 
 const W = 14, H = 2.6, D = 5
@@ -8,6 +10,8 @@ const W = 14, H = 2.6, D = 5
 const BUTTON = { x: .585, y: 1.1 }
 /** Middle of the noticeboard. It is .62 x .80 m, so its right edge is 6 cm from the door frame: a standing phone has no room for more. */
 const BOARD = { x: -.88, y: 1.5 }
+/** The pin of the neighbour's flyer, on the lower edge of the board's frame. `turn` is how crooked it hangs, in radians, `size` how much larger it is than drawn, for a phone. */
+const FLYER = { x: -.895, y: 1.118, z: .0185, turn: .1, size: 1.13 }
 
 /** Stairwell outside the flat. The wall is z = 0 and the door opening is centred on x = 0. */
 export async function buildStairwell(a: Assets): Promise<Scene> {
@@ -44,16 +48,24 @@ export async function buildStairwell(a: Assets): Promise<Scene> {
   mat.position.set(.02, 0, .36); mat.rotation.y = -.05
   light.position.set(BUTTON.x, BUTTON.y, 0)
   board.position.set(BOARD.x, BOARD.y, 0); board.rotation.z = -.006
-  scene.add(door, worn, mat, light, board)
+  const note = flyer(a.material('print_flyer_cv')); note.position.set(FLYER.x, FLYER.y, FLYER.z); note.scale.setScalar(FLYER.size); note.rotation.set(.02, 0, FLYER.turn) // its foot rests nearer the wall
+  scene.add(door, worn, mat, light, board, note)
 
-  const flatShadow = (w: number, h: number, k: number, x: number, y: number, z: number) => { const b = blob(w, h, s.shadow * k); b.rotation.x = 0; b.position.set(x, y, z); scene.add(b); if (z > .01) scene.getObjectByName('door')?.attach(b) } // what lies on the door swings with it
-  flatShadow(.24, .11, 1.25, .012, .632, .0245) // the CV on the plate and the slab under it
-  flatShadow(.13, .1, .9, .085, .632, .0246) // its raised corner, off to one side
+  const flatShadow = (w: number, h: number, k: number, x: number, y: number, z: number, of = '') => { const b = blob(w, h, s.shadow * k); b.rotation.x = 0; b.position.set(x, y, z); b.userData.under = of; scene.add(b); if (z > .01) scene.getObjectByName('door')?.attach(b) } // what lies on the door swings with it
+  flatShadow(.24, .11, 1.25, .012, .632, .0245, 'cv') // the CV on the plate and the slab under it
+  flatShadow(.13, .1, .9, .085, .632, .0246, 'cv') // its raised corner, off to one side
   flatShadow(.095, .095, .7, BUTTON.x + .004, BUTTON.y - .006, .005)
   flatShadow(.72, .9, .8, BOARD.x + .006, BOARD.y - .014, .005)
+  flatShadow(.53, .56, .8, FLYER.x + .035, FLYER.y - .28, .0052)
   flatShadow(.2, .035, .55, .33, .985, .0175) // under the lever
   const under = blob(.7, .5, s.shadow * 1.5); under.position.set(.02, .002, .36); under.rotation.z = -.05
   const sill = blob(1.05, .16, s.shadow * .8); sill.position.set(0, .0015, .05)
   scene.add(under, sill)
+  const packet = scene.getObjectByName('cv'), flap = scene.getObjectByName('flap_slot')
+  if (packet && flap) {
+    scene.updateMatrixWorld()
+    const open = flap.rotation.x
+    packet.userData.hand = cvPage(a, packet); packet.userData.taken = (out: boolean) => { flap.rotation.x = out ? 0 : open } // nothing holds the flap up any more
+  }
   return scene
 }
