@@ -320,7 +320,7 @@ test('the window: how loud every weather is there, in the room and in the stairw
 
 test('the window: a bird on a clear morning and a car at night, neither at noon, and not all the time', async ({ page }) => {
   await clip(page); await tone(page)
-  for (const [name, wait] of [['clear morning', 5], ['clear night', 14], ['clear afternoon', 14]] as const) {
+  for (const [name, wait] of [['clear morning', 14], ['clear night', 14], ['clear afternoon', 14]] as const) {
     await weather(page, HEARD[name]); await page.goto('about:blank'); await open(page, '/#hub'); await chance(page, .999); await press(page); await loaded(page); await changed(page)
     await go(page, 'window'); await rest(page)
     const quiet = await loudest(page, 2)
