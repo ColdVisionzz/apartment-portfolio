@@ -44,8 +44,8 @@ export const PRINT = { looks: 4, on: ['cereal', 'book_1', 'book_2', 'book_3', 'b
 /** A print whose black has to be as black as on the flyer beside it: how light its own black ink is, as light from 0 to 1, and `dark` in `HIGHLIGHT` while it is lit. */
 export const INK: Record<string, { black: number; dark: number }> = { print_ad: { black: .018, dark: 0 } }
 /** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The flyer is read while it is lit.
- *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
-export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_suitcase: [1.4, 1.3], figurine_padlock: [1.5, 1.1] }
+ *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, the player has black and orange, and the padlock has the opposite colour of its own. */
+export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_player: [1.5, 1.2], figurine_suitcase: [1.4, 1.3], figurine_padlock: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb',

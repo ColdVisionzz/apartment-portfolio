@@ -257,9 +257,9 @@ def light():
 def player():
     """A vertical CD player from about 2000, all invented: a silver middle with the disc upright behind a door, and a loudspeaker on each side."""
     clear(); T = Toy(0, 1, 'print_player'); SILVER, WOOD, CLOTH, GLASS = '#8d95a1', '#e2610a', '#1a1b20', '#bfeadf'
-    T.base('#6a1fa8', .080, (1.60,.98))
+    T.base('#6a1fa8', .080, (1.67,.98))
     w, h, d, z0, F = .062, .1105, .040, BH-.0012, -.0225; cz = z0+h/2; y = F+d/2       # the player, and its front
-    T.slab(w, h, d, .0060, .0028, SILVER, MT(0,y,cz), 4, 2)
+    T.slab(w, h, d, .0085, .0045, SILVER, MT(0,y,cz), 4, 2)
     # the door: a raised silver rim with an edge of thick glass inside it, and behind that the pale well the disc stands in
     D = V((0,F,z0+h-.0350)); W = .0560
     def rim(a, b, ya, yb, R, col, k=4):
@@ -268,17 +268,17 @@ def player():
         G = [ring(a, R, ya), ring(a, R, yb+.0008), ring(a-.0016, R-.0008, yb), ring(b, R-(a-b)/2, yb), ring(b, R-(a-b)/2, ya)]; n0 = len(T.f)
         for A, B in zip(G, G[1:]): loft(T, A, B, 'gloss')
         T.since(n0, col)
-    rim(.0605, .0560, F+.0005, F-.0046, .0060, '#aeb5bf'); rim(.0560, .0538, F+.0005, F-.0034, .0036, GLASS, 3)
+    rim(.0605, .0560, F+.0035, F-.0046, .0060, '#aeb5bf'); rim(.0560, .0538, F+.0005, F-.0034, .0036, GLASS, 3)
     T.slab(.0545, .0545, .0008, .003, 0, '#8f98a4', MT(D.x,F-.0002,D.z), 2, 0)
-    disc = Toy(0, 1, 'print_player'); R, n = .0258, 44; yd = F-.0020; ang = [2*math.pi*j/n for j in range(n)]; P = lambda r, a, y_: V((D.x+r*math.cos(a), y_, D.z+r*math.sin(a))); uv = lambda r, a: disc.at(690+r/R*119*math.cos(a), 128-r/R*119*math.sin(a))
+    disc = Toy(0, 1, 'print_player'); R, n = .0258, 38; yd = F-.0020; ang = [2*math.pi*j/n for j in range(n)]; P = lambda r, a, y_: V((D.x+r*math.cos(a), y_, D.z+r*math.sin(a))); uv = lambda r, a: disc.at(690+r/R*119*math.cos(a), 128-r/R*119*math.sin(a))
     for a, b in zip(ang, ang[1:]+ang[:1]):
         disc.face([P(.004,a,yd),P(R,a,yd),P(R,b,yd),P(.004,b,yd)], [uv(.004,a),uv(R,a),uv(R,b),uv(.004,b)], 'print_player')
         disc.face([P(R,a,yd),P(R,a,yd+.0014),P(R,b,yd+.0014),P(R,b,yd)], [disc.at(565,3)]*4, 'print_player')
     T.dome(D.x, D.z, yd+.0004, .0068, .0022, '#aeb5bf', n=20)
     # the glass is only its shine: two streaks and a small one, clear of the disc so that it can turn behind them
     def streak(x, z, l, t, y_=F-.0030):
-        u, v = V((.6428,0,.7660))*l/2, V((.7660,0,-.6428))*t/2; c = V((D.x+x,y_,D.z+z)); n0 = len(T.f); T.face([c-u+v,c+u+v,c+u-v,c-u-v]); T.since(n0, '#f4fffb')
-    streak(-.0130, .0105, .0230, .0036); streak(-.0070, .0068, .0230, .0013); streak(.0165, -.0165, .0110, .0020)
+        u, v = V((.6428,0,.7660))*l/2, V((.7660,0,-.6428))*t/2; c = V((D.x+x,y_,D.z+z)); n0 = len(T.f); T.face([c-u+v,c+u+v,c+u-v,c-u-v]); T.since(n0, '#ffe6f4')
+    streak(-.0130, .0105, .0220, .0025); streak(-.0085, .0072, .0220, .0009); streak(.0165, -.0165, .0100, .0014)
     # display and one row of buttons, all alike but the middle one
     z = z0+.0305; T.slab(.0520, .0150, .0030, .0030, .0010, BLACK, MT(0,F-.0004,z), 3, 1); T.print(.0460, .0115, MT(0,F-.00205,z), (250,130,240,60))
     for i in range(-2, 3): T.dome(i*.0110, z0+.0128, F+.0002, .0052 if i == 0 else .0038, .0026, '#e8178a' if i == 0 else WHITE, n=13)
@@ -287,14 +287,15 @@ def player():
         S = MT(k*.0494,.0005,BH-.0010+.0490) @ MR(k*4,'Z'); T.slab(.0345, .0980, .0350, .0034, .0018, WOOD, S, 3, 2); T.slab(.0285, .0920, .0060, .0040, .0018, CLOTH, S @ MT(0,-.0172,0), 3, 1)
         for zc, r in ((-.0190,.0112),(.0230,.0070)):
             Q = S @ MT(0,-.0201,zc) @ MR(90,'X'); T.turn([(r+.0010,0),(r+.0006,.0009),(r-.0010,.0009),(r*.45,-.0001)], 18, '#565b66', Q); T.turn([(r*.48,-.0002),(r*.34,.0013),(0,.0018)], 10, '#8d939e', Q)
-        # behind each: two clamps for the cable
+        # behind each: a port for the bass and two clamps for the cable
+        T.turn([(.0088,0),(.0088,.0008),(0,.0004)], 14, CLOTH, S @ MR(180,'Z') @ MT(0,-.0174,.0220) @ MR(90,'X'))
         for x, c in ((-.0045,RED),(.0045,BLACK)): T.dome(-x, -.0300, -.0174, .0026, .0024, c, S @ MR(180,'Z'), 8)
     # behind: a dark plate with ribs, a row of ports, and what is left of the cable
     B = MT(0,y+d/2,0) @ MR(180,'Z'); T.slab(.0480, .0860, .0024, .004, .0008, '#3a3f49', B @ MT(0,-.0002,cz+.002), 3, 1)
     for i in range(6): T.slab(.0360, .0028, .0024, .0010, 0, DARK, B @ MT(0,-.0014,cz+.0360-.0062*i), 1, 0)
     for x, c in ((-.0140,RED),(-.0050,WHITE),(.0040,YELLOW)): T.turn([(.0036,0),(.0036,.0022),(.0022,.0022),(.0018,.0004),(0,.0004)], 12, c, B @ MT(x,-.0012,z0+.0385) @ MR(90,'X'))
     T.slab(.0070, .0070, .0022, .0010, 0, BLACK, B @ MT(.0145,-.0014,z0+.0385), 1, 0)
-    T.slab(.0110, .0110, .0050, .0030, .0010, DARK, B @ MT(.0110,-.0022,z0+.0190), 3, 1)
+    T.slab(.0110, .0110, .0050, .0030, .0010, DARK, B @ MT(.0110,-.0022,z0+.0190), 2, 1)
     T.limb([B @ V(p) for p in ((.0110,-.0040,z0+.0190),(.0110,-.0085,z0+.0175),(.0095,-.0110,z0+.0110),(.0050,-.0118,z0+.0070))], .0021, BLACK, 8, 15, ends=(0,2))
     return T.finish('figurine_player', disc, part='disc', about=D+V((0,yd-F,0)), most=4000)
 
