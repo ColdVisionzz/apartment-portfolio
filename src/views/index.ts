@@ -1,5 +1,5 @@
 import { AmbientLight, Box3, DirectionalLight, Mesh, Vector3, type Object3D, type Scene } from 'three'
-import { lines, names, purposes } from '../content/content'
+import { lines, names, purposes, TOYS } from '../content/content'
 import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
 import { flat, meshes } from '../engine/pick'
@@ -49,10 +49,10 @@ const count = (n: number, id: string) => Array.from({ length: n }, (_, i) => `${
 const SPOTS: Record<RoomView, Spot[]> = {
   hub: [
     go('bookshelf', ['prop:bookcase', ...count(4, 'prop:book')]), go('diplomas', ['prop:frames']), go('window', ['window', 'pane']), go('calendar', ['prop:calendar']), go('cereal', ['prop:cereal']), go('pc', ['prop:pc']),
-    go('figurines', [...count(4, 'prop:figurine'), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
+    go('figurines', [...TOYS.map(t => `prop:figurine_${t}`), 'prop:shelf']), go('tv', ['prop:tv', 'prop:tv_stand'], ['prop:tv']),
   ],
   cereal: [hold('cereal')],
-  pc: [], bookshelf: SHELF.map(n => hold(`book_${n}`)), figurines: count(4, 'figurine').map(hold),
+  pc: [], bookshelf: SHELF.map(n => hold(`book_${n}`)), figurines: TOYS.map(t => hold(`figurine_${t}`)),
   tv: [...([['button_up', 1], ['button_down', -1]] as const).map(([id, by]): Spot => ({ ...call(id), meshes: [id], does: 'channel', by }))],
   diplomas: [], window: [], calendar: [{ ...call('page'), meshes: ['prop:calendar'], does: 'page' }],
 }

@@ -15,7 +15,7 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
   const lights = [new AmbientLight(), new DirectionalLight(), new DirectionalLight()], tone = new Color()
   scene.add(...lights)
 
-  let source: Object3D | null = null, folds: Mesh[] = [], pivot: Object3D | null = null
+  let source: Object3D | null = null, disc: Object3D | undefined, folds: Mesh[] = [], pivot: Object3D | null = null
   let lift = 0, goal = 0, zoom = 1, reset = false, done: (() => void) | null = null
   const turn = new Quaternion(), speed = { x: 0, y: 0 }, size = new Vector3(), centre = new Vector3(), points: Vector3[] = [], p = new Vector3(), ray = new Raycaster()
 
@@ -58,7 +58,8 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
     for (const [, copy] of mouth) scene.remove(copy)
     mouth = []; from = null
     if (source) source.visible = true
-    pivot = source = null; lift = goal = 0
+    const own = source?.getObjectByName('disc'); if (own && disc) own.rotation.z = disc.rotation.z // it stopped where it was
+    disc = undefined; pivot = source = null; lift = goal = 0
     done?.(); done = null
   }
 
@@ -76,6 +77,7 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
     async lift(object: Object3D, main: PerspectiveCamera, stands = object) {
       source = stands
       const copy = object.clone(), box = new Box3()
+      disc = copy.getObjectByName('disc')
       copy.position.set(0, 0, 0); copy.rotation.set(0, 0, 0)
       const ready: Promise<void>[] = []
       copy.traverse(o => { if (!(o instanceof Mesh)) return; const swap = (m: Material) => { const s = assets.held(m); ready.push(s.ready); return s.material }; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material) })
@@ -110,6 +112,7 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
       const time = folds.length ? SLIDE.time : HELD.lift
       if (lift !== goal) { lift = goal > lift ? Math.min(1, lift + dt / time) : Math.max(0, lift - dt / time); busy = true }
       if (Math.hypot(speed.x, speed.y) > 2) { rotate(speed.x * dt, speed.y * dt); const k = Math.exp(-4.5 * dt); speed.x *= k; speed.y *= k; busy = true }
+      if (disc && goal && !calm) { disc.rotation.z = (disc.rotation.z - HELD.spin * rad * dt) % (2 * Math.PI); busy = true }
       if (reset) { turn.slerp(new Quaternion(), 1 - Math.exp(-12 * dt)); zoom += (1 - zoom) * (1 - Math.exp(-12 * dt)); if (2 * Math.acos(Math.min(1, Math.abs(turn.w))) < .004) { turn.identity(); zoom = 1; reset = false } busy = true }
       if (goal === 0 && lift === 0) {
         drop(); busy = true
@@ -148,6 +151,8 @@ export function createInspect(assets: Assets, calm: boolean, beside: () => boole
         return ray.intersectObject(pivot!, true).length > 0
       })
     },
+    /** For tests: how far the disc in it has turned, in degrees. */
+    get spun() { return disc ? disc.rotation.z / rad : null },
     /** For tests: where it is on the screen. */
     box: (w: number, h: number) => { pivot?.updateMatrixWorld(true); return pivot && bounds(pivot, camera, w, h) },
     /** For tests: how far the object is turned from its front, in degrees. */

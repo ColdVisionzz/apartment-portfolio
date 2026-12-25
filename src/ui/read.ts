@@ -1,4 +1,4 @@
-import { cereal, projects } from '../content/content'
+import { cereal, projects, type Toy } from '../content/content'
 import { jobs } from '../content/jobs'
 import { cvText } from './cv'
 import './read.css'
@@ -7,8 +7,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
 /** The text of a held object, as real HTML that looks like that object. A native dialog traps focus and closes on Esc. */
 export function openRead(root: HTMLElement, id: string) {
-  const [, kind, n] = id.match(/^(book|figurine)_(\d)$/) ?? [, id, '1']
-  const html = kind === 'cereal' ? carton() : kind === 'book' ? book(Number(n)) : kind === 'figurine' ? leaflet(Number(n)) : kind === 'cv' ? sheet() : ''
+  const [, kind, which] = id.match(/^(book|figurine)_(\w+)$/) ?? [, id, '']
+  const html = kind === 'cereal' ? carton() : kind === 'book' ? book(Number(which)) : kind === 'figurine' ? leaflet(which as Toy) : kind === 'cv' ? sheet() : ''
   if (!html) return
   const d = document.createElement('dialog')
   d.className = `read ${kind} ${id}`
@@ -28,7 +28,7 @@ export function openBeside(root: HTMLElement, id: string) {
   const a = document.createElement('aside')
   a.className = `read figurine beside ${id}`
   a.setAttribute('aria-labelledby', 'read-title')
-  a.innerHTML = leaflet(Number(id.at(-1)), false)
+  a.innerHTML = leaflet(id.replace('figurine_', '') as Toy, false)
   root.append(a)
   return a
 }
@@ -67,17 +67,18 @@ function book(n: number) {
     </div>`
 }
 
-// The four of the series, as the factory drew them. 40 x 52, one ink.
-const TOYS = [
-  '<path class="line wide" d="M14 12V6h12v6"/><path d="M5 12h30v29H5z"/><path class="cut" d="M12 27h15M22 22l5 5-5 5"/><path d="M3 43h34v5H3z"/>',
-  '<circle cx="20" cy="10" r="7"/><path d="M12 10a8 8 0 0 1 16 0" class="line"/><path d="M4 20h32l-3 24H7z"/><path class="cut" d="M8 29h24M10 33h20"/>',
-  '<path class="line wide" d="M13 20v-7a7 7 0 0 1 14 0v7"/><path d="M9 19h22v17H9z"/><path class="cut" d="M20 25v5"/><path d="M4 38h32v4H4zM7 42h3v6H7zM30 42h3v6h-3z"/>',
-  '<path d="M12 2h16v31H12z"/><g class="hole"><circle cx="20" cy="8" r="3.4"/><circle cx="20" cy="17.5" r="3.4"/></g><path class="line" d="M12 22l-7 7M28 22l7 8M17 33v14M23 33v14"/>',
-]
+// The five of the series, as the factory drew them. 40 x 52, one ink.
+const TOYS: Record<Toy, string> = {
+  player: '<path d="M1 11h9v30H1zM30 11h9v30h-9zM11 6h18v35H11z"/><g class="hole"><circle cx="20" cy="17" r="7.4"/><circle cx="5.5" cy="31" r="2.8"/><circle cx="34.5" cy="31" r="2.8"/></g><circle cx="20" cy="17" r="2.2"/><path class="cut" d="M14 30h12M14.5 36h1M19.5 36h1M24.5 36h1"/><path d="M3 43h34v5H3z"/>',
+  suitcase: '<path class="line wide" d="M14 12V6h12v6"/><path d="M5 12h30v29H5z"/><path class="cut" d="M12 27h15M22 22l5 5-5 5"/><path d="M3 43h34v5H3z"/>',
+  bouncer: '<circle cx="20" cy="10" r="7"/><path d="M12 10a8 8 0 0 1 16 0" class="line"/><path d="M4 20h32l-3 24H7z"/><path class="cut" d="M8 29h24M10 33h20"/>',
+  padlock: '<path class="line wide" d="M13 20v-7a7 7 0 0 1 14 0v7"/><path d="M9 19h22v17H9z"/><path class="cut" d="M20 25v5"/><path d="M4 38h32v4H4zM7 42h3v6H7zM30 42h3v6h-3z"/>',
+  light: '<path d="M12 2h16v31H12z"/><g class="hole"><circle cx="20" cy="8" r="3.4"/><circle cx="20" cy="17.5" r="3.4"/></g><path class="line" d="M12 22l-7 7M28 22l7 8M17 33v14M23 33v14"/>',
+}
 
 /** The folded leaflet that came with the toy. */
-function leaflet(n: number, closes = true) {
-  const p = projects[n - 1]
+function leaflet(toy: Toy, closes = true) {
+  const p = projects.find(p => p.toy === toy)
   if (!p) return ''
   const link = (url: string, label: string) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}<span class="vh"> (opens in a new tab)</span></a>`
   return `
@@ -87,6 +88,6 @@ function leaflet(n: number, closes = true) {
       ${p.worthKnowing ? `<p class="fold"><b>Worth knowing:</b> ${esc(p.worthKnowing)}</p>` : ''}
       <p class="fold"><b>Built with:</b> ${esc(p.builtWith)}.</p>
       <p class="fold links">${p.demo ? link(p.demo.url, 'Demo') : ''}${link(p.code.url, p.code.label)}${p.demo ? `<small>${esc(p.demo.note)}.</small>` : ''}</p>
-      <div class="fold series" aria-hidden="true"><span>Samla alla fyra</span>${TOYS.map((t, i) => `<svg viewBox="0 0 40 50"${i === n - 1 ? ' class="this"' : ''}>${t}</svg>`).join('')}</div>
+      <div class="fold series" aria-hidden="true"><span>Samla alla fem</span>${projects.map(p => `<svg viewBox="0 0 40 50"${p.toy === toy ? ' class="this"' : ''}>${TOYS[p.toy]}</svg>`).join('')}</div>
     </div>`
 }

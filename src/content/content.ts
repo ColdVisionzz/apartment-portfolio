@@ -2,7 +2,13 @@
 
 import { jobs } from './jobs.ts'
 
+/** The figurines by name, left to right on the shelf. Everything that belongs to one of them, from its model to its colour, goes by `figurine_` and its name. */
+export const TOYS = ['player', 'suitcase', 'bouncer', 'padlock', 'light'] as const
+export type Toy = typeof TOYS[number]
+
 export interface Project {
+  /** Its figurine. */
+  toy: Toy
   name: string
   /** What it is, in two or three words. */
   what: string
@@ -34,9 +40,17 @@ export const education = {
   ],
 }
 
+/** In the order of `TOYS`: on /cv and in every other CV, and along the shelf. */
 export const projects: Project[] = [
   {
-    name: 'Inbox to Draft', what: 'Email to Proposal',
+    toy: 'player', name: 'Niche Music Streamer', what: 'Self-Hosted Music Player',
+    about: 'A music player for my own collection, running on my own server. I wanted to stream my music from anywhere and share it with a few friends, in an interface I actually enjoy using.',
+    worthKnowing: 'the whole app takes its colours from the album cover that is playing, with contrast checks so the text stays readable. Navidrome handles the library, and a small service of my own keeps listening history, ratings and album requests.',
+    builtWith: 'React, TypeScript, Vite, Node.js, Navidrome, Caddy, Docker',
+    code: { label: 'Code', url: 'https://github.com/ColdVisionzz/niche-music-streamer' },
+  },
+  {
+    toy: 'suitcase', name: 'Inbox to Draft', what: 'Email to Proposal',
     about: 'The technical case that got me hired. A hotel enquiry arrives by email, and a draft proposal is waiting moments later. The model proposes, code decides, a human sends.',
     worthKnowing: 'every value the model extracts needs an exact quote from the email, and code checks that the quote exists. Queue with retries and leases in Postgres, protection against duplicate drafts, and tests against a real database.',
     builtWith: 'Next.js, React, TypeScript, Postgres, Vercel AI SDK',
@@ -44,20 +58,20 @@ export const projects: Project[] = [
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/proposales-technical-case' },
   },
   {
-    name: 'Gatekeep', what: 'Music Journal App',
+    toy: 'bouncer', name: 'Gatekeep', what: 'Music Journal App',
     about: 'A daily music journal for Android. Take a photo, pick four albums that sum up your day, and share it as one image.',
     worthKnowing: 'no accounts, no backend, no tracking. Everything stays on the phone, and a damaged history file is set aside instead of crashing the app.',
     builtWith: 'Expo, React Native, TypeScript',
     code: { label: 'Code and download', url: 'https://github.com/ColdVisionzz/Gatekeep' },
   },
   {
-    name: 'Educational Password Tester', what: 'Security Teaching Tool',
+    toy: 'padlock', name: 'Educational Password Tester', what: 'Security Teaching Tool',
     about: 'A desktop tool that shows how password testing works, with a dictionary simulator and a brute-force time estimate. It has a cinematic mode, purely because it looks good. No real cracking is performed.',
     builtWith: 'Python, PyQt6',
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/Educational-Password-Tester' },
   },
   {
-    name: 'Greenlight Markdown', what: 'Terminal Markdown Editor',
+    toy: 'light', name: 'Greenlight Markdown', what: 'Terminal Markdown Editor',
     about: 'A Markdown editor that lives in the terminal, with linked notes, a graph view with simulated physics, and seven colour themes.',
     builtWith: 'Python, curses',
     code: { label: 'Code', url: 'https://github.com/ColdVisionzz/Greenlight-MD' },
@@ -94,6 +108,8 @@ const years = ({ from, to }: { from: string; to: string }) => { const [a, b] = [
 const numbered = <P extends string, N extends string>(prefix: P, _: N, list: string[]) =>
   Object.fromEntries(list.map((name, i) => [`${prefix}_${i + 1}`, name])) as Record<`${P}_${N}`, string>
 
+const toys = (say: (p: Project) => string) => Object.fromEntries(projects.map(p => [`figurine_${p.toy}`, say(p)])) as Record<`figurine_${Toy}`, string>
+
 /** Names of the things that light up, shown small at the bottom of the screen. */
 export const names = {
   cv: 'Paper', slot: 'Letter Slot', handle: 'Door', light: 'Light', noticeboard: 'Noticeboard', ad: 'Newspaper Ad', note: 'Write a note',
@@ -101,7 +117,7 @@ export const names = {
   page: 'Turn the page', page_back: 'Turn back',
   button_up: 'Channel up', button_down: 'Channel down',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => j.company)),
-  ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => p.name)),
+  ...toys(p => p.name),
   ...numbered('frame', '' as '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9', diplomas.map(d => d.title)),
 }
 
@@ -110,7 +126,7 @@ export const purposes: Partial<Record<keyof typeof names, string>> = {
   cv: '(CV)', slot: '(Leave a Note)', handle: '(Come In)', light: '(On and Off)', noticeboard: '(How This Works)', ad: '(Plain CV)',
   pc: '(About Me, CV and Blog)', cereal: '(How I Work)', bookshelf: '(Experience)', figurines: '(Projects)', tv: '(Personal Art)', diplomas: '(Skills and Education)', window: '(Stockholm Right Now)', calendar: '(GitHub Activity)',
   ...numbered('book', '' as '1' | '2' | '3' | '4', jobs.map(j => `(${years(j)})`)),
-  ...numbered('figurine', '' as '1' | '2' | '3' | '4', projects.map(p => `(${p.what})`)),
+  ...toys(p => `(${p.what})`),
 }
 /** Both lines in one, for screen readers. */
 export const label = (id: string) => [names[id as keyof typeof names], purposes[id as keyof typeof names]].filter(Boolean).join(' ')

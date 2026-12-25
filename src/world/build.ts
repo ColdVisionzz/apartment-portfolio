@@ -57,6 +57,21 @@ export function pool(all: Mesh[]) {
   return decal(new Mesh(mergeGeometries(all.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix) })), all[0].material))
 }
 
+/** The same for shadows of things that leave one at a time: `userData.shades` shows or hides those of one of them, still in a single draw call. */
+export function shades(all: [id: string, of: Mesh[]][]) {
+  const m = pool(all.flatMap(([, of]) => of)), index = m.geometry.index!, whole = index.array.slice(), at = new Map<string, [number, number]>()
+  let n = 0
+  for (const [id, of] of all) { const start = n; for (const o of of) n += o.geometry.index!.count; at.set(id, [start, n]) }
+  m.userData.shades = (id: string, on: boolean) => {
+    const [from, to] = at.get(id) ?? [0, 0]
+    if (from === to) return
+    for (let i = from; i < to; i++) index.setX(i, on ? whole[i] : 0)
+    index.needsUpdate = true
+  }
+  m.userData.shaded = () => Object.fromEntries([...at].map(([id, [from, to]]) => [id, Array.from({ length: to - from }, (_, i) => index.getX(from + i)).some(Boolean)]))
+  return m
+}
+
 /** Dust on a board of w x d metres, with a clean ring round the foot of everything standing on it. `feet` are metres from the middle, and the radius. */
 export function dust(w: number, d: number, feet: [x: number, y: number, r: number][]) {
   const k = 256, c = document.createElement('canvas'), g = c.getContext('2d')!

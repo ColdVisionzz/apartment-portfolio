@@ -169,7 +169,7 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
   const dim = () => { light(null); under = null; hint = null; glow.clear(); dirty = true }
 
   /** Shadows go with the thing that casts them. */
-  const shadows = (v: StageView, id: string, on: boolean) => v.scene.traverse(o => { if (o.userData.under === id) o.visible = on })
+  const shadows = (v: StageView, id: string, on: boolean) => v.scene.traverse(o => { if (o.userData.under === id) o.visible = on; o.userData.shades?.(id, on) })
   /** Holding is over, whichever way it ended. */
   function letGo() {
     if (!held) return
@@ -548,14 +548,16 @@ export function createStage(host: HTMLElement, mountHud: MountHud, opts: Options
       if (g >= 0) pose = glided(goal(home!.camera), g)
       draw()
     },
-    /** For tests: what lies under a point, how a thing lies in the picture, and the colours of the highlights. */
+    /** For tests: what lies under a point, how a thing lies in the picture and in the room, whose shadows are there, and the colours of the highlights. */
     under: (x: number, y: number) => { aim(); return names(view!.scene, camera, x, y, W, H) },
     holding: () => inspect.box(W, H),
     there: (name: string) => !!view?.scene.getObjectByName(name)?.visible,
     carry(way: number) { inspect.at(way); draw() },
     outline: (name: string) => { const o = view?.scene.getObjectByName(name); aim(); return o ? bounds(o, camera, W, H) : null },
+    shaded: () => { let all: Record<string, boolean> = {}; view?.scene.traverse(o => { if (o.userData.shaded) all = o.userData.shaded() }); return all },
+    space: (name: string) => { const b = new Box3().setFromObject(view!.scene.getObjectByName(name)!, true); return { min: b.min.toArray(), max: b.max.toArray() } },
     colours: () => Object.fromEntries((view?.spots ?? []).map(s => [s.id, s.colour])),
-    state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, glow: Object.fromEntries([...glow].map(([s, l]) => [s.id, l])), held: held?.id ?? null, close: !!close, angle: inspect.angle, dark, moving: !still(), intro: !!intro, home: !!home, slid, sweep: !!sweep, shift: pipe.shift(), pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov, tv: (view?.tv ?? home?.tv)?.state() ?? null, at: close?.id ?? null }),
+    state: () => ({ view: view?.id ?? null, lit: lit?.id ?? null, glow: Object.fromEntries([...glow].map(([s, l]) => [s.id, l])), held: held?.id ?? null, close: !!close, angle: inspect.angle, spun: inspect.spun, dark, moving: !still(), intro: !!intro, home: !!home, slid, sweep: !!sweep, shift: pipe.shift(), pos: camera.position.toArray(), yaw: MathUtils.radToDeg(camera.rotation.y), fov: camera.fov, tv: (view?.tv ?? home?.tv)?.state() ?? null, at: close?.id ?? null }),
   })
 }
 declare global { interface Window { __READY?: boolean; __STATS?: { triangles: number; calls: number }; __STAGE?: ReturnType<typeof createStage> } }

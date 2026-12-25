@@ -40,17 +40,17 @@ export const LEAN = { mouse: 5, finger: .03, pitch: 2, ease: 6 }
  *  `glass` is the share of all this that a lit screen or a window pane takes. */
 export const HIGHLIGHT = { colour: .45, lift: .22, dark: .48, light: 1.35, glass: .14 }
 /** What is read, and how many times it is looked at across one of the room's pixels: its letters stay whole when they are shrunk that far. */
-export const PRINT = { looks: 4, on: ['cereal', 'book_1', 'book_2', 'book_3', 'book_4', 'print_calendar', 'print_cv', 'print_cv_page', 'print_noticeboard', 'print_flyer', 'print_ad', 'print_figurines'] }
+export const PRINT = { looks: 4, on: ['cereal', 'book_1', 'book_2', 'book_3', 'book_4', 'print_calendar', 'print_cv', 'print_cv_page', 'print_noticeboard', 'print_flyer', 'print_ad', 'print_figurines', 'print_player'] }
 /** A print whose black has to be as black as on the flyer beside it: how light its own black ink is, as light from 0 to 1, and `dark` in `HIGHLIGHT` while it is lit. */
 export const INK: Record<string, { black: number; dark: number }> = { print_ad: { black: .018, dark: 0 } }
 /** Where the usual highlight isn't right, by thing or by material: how much of it, and how much brighter its colour. The flyer is read while it is lit.
  *  Light blue has to win over the yellow of the cereal box. The diplomas in the room and the window frame are brown, the suitcase is black, and the padlock has the opposite colour of its own. */
-export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_1: [1.4, 1.3], figurine_3: [1.5, 1.1] }
+export const STRENGTH: Record<string, [much: number, bright: number]> = { print_flyer: [.35, 1], diplomas: [1.35, 1.25], print_diplomas: [.7, 1.4], cereal: [1.25, 1], window: [1.1, 1.4], figurine_suitcase: [1.4, 1.3], figurine_padlock: [1.5, 1.1] }
 /** The colour each thing takes on. Side by side they are never alike. */
 export const GLOWS: Record<string, string> = {
   bookshelf: '#f4b47c', cereal: '#58b4ff', pc: '#aee6c4', tv: '#cbb6f2', figurines: '#f5aaa4', diplomas: '#ffd95e', window: '#c2ebea', calendar: '#f7b0cb',
   book_1: '#f4b47c', book_2: '#a3d3f0', book_3: '#aee6c4', book_4: '#f5aaa4',
-  figurine_1: '#f5aaa4', figurine_2: '#a3d3f0', figurine_3: '#cbb6f2', figurine_4: '#aee6c4',
+  figurine_player: '#d3e58f', figurine_suitcase: '#f5aaa4', figurine_bouncer: '#a3d3f0', figurine_padlock: '#cbb6f2', figurine_light: '#aee6c4',
   frame_1: '#f3e09a', frame_2: '#a3d3f0', frame_3: '#f5aaa4', frame_4: '#aee6c4', frame_5: '#f4b47c', frame_6: '#cbb6f2', frame_7: '#c2ebea', frame_8: '#f7b0cb', frame_9: '#d3e58f',
   handle: '#f4b47c', cv: '#a3d3f0', slot: '#f3e09a', light: '#aee6c4', noticeboard: '#f5aaa4', ad: '#fff0cf', note: '#f5aaa4', button_up: '#cbb6f2', button_down: '#aee6c4',
 }
@@ -64,14 +64,14 @@ export const GLIDE = { time: .75, drop: .045, tilt: 1.6 }
 export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
 /** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
-/** The figurine shelf with everything on it: where its board meets the wall, and how much larger it is than it was modelled, so that the four can be told apart from the doorway. */
-export const TOYS = { x: 2.3, y: 1.67, z: 1.4, size: 1.6 }
+/** The figurine shelf with everything on it: where its board meets the wall, and how much larger it is than it was modelled, so that all of them can be told apart from the doorway. `along`: where each stands, metres from the middle of the board as it was before the fifth came. */
+export const TOYS = { x: 2.3, y: 1.67, z: 1.4, size: 1.6, board: [-.55, .35], along: { player: -.425, suitcase: -.243, bouncer: -.085, padlock: .068, light: .219 }, turn: { player: -78, suitcase: -90, bouncer: -90, padlock: -90, light: -98 } } as const
 /** A camera in front of it, metres from the wall, above the board and along it, in the model's own size. */
 const toys = (away: number, up: number, along: number, p: Partial<Pose>) => pose(TOYS.x - away * TOYS.size, TOYS.y + up * TOYS.size, TOYS.z + along * TOYS.size, { yaw: -90, lean: 5, ...p })
 const shelf = (away: number, along: number) => toys(away, .05, along, { fov: 28, shift: .01 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })
 /** The CV slides out of the slot before it comes to the hand: the share of the way that takes, metres, and seconds for all of the way. */
 export const OUT = .35, SLIDE = { far: .078, time: .8 }
-export const HELD = { /** The size of the pixels of what is held, in the room's pixels. Only the CV has smaller ones, so that it can be read. */ pixels: 1, cv: .5, fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
+export const HELD = { /** The size of the pixels of what is held, in the room's pixels. Only the CV has smaller ones, so that it can be read. */ pixels: 1, cv: .5, /** Degrees a second that a disc in it turns. */ spin: 30, fov: 28, fill: .85, fillWidth: .92, rise: .022, dim: .38, /** What the other figurines fade to behind the one in the hand, so its outline is clear. */ others: '#1d3020', lift: .5, zoom: [.8, 2.6], /** On a lying phone, where the buttons are a bigger part of the height. */ low: { fill: .75, rise: .045 }, /** With its text beside it: how much of the left half it may reach across. */ beside: .94, ambient: .86, key: .22 } as const
 
 /** The computer's glass. `blink` is ms between the cursor's two states. */
 export const MONITOR = { glow: 1, blink: 530 }
@@ -132,7 +132,7 @@ export const ROOM: SceneStyle & {
     cereal: { landscape: pose(1.08, 1.22, 1.17, { pitch: -20, fov: 46 }), low: pose(1.1, 1.1, 1.08, { pitch: -16 }), portrait: pose(1.145, 1.5, 1.3, { pitch: -27, fov: 46, shift: .045 }) },
     bookshelf: { landscape: pose(-1.66, 1.4, 1.35, { pitch: -8 }), low: pose(-1.72, 1.37, .92, { pitch: -3 }), portrait: pose(-1.775, 1.3, 1.47, { shift: .08 }) }, // four spines fill a phone
     figurines: { // two at a time on a phone, and a sliver of the next
-      landscape: toys(.62, .065, -.005, { fov: 40 }), low: toys(.555, .065, -.005, { fov: 38 }), portrait: shelf(1.53, -.132), rests: [shelf(1.53, -.132), shelf(1.61, .131)], drag: 1.15,
+      landscape: toys(.85, .065, -.098, { fov: 40 }), low: toys(.7, .065, -.098, { fov: 38 }), portrait: shelf(1.66, -.334), rests: [shelf(1.66, -.334), shelf(1.53, -.132), shelf(1.61, .131)], drag: 1.15,
     },
     diplomas: { landscape: pose(-.94, 1.535, 1.68, { yaw: 88 }), low: pose(-.94, 1.535, 1.81, { yaw: 88 }), portrait: wall(-.25, 2.012, .05), rests: [wall(-.25, 2.012, .05), wall(-.57, 1.188, -.04)], drag: .9 }, // two columns at a time on a phone
     window: { landscape: pose(-.35, 1.4, 2.05, { shift: .06 }), low: pose(-.42, 1.4, 1.66), portrait: pose(-.45, 1.4, 4.2, { shift: .16 }) },

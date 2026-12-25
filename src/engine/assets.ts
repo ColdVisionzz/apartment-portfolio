@@ -22,7 +22,7 @@ const SURFACES: Record<string, Surface> = {
   print_logo: { file: 'logo', print: true, held: 'logo' }, // the Proposales logo. 'logo-plain' in both places takes it away
   cereal: { file: 'cereal-small', print: true, held: 'cereal' },
   book_1: { file: 'book_1-small', print: true, held: 'book_1' }, book_2: { file: 'book_2-small', print: true, held: 'book_2' }, book_3: { file: 'book_3-small', print: true, held: 'book_3' }, book_4: { file: 'book_4-small', print: true, held: 'book_4' },
-  print_figurines: { file: 'figurines-small', print: true, held: 'figurines' }, print_diplomas: { file: 'diplomas', print: true },
+  print_figurines: { file: 'figurines-small', print: true, held: 'figurines' }, print_player: { file: 'player-small', print: true, held: 'player' }, print_diplomas: { file: 'diplomas', print: true },
   noticeboard: { file: 'noticeboard' }, print_noticeboard: { file: 'noticeboard', print: true }, print_flyer: { file: 'flyer', print: true }, print_ad: { file: 'ad.webp', print: true },
   print_flap: { file: 'flap', print: true }, print_sticker: { file: 'sticker', print: true }, print_cv: { file: 'cv', print: true },
   print_cv_page: { file: 'cv_page-small', print: true, held: 'cv_page' }, print_cv_back: { file: 'cv_back', print: true, held: 'cv_back' },

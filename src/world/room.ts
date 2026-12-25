@@ -1,9 +1,10 @@
 import { Box3, BufferAttribute, Group, Mesh, Scene, Vector3, type Material, type MeshLambertMaterial, type Object3D } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { TOYS as NAMES } from '../content/content'
 import { SHELF } from '../content/jobs'
 import type { Assets } from '../engine/assets'
 import { LEAF, ROOM as s, TOYS, type Placed } from '../render/style'
-import { blob, block, decal, dust, edge, join, panel, pool } from './build'
+import { blob, block, decal, dust, edge, join, panel, pool, shades } from './build'
 import { createOutside, type Live, type Outside } from './outside'
 import type { Leaf } from './leaf'
 import type { Screen } from './screen'
@@ -70,7 +71,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
       seat.position.y = .44; rest.position.set(0, .46, -.2); g.add(seat, rest)
       return g
     }),
-    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'calendar', 'fittings', 'job_book', 'bed', 'figurine_1', 'figurine_2', 'figurine_3', 'figurine_4'] as const).map(model),
+    ...(['pc', 'tv', 'tv_stand', 'bookcase', 'frames', 'window', 'radiator', 'shelf', 'calendar', 'fittings', 'job_book', 'bed', ...NAMES.map(n => `figurine_${n}` as const)] as const).map(model),
   ])
   desk.position.set(DESK.x, 0, DESK.d / 2 + .01); scene.add(desk)
   const deskWear = decal(panel(DESK.w, DESK.d, a.material('wear-desk'), () => 1, true, .7))
@@ -128,24 +129,25 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     const slot = bookcase.getObjectByName(`slot_${SHELF.indexOf(i) + 1}`) // the gap left for it, with how it leans
     if (slot) { slot.updateWorldMatrix(true, false); slot.matrixWorld.decompose(g.position, g.quaternion, g.scale); scene.add(g) } else place(g, { x: k.x - .4 + (SHELF.indexOf(i) + 1) * .15, z: k.z, turn: 90 }, 1.27)
   }
-  const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = []
+  const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = [], [from, to] = TOYS.board, middle = (from + to) / 2, dark: [string, Mesh[]][] = []
   const onShelf: Object3D[] = [shelf]
   figurines.forEach((o, i) => {
-    const stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z - .243 + [0, .158, .311, .462][i] // along the whole board, so they stay apart from across the room, and still near enough for two to fill a phone
-    place(o, { x: sh.x - .08, z, turn: [-90, -90, -90, -98][i] }, 1.45 - stands) // the last one, at the end, turns to the visitor
+    const name = NAMES[i], stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z + TOYS.along[name], wide = name === 'player' ? 1.35 : 1 // along the whole board, so they stay apart from across the room, and still near enough for two to fill a phone
+    place(o, { x: sh.x - .08, z, turn: TOYS.turn[name] }, 1.45 - stands) // the ones at the ends turn to the visitor
     // On the board and, softer and a little lower, on the wall behind.
-    const m = blob(.12, .12, s.shadow * .9), on = blob(.2, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
-    const both = pool([m, on]); both.userData.under = `figurine_${i + 1}`; Object.assign(both.material, { polygonOffset: false }); scene.add(both); onShelf.push(o, both) // or the shadow lies over the foot of the toy
-    feet.push([z - sh.z, 0, .041])
+    const m = blob(.12 * wide, .12, s.shadow * .9), on = blob(.2 * wide, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
+    onShelf.push(o); dark.push([`figurine_${name}`, [m, on]])
+    feet.push([z - sh.z - middle, 0, name === 'player' ? .054 : .041])
   })
-  const film = dust(.7, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z); film.rotation.z = -Math.PI / 2; Object.assign(film.material, { polygonOffset: false }); scene.add(film)
+  const film = dust(to - from, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z + middle); film.rotation.z = -Math.PI / 2; Object.assign(film.material, { polygonOffset: false }); scene.add(film)
   // Under the board and beside its brackets.
-  const board = blob(.8, .25, s.shadow * .9), under = [board]; onWall(board, sh.z + .01, 1.41)
-  for (const x of [-.235, .252]) { const m = blob(.075, .19, 0); onWall(m, sh.z + x + .012, 1.36); under.push(m) }
-  Object.assign(board.material, { polygonOffset: false }); const dark = pool(under); scene.add(dark) // or it creeps over the brackets
+  const board = blob(to - from + .1, .25, s.shadow * .9), under = [board]; onWall(board, sh.z + middle + .01, 1.41)
+  for (const x of [-.435, .252]) { const m = blob(.075, .19, 0); onWall(m, sh.z + x + .012, 1.36); under.push(m) }
+  // All the shadows are one mesh, and each toy takes its own part along when it is picked up. Without an offset, or they lie over the feet of the toys and creep over the brackets.
+  const shadow = shades([['shelf', under], ...dark]); Object.assign(shadow.material, { polygonOffset: false }); scene.add(shadow)
   // All of it larger, from the point where the board meets the wall.
   const nail = new Vector3(TOYS.x, 1.45, sh.z)
-  for (const o of [...onShelf, film, dark]) { o.position.sub(nail).multiplyScalar(TOYS.size).add(nail).setY(TOYS.y + (o.position.y - 1.45)); o.scale.multiplyScalar(TOYS.size) }
+  for (const o of [...onShelf, film, shadow]) { o.position.sub(nail).multiplyScalar(TOYS.size).add(nail).setY(TOYS.y + (o.position.y - 1.45)); o.scale.multiplyScalar(TOYS.size) }
 
   scene.add(pool(still))
 
