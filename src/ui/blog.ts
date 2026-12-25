@@ -103,7 +103,7 @@ export async function readBlog(dir: string, say: (line: string) => void = () => 
       const look = { picture: (f: string, alt: string) => `<img src="/blog/${esc(f)}" alt="${esc(alt)}" ${sizes.get(f)}>` }
       const html = markdown(text, { ...look, top: 2, id: 'id' }), about = plain(html.match(/<p>(.*?)<\/p>/s)?.[1] ?? '')
       posts.push({ name, title: title!, date: date!, html: markdown(text, { ...look, top: 4, id: 'data-id' }) })
-      pages.set(name, page(title!, about.length > 160 ? `${about.slice(0, 159).replace(/\s+\S*$/, '')}…` : about || title!, `<main class="post">
+      pages.set(name, page(`/blog/${name}`, title!, about.length > 160 ? `${about.slice(0, 159).replace(/\s+\S*$/, '')}…` : about || title!, `<main class="post">
 <header><h1>${esc(title!)}</h1>
 <p class="contact"><time datetime="${date}">${new Date(date!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time></p></header>
 ${html}

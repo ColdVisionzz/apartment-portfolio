@@ -64,19 +64,39 @@ h1{font-size:20pt}h2{font-size:12pt;margin:14pt 0 7pt;padding-top:4pt;border-top
 .links a{display:block}
 }`
 
+/** The one address of the site, whatever name a visitor came by. */
+export const SITE = 'https://boywhocriedniche.com'
+/** What search engines and link previews read, on every page. The picture is made by `npm run share`. */
+export const head = (path: string, title: string, description: string) => `<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="icon" href="/favicon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Rustam's Apartment">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${SITE}${path}">
+<meta property="og:image" content="${SITE}${DOOR.src}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="${DOOR.width}">
+<meta property="og:image:height" content="${DOOR.height}">
+<meta property="og:image:alt" content="${esc(DOOR.alt)}">
+<meta name="twitter:card" content="summary_large_image">`
+export const DOOR = { src: '/door.jpg', width: 1200, height: 630, alt: "The door to Rustam's apartment, in a stairwell with a noticeboard beside it" }
+/** Who this is, as data for search engines. Never an email address or phone number. */
+export const person = () => `<script type="application/ld+json">${JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'Person', name: identity.name, jobTitle: identity.title, url: `${SITE}/`,
+  worksFor: { '@type': 'Organization', name: jobs[0].company }, sameAs: [identity.linkedin, identity.github],
+}).replaceAll('<', '\\u003c')}</script>`
+
 /** The page round it: /cv and every blog post look the same. */
-export const page = (title: string, description: string, body: string) => `<!doctype html>
+export const page = (path: string, title: string, description: string, body: string, data = '') => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
-<meta property="og:site_name" content="Rustam's Apartment">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(description)}">
-<link rel="icon" href="/favicon.png">
-<style>${css}</style>
+${head(path, title, description)}
+${data}<style>${css}</style>
 </head>
 <body>
 <div class="page">
@@ -114,5 +134,5 @@ export function cvText(top = 1, pre = ''): { head: string; body: string } {
 
 export function renderCv(): string {
   const { name, title, city } = identity, { head, body } = cvText()
-  return page(`${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`)
+  return page('/cv', `${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`, `${person()}\n`)
 }

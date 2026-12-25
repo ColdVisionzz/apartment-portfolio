@@ -14,6 +14,7 @@
     "cats": "tsx scripts/cats.ts",
     "clips": "tsx scripts/clips.ts",
     "audio": "tsx scripts/audio.ts",
+    "share": "tsx scripts/share.ts",
     "shots": "tsx scripts/shots.ts"
   },
   "dependencies": {

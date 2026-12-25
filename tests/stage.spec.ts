@@ -551,12 +551,6 @@ test('the slot takes a note', async ({ page }) => {
   await expect(page.locator('dialog[open]')).toBeVisible()
 })
 
-test('without WebGL the visitor gets the plain version', async ({ page }) => {
-  await page.addInitScript(() => { const own = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...a: unknown[]) { return /webgl/.test(kind) ? null : (own as (...a: unknown[]) => unknown).call(this, kind, ...a) } as typeof own })
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/cv/)
-})
-
 // ---------- the way in ----------
 /** The room is drawn once out of sight when it is in. Without a graphics card that takes seconds, and reading a pixel waits for it. */
 const atDoor = async (page: Page) => {

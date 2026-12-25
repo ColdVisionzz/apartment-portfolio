@@ -10,9 +10,11 @@ Object.assign(document.body.style, { margin: '0', overflow: 'hidden', background
 const app = document.querySelector<HTMLElement>('#app')!
 Object.assign(app.style, { position: 'fixed', inset: '0', overflow: 'hidden' })
 
-/** No WebGL, no room: the plain version says it all. */
+/** The front page in plain HTML, already in index.html (src/ui/front.ts). It goes when the room has started, and without WebGL it is the page. */
+const plain = document.querySelector<HTMLElement>('#plain')!
 function start() {
-  try { return createStage(app, mountHud, { still, edges: q.has('edges') }) } catch (e) { location.replace('/cv'); throw e }
+  try { const stage = createStage(app, mountHud, { still, edges: q.has('edges') }); plain.hidden = true; return stage }
+  catch (e) { app.remove(); document.body.removeAttribute('style'); plain.style.animation = 'none'; throw e }
 }
 const stage = window.__STAGE = start(), { assets } = stage
 

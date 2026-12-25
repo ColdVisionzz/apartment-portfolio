@@ -13,7 +13,7 @@ test.describe('without JavaScript', () => {
   test('everything on /cv is there', async ({ page }) => {
     const response = await page.goto('/cv')
     expect(response!.status()).toBe(200)
-    expect(await response!.text()).not.toMatch(/<script|\son\w+=|javascript:/i)
+    expect(await response!.text()).not.toMatch(/<script(?! type="application\/ld\+json">)|\son\w+=|javascript:/i)
 
     await expect(page.getByRole('heading', { level: 1, name: 'Rustam Charles Nurgushev' })).toBeVisible()
     for (const name of ['Summary', 'Experience', 'Projects', 'Skills', 'Education and certifications'])

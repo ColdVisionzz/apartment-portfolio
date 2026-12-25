@@ -9,6 +9,11 @@ function pages(): Plugin {
   const blog = (say: (line: string) => void) => import('./src/ui/blog.ts').then(b => b.readBlog(dir, say))
   return {
     name: 'pages',
+    // The front page in plain HTML, for whoever comes without JavaScript or WebGL.
+    async transformIndexHtml(html) {
+      const front = (await import('./src/ui/front.ts')).renderFront((await blog(() => {})).posts)
+      return html.replace('<!-- head: src/ui/front.ts -->', () => front.head).replace('<!-- plain: src/ui/front.ts -->', () => front.body)
+    },
     // The computer gets the published posts, and nothing at all about drafts.
     async load(id) {
       if (!id.endsWith('/src/content/posts.ts')) return
@@ -41,9 +46,10 @@ function pages(): Plugin {
       })
     },
     async generateBundle() {
-      const { renderCv } = await import('./src/ui/cv.ts'), { pages, pictures } = await blog(() => {})
+      const { renderCv } = await import('./src/ui/cv.ts'), { sitemap } = await import('./src/ui/front.ts'), { pages, pictures } = await blog(() => {})
       const put = (fileName: string, source: string | Uint8Array) => this.emitFile({ type: 'asset', fileName, source })
       put('cv/index.html', renderCv())
+      put('sitemap.xml', sitemap([...pages.keys()]))
       for (const [name, html] of pages) put(`blog/${name}/index.html`, html)
       for (const [file, data] of pictures) put(`blog/${file}`, data)
     },

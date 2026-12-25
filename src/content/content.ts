@@ -19,6 +19,7 @@ export const identity = {
   title: 'Full-Stack Software Engineer',
   city: 'Stockholm',
   linkedin: 'https://www.linkedin.com/in/rustam-nurgushev/',
+  github: 'https://github.com/ColdVisionzz',
 }
 
 export const summary =

@@ -204,7 +204,7 @@ test('the site, its links and the CV have their own names', async ({ page }) => 
   await expect(page).toHaveTitle("Rustam's Apartment")
   for (const p of ['og:title', 'og:site_name']) await expect(page.locator(`meta[property="${p}"]`)).toHaveAttribute('content', "Rustam's Apartment")
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /^Rustam Charles Nurgushev, Full-Stack Software Engineer/)
-  await expect(page.locator('h1')).toHaveText('Rustam Charles Nurgushev, Full-Stack Software Engineer')
+  await expect(page.locator('.hud h1')).toHaveText('Rustam Charles Nurgushev, Full-Stack Software Engineer')
   await page.goto('/cv'); await expect(page).toHaveTitle('Rustam Charles Nurgushev, Full-Stack Software Engineer')
 })
 
