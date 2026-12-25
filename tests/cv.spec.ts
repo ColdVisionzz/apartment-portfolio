@@ -1,11 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { projects, TOYS } from '../src/content/content'
 
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|mailto:[^\s"']|\btel:[+\d]/i
 // Swedish or international shapes only, so years, coordinates, hashes and minified numbers don't match.
 const PHONE = /(?<![\w.+#/-])(?:(?:\+|00)[1-9]\d{0,2}[ -]?(?:\(0\)[ -]?)?\d{1,3}(?:[ -]?\d{2,4}){2,4}|0[1-9]\d{0,2}(?:[ -]\d{2,4}){2,4}|07\d{8}|0[1-9]\d{0,2}-\d{5,8})(?![\w.-])/
 const findContact = (s: string) => s.match(EMAIL)?.[0] ?? s.match(PHONE)?.[0] ?? null
+
+test('projects go from newest to oldest everywhere: the lists follow the shelf, and only the printed page leaves one out', () => {
+  expect(projects.map(p => p.toy)).toEqual(['door', 'player', 'suitcase', 'bouncer', 'padlock', 'light']); expect([...TOYS]).toEqual(projects.map(p => p.toy))
+  expect(projects.filter(p => p.notOnPaper).map(p => p.name)).toEqual(["Rustam's Apartment"])
+})
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
@@ -23,12 +29,12 @@ test.describe('without JavaScript', () => {
     // Newest first, whatever the order on the shelf.
     expect((await page.getByRole('region', { name: 'Experience' }).getByRole('heading', { level: 3 }).allTextContents()).map(t => t.split(', ').at(-1))).toEqual(['Proposales', 'GlorifyTC', 'Georgisk Vinkällare', 'Ran Trans AB'])
     await expect(page.getByText('Pre Security (June 2025) and Cyber Security 101 (August 2025)')).toBeVisible()
-    expect((await page.getByRole('region', { name: 'Projects' }).getByRole('heading', { level: 3 }).allTextContents())).toEqual(['Niche Music Streamer', 'Inbox to Draft', 'Gatekeep', 'Educational Password Tester', 'Greenlight Markdown'])
-    for (const name of ['Niche Music Streamer', 'Inbox to Draft', 'Gatekeep', 'Educational Password Tester', 'Greenlight Markdown'])
+    expect((await page.getByRole('region', { name: 'Projects' }).getByRole('heading', { level: 3 }).allTextContents())).toEqual(["Rustam's Apartment", 'Niche Music Streamer', 'Inbox to Draft', 'Gatekeep', 'Educational Password Tester', 'Greenlight Markdown'])
+    for (const name of ["Rustam's Apartment", 'Niche Music Streamer', 'Inbox to Draft', 'Gatekeep', 'Educational Password Tester', 'Greenlight Markdown'])
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/rustam-nurgushev/')
     await expect(page.getByRole('link', { name: 'LinkedIn' })).toBeVisible()
-    await expect(page.locator('a[href^="https://github.com/ColdVisionzz/"]')).toHaveCount(5)
+    await expect(page.locator('a[href^="https://github.com/ColdVisionzz/"]')).toHaveCount(6)
     await expect(page.getByRole('link', { name: 'Demo' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Back to the apartment' })).toHaveAttribute('href', '/')
   })

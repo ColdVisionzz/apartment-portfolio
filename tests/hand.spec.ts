@@ -15,7 +15,7 @@ const marks = (page: Page) => page.evaluate(() => ({
 const NOTHING = { lines: 0, lit: null, glow: [], word: '' }, EMPTY = { x: 640, y: 60 }
 
 test.describe('put back', () => {
-  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_player'], ['figurines', 'figurine_bouncer'], ['bookshelf', 'book_1']]) for (const way of ['Esc', 'the button', 'Esc after its text', 'the button after its text']) {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_door'], ['figurines', 'figurine_player'], ['figurines', 'figurine_bouncer'], ['bookshelf', 'book_1']]) for (const way of ['Esc', 'the button', 'Esc after its text', 'the button after its text']) {
     if (id.startsWith('figurine') && way.includes('text')) continue // there it is always open
     test(`${id} with a mouse and ${way}: no line, and nothing lit that isn't under the mouse`, async ({ page }) => {
       await open(page, `/?still=1#${view}`)
@@ -45,7 +45,7 @@ test.describe('put back', () => {
     expect(await marks(page)).toEqual({ lines: 0, lit: 'cereal', glow: ['cereal'], word: label('cereal') })
   })
 
-  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_player']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_door'], ['figurines', 'figurine_player']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
     await open(page, `/?still=1#${view}`)
     await page.mouse.move(EMPTY.x, EMPTY.y)
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter')
@@ -113,7 +113,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
   })
 
   test('it turns freely while the text is marked and followed, and a drag in the text never turns it', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_player#figurines')
+    await open(page, '/?still=1&hold=figurine_door#figurines')
     const angle = async () => (await state(page)).angle, x = width / 4, y = height / 2
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 4 }); await page.mouse.up()
     expect(await angle()).toBeGreaterThan(30)
@@ -122,15 +122,15 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
     await page.mouse.move(p.x + 24, p.y + p.height / 2); await page.mouse.down(); await page.mouse.move(p.x + 200, p.y + p.height / 2, { steps: 5 }); await page.mouse.up()
     expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(5)
     await page.mouse.wheel(0, 200)
-    expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_player')
+    expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_door')
     const [popup] = await Promise.all([page.waitForEvent('popup'), leaflet(page).getByRole('link', { name: 'Code' }).click()]); await popup.close()
-    expect((await state(page)).held).toBe('figurine_player')
+    expect((await state(page)).held).toBe('figurine_door')
   })
 
   for (const way of ['Esc', 'Put back', 'a press on the empty room']) test(`${way} puts it back, and the leaflet leaves with it`, async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_player#figurines')
+    await open(page, '/?still=1&hold=figurine_door#figurines')
     await page.mouse.click(width / 4, height / 2) // a click on the figurine itself does nothing
-    expect((await state(page)).held).toBe('figurine_player')
+    expect((await state(page)).held).toBe('figurine_door')
     if (way === 'Esc') await page.keyboard.press('Escape'); else if (way === 'Put back') await page.getByRole('button', { name: way }).click(); else await page.mouse.click(width * .47, 20)
     await expect.poll(async () => (await state(page)).held).toBeNull()
     await expect(leaflet(page)).toHaveCount(0)
@@ -165,7 +165,7 @@ for (const calm of [false, true]) test(calm ? 'with reduced motion the disc in t
 test.describe('a figurine on a standing phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
 
-  for (const project of [projects[0], projects[2]]) test(`${project.name}: a drag turns it and never opens the text, a tap opens it, and it closes`, async ({ page }) => {
+  for (const project of projects.filter(p => ['door', 'player', 'bouncer'].includes(p.toy))) test(`${project.name}: a drag turns it and never opens the text, a tap opens it, and it closes`, async ({ page }) => {
     await open(page, `/?still=1&hold=figurine_${project.toy}#figurines`)
     await expect(page.locator('.hud .word')).toHaveText(lines.turn)
     await expect(page.locator('.read')).toHaveCount(0)
@@ -187,13 +187,13 @@ test.describe('a figurine on a standing phone', () => {
   })
 
   test('the line about tapping comes once on a device', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_player#figurines'); await expect(page.locator('.hud .word')).toHaveText(lines.turn)
+    await open(page, '/?still=1&hold=figurine_door#figurines'); await expect(page.locator('.hud .word')).toHaveText(lines.turn)
     await page.reload(); await page.waitForFunction(() => window.__READY === true)
-    expect((await state(page)).held).toBe('figurine_player'); await expect(page.locator('.hud .word')).toBeEmpty()
+    expect((await state(page)).held).toBe('figurine_door'); await expect(page.locator('.hud .word')).toBeEmpty()
   })
 
   test('turned on its side the open text becomes the leaflet beside it, and back', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_player#figurines')
+    await open(page, '/?still=1&hold=figurine_door#figurines')
     await page.touchscreen.tap(206, 450); await expect(page.getByRole('dialog')).toBeVisible()
     await page.setViewportSize({ width: 915, height: 412 })
     await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('aside.read')).toBeVisible()

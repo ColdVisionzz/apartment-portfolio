@@ -748,7 +748,7 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
   })
 
-  for (const [view, first, last] of [['figurines', 'figurine_player', 'figurine_light'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
+  for (const [view, first, last] of [['figurines', 'figurine_door', 'figurine_light'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
     await open(page, `/#${view}`)
     const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
     const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd') }
@@ -762,7 +762,7 @@ test.describe('phone', () => {
     expect(await state(page)).toMatchObject({ view, held: null, close: false })
   })
 
-  test('phone pictures are whole: four job books at once, two figurines and a sliver of the next, and no half diploma', async ({ page }) => {
+  test('phone pictures are whole: four job books at once, two figurines, and no half diploma', async ({ page }) => {
     /** Things in the picture, and those the edge cuts. A box is a little wider than what it holds. */
     const cut = (slide: number) => page.evaluate(slide => {
       window.__STAGE!.look({ slide })
@@ -772,9 +772,7 @@ test.describe('phone', () => {
     await open(page, '/?still=1#bookshelf')
     expect(await cut(0)).toEqual({ seen: ['book_4', 'book_3', 'book_2', 'book_1'], cut: [] })
     await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
-    expect(await cut(0)).toEqual({ seen: ['figurine_player', 'figurine_suitcase'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['figurine_suitcase', 'figurine_bouncer', 'figurine_padlock'], cut: ['figurine_padlock'] }); expect(await cut(2)).toEqual({ seen: ['figurine_bouncer', 'figurine_padlock', 'figurine_light'], cut: ['figurine_bouncer'] })
-    const sliver = (id: string, slide: number) => page.evaluate(([id, slide]) => { window.__STAGE!.look({ slide: Number(slide) }); const b = window.__STAGE!.box(String(id))!; return Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x) }, [id, slide])
-    for (const w of [await sliver('figurine_padlock', 1), await sliver('figurine_bouncer', 2)]) { expect(w).toBeGreaterThan(15); expect(w).toBeLessThan(45) }
+    for (const i of [0, 1, 2]) expect(await cut(i)).toEqual({ seen: TOYS.slice(2 * i, 2 * i + 2).map(t => `figurine_${t}`), cut: [] })
     await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
     expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7', 'frame_8', 'frame_9'], cut: [] })
   })
@@ -849,7 +847,7 @@ test('the job books stand in order of time from left to right, and the keyboard 
 /** The table in NOTES.md, round three. */
 const TABLE = { door: { handle: ['Door', '(Come In)'], cv: ['Paper', '(CV)'], slot: ['Letter Slot', '(Leave a Note)'], light: ['Light', '(On and Off)'] },
   hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'], calendar: ['Calendar', '(GitHub Activity)'] }, calendar: { page: ['', ''] },
-  bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_player: ['Niche Music Streamer', '(Self-Hosted Music Player)'], figurine_suitcase: ['Inbox to Draft', '(Email to Proposal)'], figurine_bouncer: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
+  bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_door: ["Rustam's Apartment", '(This Website)'], figurine_player: ['Niche Music Streamer', '(Self-Hosted Music Player)'], figurine_suitcase: ['Inbox to Draft', '(Email to Proposal)'], figurine_bouncer: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-line names at ${width}x${height}: as in the table, the second smaller and softer, whole and clear of the buttons`, async ({ page }) => {
   await page.setViewportSize({ width, height })
   await open(page, '/?still=1')
@@ -917,6 +915,16 @@ test('a figurine takes its own shadow along, and no other', async ({ page }) => 
     await page.evaluate(id => window.__STAGE!.activate(id), id); expect(await shadows()).toEqual({ ...all, [id]: false })
     await page.evaluate(() => window.__STAGE!.putBack()); await expect.poll(shadows).toEqual(all)
   }
+})
+
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`no figurine is cut off at ${width}x${height}: not on the shelf, and not from the room`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1#figurines')
+  const phone = height > width, whole = (slide: number) => page.evaluate(([slide, all]) => { window.__STAGE!.look({ slide: slide as number }); return (all as string[]).filter(t => { const b = window.__STAGE!.outline(`prop:figurine_${t}`); return b && b.x >= 0 && b.x + b.width <= innerWidth && b.y >= 0 && b.y + b.height <= innerHeight }) }, [slide, [...TOYS]] as [number, string[]])
+  const seen = []; for (const slide of phone ? [0, 1, 2] : [0]) seen.push(await whole(slide))
+  expect(seen).toEqual(phone ? [TOYS.slice(0, 2), TOYS.slice(2, 4), TOYS.slice(4)] : [[...TOYS]])
+  await page.evaluate(() => { location.hash = '#hub' }); await page.waitForFunction(() => window.__READY && window.__STAGE!.state().view === 'hub')
+  expect(await whole(phone ? 3 : 0)).toEqual([...TOYS])
 })
 
 test('the shelf hangs clear of the corner, the desk, the calendar and the TV, and everything on it stands on the board', async ({ page }) => {

@@ -263,7 +263,7 @@ test('things sound when they are used, and lighting them up is silent', async ({
   expect(way.slice(0, 3)).toEqual(['lock', 'door', 'sigh']); expect(way.slice(3).join(' ')).toMatch(/^(stone )+(lino ?)+$/)
   await settled(page, 'hub'); expect(await played(page)).toEqual(['shut'])
   await light(['tv', 'pc', 'cereal']); expect(await played(page)).toEqual([])
-  for (const [view, id, up, down] of [['cereal', 'cereal', ['box', 'card'], ['box', 'card_down']], ['bookshelf', 'book_1', ['slide', 'book'], ['book_down']], ['figurines', 'figurine_player', ['plastic'], ['plastic_down']], ['figurines', 'figurine_suitcase', ['plastic'], ['plastic_down']]] as const) {
+  for (const [view, id, up, down] of [['cereal', 'cereal', ['box', 'card'], ['box', 'card_down']], ['bookshelf', 'book_1', ['slide', 'book'], ['book_down']], ['figurines', 'figurine_door', ['plastic'], ['plastic_down']], ['figurines', 'figurine_player', ['plastic'], ['plastic_down']], ['figurines', 'figurine_suitcase', ['plastic'], ['plastic_down']]] as const) {
     await go(page, view); await act(id); expect(await played(page), id).toEqual(up)
     await page.waitForTimeout(700); await page.evaluate(() => window.__STAGE!.putBack()); await page.waitForFunction(() => !window.__STAGE!.state().held); expect(await played(page), id).toEqual(down)
   }
