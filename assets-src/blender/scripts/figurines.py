@@ -284,7 +284,7 @@ def player():
     for i in range(-2, 3): T.dome(i*.0110, z0+.0128, F+.0002, .0052 if i == 0 else .0038, .0026, '#e8178a' if i == 0 else WHITE, n=13)
     # loudspeakers, a little lower and further back
     for k in (-1, 1):
-        S = MT(k*.0494,.0005,BH-.0010+.0490) @ MR(k*4,'Z'); T.slab(.0345, .0980, .0350, .0034, .0018, WOOD, S, 3, 2); T.slab(.0285, .0920, .0060, .0040, .0018, CLOTH, S @ MT(0,-.0172,0), 3, 1)
+        S = MT(k*.0488,.0005,BH-.0010+.0490) @ MR(k*4,'Z'); T.slab(.0345, .0980, .0350, .0034, .0018, WOOD, S, 3, 2); T.slab(.0285, .0920, .0060, .0040, .0018, CLOTH, S @ MT(0,-.0172,0), 3, 1)
         for zc, r in ((-.0190,.0112),(.0230,.0070)):
             Q = S @ MT(0,-.0201,zc) @ MR(90,'X'); T.turn([(r+.0010,0),(r+.0006,.0009),(r-.0010,.0009),(r*.45,-.0001)], 18, '#565b66', Q); T.turn([(r*.48,-.0002),(r*.34,.0013),(0,.0018)], 10, '#8d939e', Q)
         # behind each: a port for the bass and two clamps for the cable
