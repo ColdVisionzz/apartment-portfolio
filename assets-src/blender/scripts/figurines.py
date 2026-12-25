@@ -92,7 +92,7 @@ class Toy(Mesh):
         s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], round, col, squash=sq); s.sticker(MT(0,0,b))
         n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; E = Matrix.Diagonal((*sq,1)); A = [math.asin(w/2/R/sq[0])*(2*j/n-1) for j in range(n+1)]
         s.grid([[E @ V((R*math.sin(a), -R*math.cos(a), z)) for a in A] for z in (z0, z1)], [[s.name(sq[0]*R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], s.art)
-    def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500, size=1):
+    def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500, size=1, domed=None):
         """Moves it to the right, centres it half way up, sizes it, shades, exports and saves."""
         xs = [p for f in s.f for p in f[0]]; low, top = (f(p.z for p in xs) for f in (min,max)); C = V((-right,0,(low+top)/2)); root = empty(name+'_root')
         for M in [s]+([extra] if extra else []): M.f = [([(p-C)*size for p in f[0]],*f[1:]) for f in M.f]
@@ -102,6 +102,7 @@ class Toy(Mesh):
         for o in obs:   # flats stay flat, rounded edges carry the bend
             sharpen(o, 46); bpy.context.view_layer.objects.active = o
             m = o.modifiers.new('n', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 50; bpy.ops.object.modifier_apply(modifier='n')
+            if domed: domed(o.data)
         ao(obs, dist=.022, low=.55, lows=dict(lamp=.95, disc=1))
         was = sum(tris().values())
         for o in obs:
@@ -314,12 +315,9 @@ def door():
         o, i, r, n0 = 1.024, .884, .0011, len(T.f); y0, y1 = F+.0004, F-.0034
         G = [ring(o*S,2.114,.0016,y0), ring(o*S,2.114,.0016,y1+r), ring(o*S-2*r,2.114-r/S,.0010,y1), ring(i*S+2*r*.7,2.044+r*.7/S,.0008,y1), ring(i*S,2.044,.0004,y1+r*.7), ring(i*S,2.044,.0004,y0)]
         for A, B in zip(G, G[1:]): loft(T, A, B, 'gloss')
-        T.since(n0, FRAME, X); T.slab(.886*S, 2.10*S, .0024, .0004, 0, BROWN, X @ MT(0,F,BH+.996*S), 1, 0)
-        n0 = len(T.f)
-        for x in (-.2, .2):   # sloping sides that start inside the leaf, so that no gap shows along them
-            q = [[V((x*S+sx*(w-i), y, BH+(1.02+sz*.93)*S-sz*i)) for sx, sz in ((-1,-1),(1,-1),(1,1),(-1,1))] for w, i, y in ((.0009,0,Y+.0003),(.0009,.0005,Y-.0004))]
-            loft(T, *q, 'gloss'); T.face(q[1])
-        T.since(n0, BROWN, X)
+        T.since(n0, FRAME, X); C = []        # the leaf: three panels that swell a little, so the shine slides over them, with a groove between each two
+        for a, b in ((-.443,-.208),(-.192,.192),(.208,.443)): C += [((a+b+(b-a)*u)/2, Y+.0007*u*u, 1) for u in (-1,-.6,-.2,.2,.6,1)]+[(b+.008, Y+.0010, .45)]
+        for (a, ya, s0), (b, yb, s1) in zip(C[:-1], C[1:-1]): T.face([X @ V((x*S, y, BH+h*S)) for x, y, h in ((a,ya,-.05),(b,yb,-.05),(b,yb,2.05),(a,ya,2.05))], None, 'gloss', True, paint(BROWN, min(s0,s1)))
     def lever(X, k):
         """Plate, rose and handle at x = .386, which points to the middle. k mirrors it for the other side."""
         x, z = at(k*.386, 1.0); L = X @ MT(x,Y,z)
@@ -334,21 +332,29 @@ def door():
     # letter slot: plate, dark mouth, and the flap held open by a folded paper
     x, z = at(0, .70); T.slab(.26*K, .06*K, .0016, .006*K, .0004, METAL, MT(0,Y,z), 2, 1); T.slab(.228*K, .039*K, .0002, .003*K, 0, BLACK, MT(0,Y-.00085,z-.0015*K), 1, 0)
     H = MT(0,Y-.0010,z+.0240*K) @ MR(-36,'X') @ MT(0,0,-.0225*K); T.slab(.24*K, .045*K, .0005, .004*K, .0002, METAL, H, 2, 1); T.print(.232*K, .0405*K, H @ MT(0,-.0003,0), (570,8,420,73.3))
-    n0, w = len(T.f), .19*K/2; P = [V((0,Y+.0004,z-.0105*K))]
-    for l, a in ((.030,13),(.040,19),(.040,27),(.040,35)): P.append(P[-1]+V((0,-math.cos(math.radians(a)),-math.sin(math.radians(a))))*l*K)
-    N = [(lambda d: V((0,d.z,-d.y)))((P[min(i+1,4)]-P[max(i-1,0)]).normalized()) for i in range(5)]; end = (P[-1]-P[-2]).normalized()                           # up, square to the paper
-    side = lambda h, tip: [p+n*h for p, n in zip(P, N)]+[P[-1]+end*tip*math.cos(t)+N[-1]*h*math.sin(t) for t in (.6,0,-.6)]+[p-n*h for p, n in zip(P[::-1], N[::-1])]
-    O, I = side(.00052, .0005), side(.00016, .00012); X_ = V((w,0,0)); run = [0,.2,.467,.733,1]
-    for j in range(len(O)-1):
-        q = [O[j+1]-X_, O[j+1]+X_, O[j]+X_, O[j]-X_]
-        if j < 4: T.face(q, [T.at(570+200*u, 96+140*v) for u, v in ((0,run[j+1]),(1,run[j+1]),(1,run[j]),(0,run[j]))], T.art, True)
-        else: T.face(q, None, 'gloss', True, paint(WHITE))
-        T.face([I[j]-X_, I[j]+X_, I[j+1]+X_, I[j+1]-X_], None, 'gloss', False, paint(WHITE, .45))
-        T.face([O[j]+X_, O[j+1]+X_, I[j+1]+X_, I[j]+X_], None, 'gloss', False, paint(WHITE)); T.face([O[j+1]-X_, O[j]-X_, I[j]-X_, I[j+1]-X_], None, 'gloss', False, paint(WHITE))
-    x, z = at(.004, .57); T.slab(.25*K, .06*K, .0008, .006*K, .0002, WHITE, MT(x,Y,z), 2, 1); T.print(.24*K, .053*K, MT(x,Y-.00045,z), (780,96,240,53))
+    def sheet(X, w, long, art, shade):
+        """Stiff paper out of the slot, with one sharp crease across it."""
+        P = [V((0,0,0))]; t = .0005
+        for l, a in zip(long, (22,52)): P.append(P[-1]+V((0,-math.cos(math.radians(a)),-math.sin(math.radians(a))))*l*K)
+        x, down, v = V((w*K/2,0,0)), V((0,t*.6,-t)), (0, long[0]/sum(long), 1); f = lambda q, uv=None, k=1: T.face([X @ p for p in q], uv, T.art if uv else 'gloss', False, (1 if uv else paint(WHITE, shade*k)))
+        for i in (0, 1):
+            a, b = P[i], P[i+1]
+            f([b-x, b+x, a+x, a-x], [T.at(570+200*u, 96+140*n) for u, n in ((0,v[i+1]),(1,v[i+1]),(1,v[i]),(0,v[i]))] if art else None)
+            f([a-x+down, a+x+down, b+x+down, b-x+down], None, .5); f([a+x, b+x, b+x+down, a+x+down], None, .8); f([b-x, a-x, a-x+down, b-x+down], None, .8)
+        f([P[2]-x+down, P[2]+x+down, P[2]+x, P[2]-x], None, .9)
+    N = MT(0,Y+.0004,z-.0105*K); sheet(N @ MR(-3,'Z'), .18, (.055,.044), True, 1); sheet(N @ MT(.012*K,.0002,-.012*K) @ MR(5,'Z'), .19, (.055,.054), False, .42)      # folded: the lower half lies askew
+    x, z = at(.004, .515); T.slab(.25*K, .06*K, .0014, .006*K, .0002, WHITE, MT(x,Y,z), 2, 1); T.print(.24*K, .053*K, MT(x,Y-.00075,z), (780,96,240,53))
     # the doormat, moulded in one with the foot
     M = MT(0,-.0068,BH) @ MR(-90,'X'); T.slab(.60*S, .40*S, .0028, .0016, .0006, '#4d535c', M, 2, 1)
     for i in range(6): T.slab(.055*S, .31*S, .0010, .0006, 0, '#8b929c', M @ MT((i-2.5)*.086*S,-.0014,0), 1, 0)
-    return T.finish('figurine_door', most=4000)
+    def domed(me):
+        """The leaf is flat, but shines as if it were a little domed: only its normals bend, so the window's light finds it."""
+        N = [n.vector.copy() for n in me.corner_normals]
+        for p in me.polygons:
+            c, n = p.center, p.normal; deep = c.y-Y if n.y < 0 else 2*YC-Y-c.y
+            if abs(n.y) > .96 and -.0001 < deep < .0008 and abs(c.x) < .443*S:
+                for i in p.loop_indices: v = me.vertices[me.loops[i].vertex_index].co; N[i] = V((.55*v.x/(.443*S), math.copysign(1, n.y), .36*(v.z-.004)/(1.02*S))).normalized()
+        me.normals_split_custom_set(N)
+    return T.finish('figurine_door', most=4000, domed=domed)
 
 result = {f.__name__: f() for f in (door,player,suitcase,bouncer,padlock,light) if f.__name__ in globals().get('ONLY', 'door player suitcase bouncer padlock light').split()}

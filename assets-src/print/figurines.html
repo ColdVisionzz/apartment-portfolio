@@ -13,7 +13,7 @@ svg{position:absolute;left:0;top:0}
 import { projects as all } from '/src/content/content.ts'
 import { esc } from './kit.js'
 // What each one cost, and the colour of its sticker.
-const look = { suitcase: ['39:50', '#d9202a'], bouncer: ['24:90', '#1d56c9'], padlock: ['15:-', '#0f8f96'], light: ['19:90', '#ee7a12'], player: ['49:90', '#c2187a'], door: ['59:90', '#0f6fc0'] }
+const look = { suitcase: ['39:50', '#d9202a'], bouncer: ['24:90', '#1d56c9'], padlock: ['15:-', '#0f8f96'], light: ['19:90', '#ee7a12'], player: ['49:90', '#c2187a'], door: ['59:90', '#c8301c'] }
 const alone = new URLSearchParams(location.search).get('toy'), projects = all.filter(p => (alone ? p.toy === alone : !['player', 'door'].includes(p.toy))), rows = 256 * projects.length
 document.body.style.height = `${rows + 140 * Math.ceil(projects.length / 2)}px`
 const ink = '#23262d', lines = (x, y, w, n, gap = 15, thick = 5) => Array.from({ length: n }, (_, i) => `<path d="M${x},${y + i * gap}h${w * [1, .86, .95, .6, .9, .74, 1][i % 7]}" stroke="#8b919c" stroke-width="${thick}" stroke-linecap="round"/>`).join('')
@@ -34,10 +34,10 @@ const props = {
   padlock: `<rect x="570" y="4" width="200" height="248" fill="#fff"/>${lines(590, 24, 160, 4, 17)}<g stroke="${ink}" stroke-width="10" stroke-linecap="round">${[0, 1, 2, 3].map(i => `<g transform="translate(${601 + i * 46} 134)"><path d="M0,-18V18M-15.600,-9L15.600,9M-15.600,9L15.600,-9"/></g>`).join('')}</g>`,
   // A page with one heading.
   light: `<rect x="570" y="4" width="190" height="247" fill="#fff"/><g fill="none" stroke="${ink}" stroke-width="19" stroke-linecap="round"><path d="M645,32L622,144M709,32L686,144M606,66H730M600,110H724"/></g>${lines(596, 180, 138, 4, 17, 6)}`,
-  // The wallpaper round the inside of the door, simpler than ours; the flap, 420 x 73; the paper, 200 x 140; the label, 240 x 53.
+  // The wallpaper round the inside of the door, simpler than ours; the flap, 420 x 73; the paper, 200 x 140, with its crease and the shaded half below it; the label, 240 x 53.
   door: `<defs><pattern id="w" x="250" width="20.286" height="26" patternUnits="userSpaceOnUse"><rect width="21" height="26" fill="#1c5434"/><path d="M10.1,1C1,6,1,20,10.1,25C19.300,20,19.300,6,10.1,1M10.1,-2V1M10.1,25V28" fill="none" stroke="#6fae5c" stroke-width="1.5"/><path d="M10.1,12V20M10.1,17L6.800,14.500M10.1,17L13.400,14.500" stroke="#6fae5c" stroke-width="1.4"/><circle cx="10.1" cy="9.500" r="3" fill="#8cc873"/></pattern></defs><rect x="250" y="0" width="142" height="248" fill="url(#w)"/>
    <rect x="562" y="0" width="436" height="90" fill="#b4bac3"/><text x="780" y="66" text-anchor="middle" textLength="396" lengthAdjust="spacingAndGlyphs" style="font:800 66px Barlow" fill="#14161b">NURGUSHEV</text>
-   <rect x="562" y="90" width="214" height="152" fill="#fff"/>${lines(592, 128, 156, 6, 18, 7)}
+   <rect x="562" y="90" width="214" height="152" fill="#fff"/><rect x="562" y="174" width="214" height="68" fill="#d3d6da"/><rect x="562" y="171" width="214" height="6" fill="#8b9099"/>${lines(592, 134, 156, 2, 20, 8)}${lines(592, 194, 156, 2, 20, 8)}
    <rect x="776" y="90" width="248" height="64" fill="#fff"/><text x="900" y="133" text-anchor="middle" textLength="214" lengthAdjust="spacingAndGlyphs" style="font:700 34px Barlow" fill="#23262d">Ingen reklam, tack</text>`,
   // The disc, and the display with its one word: 240 x 60.
   player: `<rect x="562" y="0" width="256" height="256" fill="#ff86cf"/>${dots()}<rect x="250" y="130" width="240" height="60" fill="#10151a"/><text x="370" y="177" text-anchor="middle" style="font:820 58px Archivo;letter-spacing:.06em" fill="#c9ff5a">niche</text>`,
