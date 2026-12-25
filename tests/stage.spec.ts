@@ -751,7 +751,9 @@ test.describe('phone', () => {
   for (const [view, first, last] of [['figurines', 'figurine_door', 'figurine_light'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
     await open(page, `/#${view}`)
     const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
-    const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd') }
+    /** Until the room has stopped. A swipe goes one stop from where the picture is, and a slow machine draws later than three quick ones. */
+    const calm = () => page.evaluate(async () => { let was = NaN, same = 0; while (same < 5) { await new Promise(requestAnimationFrame); const z = window.__STAGE!.state().pos[2]; same = Math.abs(z - was) < 1e-4 ? same + 1 : 0; was = z } })
+    const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd'); await calm() }
     expect(await whole(first)).toBe(true); expect(await whole(last)).toBe(false)
     const start = (await camera(page)).pos, yaw = (await state(page)).yaw
     for (let i = 0; i < 3; i++) await drag(380, 40)

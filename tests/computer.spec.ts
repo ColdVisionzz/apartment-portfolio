@@ -28,7 +28,10 @@ const front = (page: Page) => page.locator('.win.front').evaluateAll(all => all.
 const picture = async (page: Page) => {
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
   return page.evaluate(() => {
-    const c = window.__STAGE!.screen.uniforms.map.value!.image as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    // Read from a copy: Chromium draws a canvas that is read often on the processor from then on, and every edge comes out a little different.
+    const c = window.__STAGE!.screen.uniforms.map.value!.image as HTMLCanvasElement, copy = new OffscreenCanvas(c.width, c.height).getContext('2d', { willReadFrequently: true })!
+    copy.drawImage(c, 0, 0)
+    const d = copy.getImageData(0, 0, c.width, c.height).data
     let sum = 0
     for (let i = 0; i < d.length; i += 4) sum = (sum * 31 + d[i] * 65536 + d[i + 1] * 256 + d[i + 2]) % 2147483647
     return sum
@@ -143,8 +146,7 @@ test.describe('on a big screen', () => {
     await icon(page, 'cv').click()
     const line = (await page.locator('.flow section p').first().boundingBox())!
     await page.mouse.move(line.x + 5, line.y + 8) // off the icon, which looks different under the mouse
-    await page.waitForTimeout(300)
-    const before = await picture(page)
+    let before = NaN; await expect.poll(async () => { const was = before; await page.waitForTimeout(300); before = await picture(page); return before === was }).toBe(true) // painted, also on a slow machine
     await page.keyboard.press('ControlOrMeta+a')
     const words = await page.evaluate(() => getSelection()!.toString())
     expect(squeeze(words)).toContain('Rustam Charles Nurgushev'); expect(squeeze(words)).toContain('TryHackMe'); expect(words).not.toContain('PLACEHOLDER'); expect(words).not.toContain('Close')
