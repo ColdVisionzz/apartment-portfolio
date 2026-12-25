@@ -1,6 +1,6 @@
-"""The five figurines, one factory: figurine_player, _suitcase, _bouncer, _padlock and _light.glb. ONLY = 'player' builds that one. New, shiny plastic toys. Fronts to the visitor. The origin is on the axis of the base, half way up; the empty `rest` is where it stands.
+"""The six figurines, one factory: figurine_door, _player, _suitcase, _bouncer, _padlock and _light.glb. ONLY = 'player' builds that one. New, shiny plastic toys. Fronts to the visitor. The origin is on the axis of the base, half way up; the empty `rest` is where it stands.
 Plastic is material `gloss`: its colours are in the vertex colours, times a gentle baked shade. Labels, papers and covers use `print_figurines` (assets-src/print/figurines.html, 1024 x 1304 units: a row of 256 each, then the four names in cells of 512 x 140).
-The logo on the suitcase is its own square, material `print_logo`. The lit lamp of figurine_light is its own mesh `lamp`, material `toy_lamp`. The player has a sheet of its own, `print_player`, 1024 x 396 units: one row and one name. Its disc is its own mesh `disc`, which turns about its middle."""
+The logo on the suitcase is its own square, material `print_logo`. The lit lamp of figurine_light is its own mesh `lamp`, material `toy_lamp`. The player has a sheet of its own, `print_player`, 1024 x 396 units: one row and one name. Its disc is its own mesh `disc`, which turns about its middle. So has the door, `print_door`."""
 RED, BLUE, YELLOW, GREEN, ORANGE, TEAL = '#b80c18', '#0a3cb4', '#f8b400', '#0a8a32', '#e05200', '#067880'
 BLACK, DARK, WHITE, STEEL = '#000000', '#15171c', '#f2f0ea', '#aab0b8'
 BR, BH = .040, .018
@@ -86,10 +86,10 @@ class Toy(Mesh):
         n0 = len(s.f); s.box((w,t,h), (0,0,0), 0); s.since(n0, WHITE, X)
         s.print(w-.0008, h-.0008, X @ MT(0,-t/2-.0002,0), front); s.print(w-.0008, h-.0008, X @ MR(180,'Z') @ MT(0,-t/2-.0002,0), back)
     def sticker(s, X=I4): s.print(.038, .026, X @ MR(-9,'Z') @ MR(90,'X') @ MT(0,-.0002,0), (0,116,190,130))
-    def base(s, col, w, sq=(1,1)):
+    def base(s, col, w, sq=(1,1), round=48):
         """A round foot with the name on a label round its front, w metres as seen from the front. The letters are spread so they look flat from there. sq makes it oval."""
         r = .0032; arc = [math.pi/2*j/2 for j in range(3)]; b = -DEEP
-        s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col, squash=sq); s.sticker(MT(0,0,b))
+        s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], round, col, squash=sq); s.sticker(MT(0,0,b))
         n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; E = Matrix.Diagonal((*sq,1)); A = [math.asin(w/2/R/sq[0])*(2*j/n-1) for j in range(n+1)]
         s.grid([[E @ V((R*math.sin(a), -R*math.cos(a), z)) for a in A] for z in (z0, z1)], [[s.name(sq[0]*R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], s.art)
     def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500, size=1):
@@ -299,4 +299,56 @@ def player():
     T.limb([B @ V(p) for p in ((.0110,-.0040,z0+.0190),(.0110,-.0085,z0+.0175),(.0095,-.0110,z0+.0110),(.0050,-.0118,z0+.0070))], .0021, BLACK, 8, 15, ends=(0,2))
     return T.finish('figurine_player', disc, part='disc', about=D+V((0,yd-F,0)), most=4000, size=.9)   # Rustam: 10% smaller, it looked too wide beside the others
 
-result = {f.__name__: f() for f in (player,suitcase,bouncer,padlock,light) if f.__name__ in globals().get('ONLY', 'player suitcase bouncer padlock light').split()}
+def door():
+    """Our own front door as a toy. Measures in metres of the real door (door.py), shrunk by S. What sits on the door is `BIG` larger than that, round its own place. Only thicknesses are chunkier."""
+    clear(); T = Toy(0, 1, 'print_door'); BROWN, FRAME, WALL, METAL = '#6e3a08', '#f4f0e4', '#d6a548', '#a9b0ba'
+    S, BIG = .052, 1.12; K = S*BIG; F, YC = .0100, .0155; Y = F-.0012; at = lambda x, z: (x*S, BH+z*S)       # the wall's front, its middle, and the face of the door
+    T.base('#0a5cae', .070, (1.1,1), 40)
+    top = 2.114*S; T.slab(.070, top+.008, .011, .0034, .0018, WALL, MT(0,YC,BH-.003+(top+.008)/2), 2, 2)
+    def ring(w, h, r, y, k=2):
+        """A rectangle with round corners that stands .1 of a real metre down in the foot."""
+        a, b = w/2-r, (h+.1)/2-r/S; cz = (h-.1)/2
+        return [V((sx*a+r*math.cos(t), y, BH+(cz+sz*b)*S+r*math.sin(t))) for sx, sz, t0 in ((1,-1,-90),(1,1,0),(-1,1,90),(-1,-1,180)) for t in [math.radians(t0+90*j/k) for j in range(k+1)]]
+    def inside_and_out(X):
+        """What both sides have: the frame and the leaf with its two moulded lines."""
+        o, i, r, n0 = 1.024, .884, .0011, len(T.f); y0, y1 = F+.0004, F-.0034
+        G = [ring(o*S,2.114,.0016,y0), ring(o*S,2.114,.0016,y1+r), ring(o*S-2*r,2.114-r/S,.0010,y1), ring(i*S+2*r*.7,2.044+r*.7/S,.0008,y1), ring(i*S,2.044,.0004,y1+r*.7), ring(i*S,2.044,.0004,y0)]
+        for A, B in zip(G, G[1:]): loft(T, A, B, 'gloss')
+        T.since(n0, FRAME, X); T.slab(.886*S, 2.10*S, .0024, .0004, 0, BROWN, X @ MT(0,F,BH+.996*S), 1, 0)
+        n0 = len(T.f)
+        for x in (-.2, .2):   # sloping sides that start inside the leaf, so that no gap shows along them
+            q = [[V((x*S+sx*(w-i), y, BH+(1.02+sz*.93)*S-sz*i)) for sx, sz in ((-1,-1),(1,-1),(1,1),(-1,1))] for w, i, y in ((.0009,0,Y+.0003),(.0009,.0005,Y-.0004))]
+            loft(T, *q, 'gloss'); T.face(q[1])
+        T.since(n0, BROWN, X)
+    def lever(X, k):
+        """Plate, rose and handle at x = .386, which points to the middle. k mirrors it for the other side."""
+        x, z = at(k*.386, 1.0); L = X @ MT(x,Y,z)
+        T.slab(.042*K, .225*K, .0014, .010*K, .0004, METAL, L @ MT(0,0,-.03*K), 2, 1); T.turn([(.0255*K,.0004),(.0245*K,.0010),(.012*K,.0013)], 12, METAL, L @ MR(90,'X'))
+        T.limb([V((-k*a*K, -b*K, 0)) for a, b in ((0,.008),(0,.034),(.010,.047),(.030,.052),(.080,.052),(.126,.049))], .0125*K, METAL, 6, 24, L, (0,2))
+        T.turn([(.0100*K,.0006),(.0095*K,.0010),(0,.0010)], 8, DARK, L @ MT(0,0,-.085*K) @ MR(90,'X'))
+    B = MT(0,2*YC,0) @ MR(180,'Z'); inside_and_out(I4); inside_and_out(B); lever(I4, 1); lever(B, -1)
+    T.print(.0664, top+.0022, B @ MT(0,F-.00012,BH+(top+.0022)/2), (250,4,142,240))
+    # the lock above, and the peephole
+    x, z = at(.386, 1.205); T.turn([(.0235*K,-.0002),(.0225*K,.0007),(.016*K,.0010),(0,.0010)], 10, METAL, MT(x,Y,z) @ MR(90,'X')); T.slab(.0045*K, .018*K, .0004, .0001, 0, BLACK, MT(x,Y-.0011,z), 1, 0)
+    x, z = at(.004, 1.52); T.turn([(.0135*K,-.0002),(.0125*K,.0006),(.0080*K,.0007)], 10, METAL, MT(x,Y,z) @ MR(90,'X')); T.turn([(.0082*K,.0005),(.005*K,.0008),(0,.0009)], 8, BLACK, MT(x,Y,z) @ MR(90,'X'))
+    # letter slot: plate, dark mouth, and the flap held open by a folded paper
+    x, z = at(0, .70); T.slab(.26*K, .06*K, .0016, .006*K, .0004, METAL, MT(0,Y,z), 2, 1); T.slab(.228*K, .039*K, .0002, .003*K, 0, BLACK, MT(0,Y-.00085,z-.0015*K), 1, 0)
+    H = MT(0,Y-.0010,z+.0240*K) @ MR(-36,'X') @ MT(0,0,-.0225*K); T.slab(.24*K, .045*K, .0005, .004*K, .0002, METAL, H, 2, 1); T.print(.232*K, .0405*K, H @ MT(0,-.0003,0), (570,8,420,73.3))
+    n0, w = len(T.f), .19*K/2; P = [V((0,Y+.0004,z-.0105*K))]
+    for l, a in ((.030,13),(.040,19),(.040,27),(.040,35)): P.append(P[-1]+V((0,-math.cos(math.radians(a)),-math.sin(math.radians(a))))*l*K)
+    N = [(lambda d: V((0,d.z,-d.y)))((P[min(i+1,4)]-P[max(i-1,0)]).normalized()) for i in range(5)]; end = (P[-1]-P[-2]).normalized()                           # up, square to the paper
+    side = lambda h, tip: [p+n*h for p, n in zip(P, N)]+[P[-1]+end*tip*math.cos(t)+N[-1]*h*math.sin(t) for t in (.6,0,-.6)]+[p-n*h for p, n in zip(P[::-1], N[::-1])]
+    O, I = side(.00052, .0005), side(.00016, .00012); X_ = V((w,0,0)); run = [0,.2,.467,.733,1]
+    for j in range(len(O)-1):
+        q = [O[j+1]-X_, O[j+1]+X_, O[j]+X_, O[j]-X_]
+        if j < 4: T.face(q, [T.at(570+200*u, 96+140*v) for u, v in ((0,run[j+1]),(1,run[j+1]),(1,run[j]),(0,run[j]))], T.art, True)
+        else: T.face(q, None, 'gloss', True, paint(WHITE))
+        T.face([I[j]-X_, I[j]+X_, I[j+1]+X_, I[j+1]-X_], None, 'gloss', False, paint(WHITE, .45))
+        T.face([O[j]+X_, O[j+1]+X_, I[j+1]+X_, I[j]+X_], None, 'gloss', False, paint(WHITE)); T.face([O[j+1]-X_, O[j]-X_, I[j]-X_, I[j+1]-X_], None, 'gloss', False, paint(WHITE))
+    x, z = at(.004, .57); T.slab(.25*K, .06*K, .0008, .006*K, .0002, WHITE, MT(x,Y,z), 2, 1); T.print(.24*K, .053*K, MT(x,Y-.00045,z), (780,96,240,53))
+    # the doormat, moulded in one with the foot
+    M = MT(0,-.0068,BH) @ MR(-90,'X'); T.slab(.60*S, .40*S, .0028, .0016, .0006, '#4d535c', M, 2, 1)
+    for i in range(6): T.slab(.055*S, .31*S, .0010, .0006, 0, '#8b929c', M @ MT((i-2.5)*.086*S,-.0014,0), 1, 0)
+    return T.finish('figurine_door', most=4000)
+
+result = {f.__name__: f() for f in (door,player,suitcase,bouncer,padlock,light) if f.__name__ in globals().get('ONLY', 'door player suitcase bouncer padlock light').split()}
