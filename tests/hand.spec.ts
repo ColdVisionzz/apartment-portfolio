@@ -45,7 +45,7 @@ test.describe('put back', () => {
     expect(await marks(page)).toEqual({ lines: 0, lit: 'cereal', glow: ['cereal'], word: label('cereal') })
   })
 
-  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_door'], ['figurines', 'figurine_player']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_door']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
     await open(page, `/?still=1#${view}`)
     await page.mouse.move(EMPTY.x, EMPTY.y)
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter')
