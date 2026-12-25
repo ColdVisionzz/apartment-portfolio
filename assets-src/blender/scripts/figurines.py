@@ -268,7 +268,7 @@ def player():
         G = [ring(a, R, ya), ring(a, R, yb+.0008), ring(a-.0016, R-.0008, yb), ring(b, R-(a-b)/2, yb), ring(b, R-(a-b)/2, ya)]; n0 = len(T.f)
         for A, B in zip(G, G[1:]): loft(T, A, B, 'gloss')
         T.since(n0, col)
-    rim(.0605, .0560, F+.0035, F-.0046, .0060, '#aeb5bf'); rim(.0560, .0538, F+.0005, F-.0034, .0036, GLASS, 3)
+    rim(.0605, .0560, F+.0035, F-.0046, .0060, '#aeb5bf'); rim(.0572, .0538, F+.0005, F-.0043, .0042, GLASS, 3)   # the glass runs in under the rim and lies level with it, so no dark gap shows
     T.slab(.0545, .0545, .0008, .003, 0, '#8f98a4', MT(D.x,F-.0002,D.z), 2, 0)
     disc = Toy(0, 1, 'print_player'); R, n = .0258, 38; yd = F-.0020; ang = [2*math.pi*j/n for j in range(n)]; P = lambda r, a, y_: V((D.x+r*math.cos(a), y_, D.z+r*math.sin(a))); uv = lambda r, a: disc.at(690+r/R*119*math.cos(a), 128-r/R*119*math.sin(a))
     for a, b in zip(ang, ang[1:]+ang[:1]):
