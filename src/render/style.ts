@@ -65,7 +65,7 @@ export const INTRO = { first: 4.6, again: 2 }
 const pose = (x: number, y: number, z: number, p: Partial<Pose> = {}): Pose => ({ pos: [x, y, z], yaw: 0, pitch: 0, fov: 50, shift: 0, lean: 12, ...p })
 /** Phone cameras along the figurine shelf, the wall of diplomas and the shelf of job books, by where they stand. */
 /** The figurine shelf with everything on it: where its board meets the wall, and how much larger it is than it was modelled, so that all of them can be told apart from the doorway. `along`: where each stands, metres from the middle of the board as it was before the fifth came. */
-export const TOYS = { x: 2.3, y: 1.67, z: 1.4, size: 1.6, board: [-.55, .35], along: { player: -.425, suitcase: -.243, bouncer: -.085, padlock: .068, light: .219 }, turn: { player: -78, suitcase: -90, bouncer: -90, padlock: -90, light: -98 } } as const
+export const TOYS = { x: 2.3, y: 1.67, z: 1.4, size: 1.6, board: [-.55, .35], along: { player: -.412, suitcase: -.243, bouncer: -.085, padlock: .068, light: .219 }, turn: { player: -78, suitcase: -90, bouncer: -90, padlock: -90, light: -98 } } as const
 /** A camera in front of it, metres from the wall, above the board and along it, in the model's own size. */
 const toys = (away: number, up: number, along: number, p: Partial<Pose>) => pose(TOYS.x - away * TOYS.size, TOYS.y + up * TOYS.size, TOYS.z + along * TOYS.size, { yaw: -90, lean: 5, ...p })
 const shelf = (away: number, along: number) => toys(away, .05, along, { fov: 28, shift: .01 }), wall = (x: number, z: number, shift: number) => pose(x, 1.5, z, { yaw: 90, shift })

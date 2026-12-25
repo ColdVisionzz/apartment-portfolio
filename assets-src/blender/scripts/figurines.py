@@ -92,13 +92,13 @@ class Toy(Mesh):
         s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col, squash=sq); s.sticker(MT(0,0,b))
         n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; E = Matrix.Diagonal((*sq,1)); A = [math.asin(w/2/R/sq[0])*(2*j/n-1) for j in range(n+1)]
         s.grid([[E @ V((R*math.sin(a), -R*math.cos(a), z)) for a in A] for z in (z0, z1)], [[s.name(sq[0]*R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], s.art)
-    def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500):
-        """Moves it to the right, centres it half way up, shades, exports and saves."""
+    def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500, size=1):
+        """Moves it to the right, centres it half way up, sizes it, shades, exports and saves."""
         xs = [p for f in s.f for p in f[0]]; low, top = (f(p.z for p in xs) for f in (min,max)); C = V((-right,0,(low+top)/2)); root = empty(name+'_root')
-        for M in [s]+([extra] if extra else []): M.f = [([p-C for p in f[0]],*f[1:]) for f in M.f]
+        for M in [s]+([extra] if extra else []): M.f = [([(p-C)*size for p in f[0]],*f[1:]) for f in M.f]
         obs = [s.make(name, root)]
-        if extra: obs.append(extra.make(part, root, V(about)-C if part != 'lamp' else (0,0,0)))
-        empty('rest', (right,0,(low-top)/2), root)
+        if extra: obs.append(extra.make(part, root, (V(about)-C)*size if part != 'lamp' else (0,0,0)))
+        empty('rest', (right*size,0,(low-top)/2*size), root)
         for o in obs:   # flats stay flat, rounded edges carry the bend
             sharpen(o, 46); bpy.context.view_layer.objects.active = o
             m = o.modifiers.new('n', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 50; bpy.ops.object.modifier_apply(modifier='n')
@@ -108,7 +108,7 @@ class Toy(Mesh):
             if o.name != 'disc': hollow(o)
         t = tris(); assert sum(t.values()) <= most, (was, t)
         export(name); save(name)
-        return dict(was=was, tris=t, x=[round(f(p.x for p in xs),4) for f in (min,max)], y=[round(f(p.y for p in xs),4) for f in (min,max)], top=round(top-low,4))
+        return dict(was=was, tris=t, x=[round(f(p.x for p in xs)*size,4) for f in (min,max)], y=[round(f(p.y for p in xs)*size,4) for f in (min,max)], top=round((top-low)*size,4))
 
 def hollow(o):
     """Drops the faces that lie wholly inside another part, where nobody can ever look."""
@@ -297,6 +297,6 @@ def player():
     T.slab(.0070, .0070, .0022, .0010, 0, BLACK, B @ MT(.0145,-.0014,z0+.0385), 1, 0)
     T.slab(.0110, .0110, .0050, .0030, .0010, DARK, B @ MT(.0110,-.0022,z0+.0190), 2, 1)
     T.limb([B @ V(p) for p in ((.0110,-.0040,z0+.0190),(.0110,-.0085,z0+.0175),(.0095,-.0110,z0+.0110),(.0050,-.0118,z0+.0070))], .0021, BLACK, 8, 15, ends=(0,2))
-    return T.finish('figurine_player', disc, part='disc', about=D+V((0,yd-F,0)), most=4000)
+    return T.finish('figurine_player', disc, part='disc', about=D+V((0,yd-F,0)), most=4000, size=.9)   # Rustam: 10% smaller, it looked too wide beside the others
 
 result = {f.__name__: f() for f in (player,suitcase,bouncer,padlock,light) if f.__name__ in globals().get('ONLY', 'player suitcase bouncer padlock light').split()}

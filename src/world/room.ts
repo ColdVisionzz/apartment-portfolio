@@ -132,7 +132,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
   const onWall = (m: Mesh, z: number, y: number) => { m.position.set(w / 2 - .0025, y, z); m.rotation.set(0, -Math.PI / 2, 0) }, feet: [number, number, number][] = [], [from, to] = TOYS.board, middle = (from + to) / 2, dark: [string, Mesh[]][] = []
   const onShelf: Object3D[] = [shelf]
   figurines.forEach((o, i) => {
-    const name = NAMES[i], stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z + TOYS.along[name], wide = name === 'player' ? 1.35 : 1 // along the whole board, so they stay apart from across the room, and still near enough for two to fill a phone
+    const name = NAMES[i], stands = o.getObjectByName('rest')?.position.y ?? -.07, z = sh.z + TOYS.along[name], wide = name === 'player' ? 1.22 : 1 // along the whole board, so they stay apart from across the room, and still near enough for two to fill a phone
     place(o, { x: sh.x - .08, z, turn: TOYS.turn[name] }, 1.45 - stands) // the ones at the ends turn to the visitor
     // On the board and, softer and a little lower, on the wall behind.
     const m = blob(.12 * wide, .12, s.shadow * .9), on = blob(.2 * wide, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
