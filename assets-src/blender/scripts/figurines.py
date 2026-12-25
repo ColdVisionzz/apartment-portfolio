@@ -1,6 +1,6 @@
-"""The four figurines, one factory: figurine_1 .. figurine_4.glb. New, shiny plastic toys. Fronts to the visitor. The origin is on the axis of the base, half way up; the empty `rest` is where it stands.
+"""The five figurines, one factory: figurine_player, _suitcase, _bouncer, _padlock and _light.glb. ONLY = 'player' builds that one. New, shiny plastic toys. Fronts to the visitor. The origin is on the axis of the base, half way up; the empty `rest` is where it stands.
 Plastic is material `gloss`: its colours are in the vertex colours, times a gentle baked shade. Labels, papers and covers use `print_figurines` (assets-src/print/figurines.html, 1024 x 1304 units: a row of 256 each, then the four names in cells of 512 x 140).
-The logo on the suitcase is its own square, material `print_logo`. The lit lamp of figurine_4 is its own mesh `lamp`, material `toy_lamp`."""
+The logo on the suitcase is its own square, material `print_logo`. The lit lamp of figurine_light is its own mesh `lamp`, material `toy_lamp`. The player has a sheet of its own, `print_player`, 1024 x 396 units: one row and one name. Its disc is its own mesh `disc`, which turns about its middle."""
 RED, BLUE, YELLOW, GREEN, ORANGE, TEAL = '#b80c18', '#0a3cb4', '#f8b400', '#0a8a32', '#e05200', '#067880'
 BLACK, DARK, WHITE, STEEL = '#000000', '#15171c', '#f2f0ea', '#aab0b8'
 BR, BH = .040, .018
@@ -26,9 +26,9 @@ def bent(pts, rads, step=10):
     return out+[P[-1]]
 
 class Toy(Mesh):
-    def __init__(s, row): super().__init__(); s.row = row
-    def at(s, x, y): return (x/1024, 1-(y+256*s.row)/1304)
-    def name(s, x, z, h): return ((512*(s.row%2)+256+x*6400)/1024, 1-(1024+140*(s.row//2)+70-(z-h/2)*6400)/1304)     # metres from the middle of the name and up from its foot
+    def __init__(s, row, rows=4, art='print_figurines'): super().__init__(); s.row = row; s.names = 256*rows; s.high = s.names+140*((rows+1)//2); s.art = art
+    def at(s, x, y): return (x/1024, 1-(y+256*s.row)/s.high)
+    def name(s, x, z, h): return ((512*(s.row%2)+256+x*6400)/1024, 1-(s.names+140*(s.row//2)+70-(z-h/2)*6400)/s.high)     # metres from the middle of the name and up from its foot
     def since(s, n0, col, X=I4):
         """Paints and moves everything added since n0."""
         for i in range(n0, len(s.f)): p, uv, m, sm, sh = s.f[i]; s.f[i] = ([X @ q for q in p], uv, 'gloss' if col else m, True if col else sm, paint(col) if col else sh)
@@ -77,35 +77,36 @@ class Toy(Mesh):
         return [C[i] for i in out+[len(P)-1]]
     def rod(s, a, b, r, col, n=10, X=I4):
         n0 = len(s.f); s.tube([a, b], r, n, 'gloss'); s.since(n0, col, X)
-    def print(s, w, h, X, q, m='print_figurines'):
+    def print(s, w, h, X, q, m=None):
         """A flat picture facing the visitor: q is (x, y, w, h) on the row, or None for the logo."""
         uv = lambda u, v: s.at(q[0]+u*q[2], q[1]+(1-v)*q[3]) if q else (u, v)
-        c = [(0,0),(1,0),(1,1),(0,1)]; s.face([X @ V(((u-.5)*w, 0, (v-.5)*h)) for u, v in c], [uv(*p) for p in c], m)
+        c = [(0,0),(1,0),(1,1),(0,1)]; s.face([X @ V(((u-.5)*w, 0, (v-.5)*h)) for u, v in c], [uv(*p) for p in c], m or s.art)
     def card(s, w, h, t, X, front, back=(205,130,30,40)):
         """Paper with a print on both sides."""
         n0 = len(s.f); s.box((w,t,h), (0,0,0), 0); s.since(n0, WHITE, X)
         s.print(w-.0008, h-.0008, X @ MT(0,-t/2-.0002,0), front); s.print(w-.0008, h-.0008, X @ MR(180,'Z') @ MT(0,-t/2-.0002,0), back)
     def sticker(s, X=I4): s.print(.038, .026, X @ MR(-9,'Z') @ MR(90,'X') @ MT(0,-.0002,0), (0,116,190,130))
-    def base(s, col, w):
-        """A round foot with the name on a label round its front, w metres as seen from the front. The letters are spread so they look flat from there."""
+    def base(s, col, w, sq=(1,1)):
+        """A round foot with the name on a label round its front, w metres as seen from the front. The letters are spread so they look flat from there. sq makes it oval."""
         r = .0032; arc = [math.pi/2*j/2 for j in range(3)]; b = -DEEP
-        s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col); s.sticker(MT(0,0,b))
-        n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; A = [math.asin(w/2/R)*(2*j/n-1) for j in range(n+1)]
-        s.grid([[(R*math.sin(a), -R*math.cos(a), z) for a in A] for z in (z0, z1)], [[s.name(R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], 'print_figurines')
-    def finish(s, name, extra=None, right=0):
+        s.turn([(0,b),(BR-.0012,b),(BR,b+.0012)]+[(BR-r+r*math.cos(a), BH-r+r*math.sin(a)) for a in arc]+[(0,BH)], 48, col, squash=sq); s.sticker(MT(0,0,b))
+        n, z0, z1, R = 16, b+.0021, .0147, BR+.0003; E = Matrix.Diagonal((*sq,1)); A = [math.asin(w/2/R/sq[0])*(2*j/n-1) for j in range(n+1)]
+        s.grid([[E @ V((R*math.sin(a), -R*math.cos(a), z)) for a in A] for z in (z0, z1)], [[s.name(sq[0]*R*math.sin(a), v, z1-z0) for a in A] for v in (0, z1-z0)], s.art)
+    def finish(s, name, extra=None, right=0, part='lamp', about=(0,0,0), most=7500):
         """Moves it to the right, centres it half way up, shades, exports and saves."""
         xs = [p for f in s.f for p in f[0]]; low, top = (f(p.z for p in xs) for f in (min,max)); C = V((-right,0,(low+top)/2)); root = empty(name+'_root')
         for M in [s]+([extra] if extra else []): M.f = [([p-C for p in f[0]],*f[1:]) for f in M.f]
         obs = [s.make(name, root)]
-        if extra: obs.append(extra.make('lamp', root))
+        if extra: obs.append(extra.make(part, root, V(about)-C if part != 'lamp' else (0,0,0)))
         empty('rest', (right,0,(low-top)/2), root)
         for o in obs:   # flats stay flat, rounded edges carry the bend
             sharpen(o, 46); bpy.context.view_layer.objects.active = o
             m = o.modifiers.new('n', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 50; bpy.ops.object.modifier_apply(modifier='n')
-        ao(obs, dist=.022, low=.55, lows=dict(lamp=.95))
+        ao(obs, dist=.022, low=.55, lows=dict(lamp=.95, disc=1))
         was = sum(tris().values())
-        for o in obs: hollow(o)
-        t = tris(); assert sum(t.values()) <= 7500, (was, t)
+        for o in obs:
+            if o.name != 'disc': hollow(o)
+        t = tris(); assert sum(t.values()) <= most, (was, t)
         export(name); save(name)
         return dict(was=was, tris=t, x=[round(f(p.x for p in xs),4) for f in (min,max)], y=[round(f(p.y for p in xs),4) for f in (min,max)], top=round(top-low,4))
 
@@ -148,7 +149,7 @@ def suitcase():
     # behind: moulded ribs, hinges, a sticker: handle like glass
     for k in (-1,1): T.slab(.0050, .064, .0030, .0025, .0013, BLACK, MT(k*.0285,K,cz), 2, 1); T.slab(.0130, .0080, .0040, .002, .0014, STEEL, MT(k*.0165,K-.001,z0+.0085), 1, 1)
     T.print(.026, .026, MT(.002,K+.0002,cz+.006) @ MR(180,'Z') @ MR(6,'Y'), (250,116,130,130))
-    return T.finish('figurine_1', right=.010)       # the letter would stick out of a phone's picture
+    return T.finish('figurine_suitcase', right=.010)       # the letter would stick out of a phone's picture
 
 def bouncer():
     clear(); T = Toy(1); SKIN, NAVY = '#dc8a56', '#081642'
@@ -178,7 +179,7 @@ def bouncer():
     # four records behind him, fanned so each one shows
     for i, (x, roll) in enumerate(((-.0200,-10),(-.0070,-3),(.0070,4),(.0200,11))):
         q = (571+126*(i%2),5+126*(i//2),118,118); T.card(.0500, .0500, .0018, MT(x,.0275+.0024*i,BH+.0270+.0018*(abs(roll) > 5)) @ MR(roll,'Y'), q, q)
-    return T.finish('figurine_2')
+    return T.finish('figurine_bouncer')
 
 def padlock():
     clear(); T = Toy(2); LIMB, BROWN = '#e09400', '#6a3000'
@@ -215,7 +216,7 @@ def padlock():
     T.limb(bent([X @ V((.0200,0,.0230)),(.0490,.0040,.0600),c], (.009,), 13), .0038, LIMB, 13, 0)
     T.limb([a,a+q*.0035,a+q*.0080], [.0005,.0016,.0033], '#e8b070', 13, 0); T.rod(a+q*.0079, b-q*.0075, .0034, BLUE, 13); T.rod(b-q*.0077, b-q*.0045, .0036, STEEL, 13); T.limb([b-q*.0046,b-q*.0015], .0034, '#f0607e', 13, 0, ends=(0,3))
     T.limb(bent([X @ V((-.0200,0,.0240)),(-.0490,-.0080,dz+.0040),(-.0410,-.0055,.0770)], (.0075,), 13), .0038, LIMB, 13, 0); T.ball((-.0405,-.0050,.0800), .0066, WHITE, 20)
-    return T.finish('figurine_3')
+    return T.finish('figurine_padlock')
 
 def light():
     clear(); T = Toy(3); LIMB = '#087028'
@@ -251,6 +252,50 @@ def light():
     a, b = V((.0290,-.0420,.0395)), V((-.0080,-.0600,.0255)); q = (b-a).normalized(); c = T.grip(a, b, .49, .0072, WHITE)
     T.limb(bent([X @ V((-.0110,0,.0350)),(-.0545,-.0110,.0520),(-.0160,-.0450,.0350),c], (.016,.045), 9), .0044, LIMB, 18, 0)
     T.limb([a,a+q*.0030,a+q*.0075], [.0005,.0014,.0030], '#e8b070', 16, 0); T.rod(a+q*.0074, b-q*.0040, .0031, YELLOW, 16); T.limb([b-q*.0041,b-q*.0010], .0031, '#f0607e', 16, 0, ends=(0,4))
-    return T.finish('figurine_4', lamp)
+    return T.finish('figurine_light', lamp)
 
-result = {k: f() for k, f in (('1',suitcase),('2',bouncer),('3',padlock),('4',light)) if k in globals().get('ONLY', '1234')}
+def player():
+    """A vertical CD player from about 2000, all invented: a silver middle with the disc upright behind a door, and a loudspeaker on each side."""
+    clear(); T = Toy(0, 1, 'print_player'); SILVER, WOOD, CLOTH, GLASS = '#8d95a1', '#e2610a', '#1a1b20', '#bfeadf'
+    T.base('#6a1fa8', .080, (1.60,.98))
+    w, h, d, z0, F = .062, .1105, .040, BH-.0012, -.0225; cz = z0+h/2; y = F+d/2       # the player, and its front
+    T.slab(w, h, d, .0060, .0028, SILVER, MT(0,y,cz), 4, 2)
+    # the door: a raised silver rim with an edge of thick glass inside it, and behind that the pale well the disc stands in
+    D = V((0,F,z0+h-.0350)); W = .0560
+    def rim(a, b, ya, yb, R, col, k=4):
+        """A flat, rounded frame between two squares, a wide outside and b wide inside, from depth ya to yb."""
+        ring = lambda s_, r, y_: [V((D.x+sx*(s_/2-r)+r*math.cos(t), y_, D.z+sz*(s_/2-r)+r*math.sin(t))) for sx, sz, t0 in ((1,-1,-90),(1,1,0),(-1,1,90),(-1,-1,180)) for t in [math.radians(t0+90*j/k) for j in range(k+1)]]
+        G = [ring(a, R, ya), ring(a, R, yb+.0008), ring(a-.0016, R-.0008, yb), ring(b, R-(a-b)/2, yb), ring(b, R-(a-b)/2, ya)]; n0 = len(T.f)
+        for A, B in zip(G, G[1:]): loft(T, A, B, 'gloss')
+        T.since(n0, col)
+    rim(.0605, .0560, F+.0005, F-.0046, .0060, '#aeb5bf'); rim(.0560, .0538, F+.0005, F-.0034, .0036, GLASS, 3)
+    T.slab(.0545, .0545, .0008, .003, 0, '#8f98a4', MT(D.x,F-.0002,D.z), 2, 0)
+    disc = Toy(0, 1, 'print_player'); R, n = .0258, 44; yd = F-.0020; ang = [2*math.pi*j/n for j in range(n)]; P = lambda r, a, y_: V((D.x+r*math.cos(a), y_, D.z+r*math.sin(a))); uv = lambda r, a: disc.at(690+r/R*119*math.cos(a), 128-r/R*119*math.sin(a))
+    for a, b in zip(ang, ang[1:]+ang[:1]):
+        disc.face([P(.004,a,yd),P(R,a,yd),P(R,b,yd),P(.004,b,yd)], [uv(.004,a),uv(R,a),uv(R,b),uv(.004,b)], 'print_player')
+        disc.face([P(R,a,yd),P(R,a,yd+.0014),P(R,b,yd+.0014),P(R,b,yd)], [disc.at(565,3)]*4, 'print_player')
+    T.dome(D.x, D.z, yd+.0004, .0068, .0022, '#aeb5bf', n=20)
+    # the glass is only its shine: two streaks and a small one, clear of the disc so that it can turn behind them
+    def streak(x, z, l, t, y_=F-.0030):
+        u, v = V((.6428,0,.7660))*l/2, V((.7660,0,-.6428))*t/2; c = V((D.x+x,y_,D.z+z)); n0 = len(T.f); T.face([c-u+v,c+u+v,c+u-v,c-u-v]); T.since(n0, '#f4fffb')
+    streak(-.0130, .0105, .0230, .0036); streak(-.0070, .0068, .0230, .0013); streak(.0165, -.0165, .0110, .0020)
+    # display and one row of buttons, all alike but the middle one
+    z = z0+.0305; T.slab(.0520, .0150, .0030, .0030, .0010, BLACK, MT(0,F-.0004,z), 3, 1); T.print(.0460, .0115, MT(0,F-.00205,z), (250,130,240,60))
+    for i in range(-2, 3): T.dome(i*.0110, z0+.0128, F+.0002, .0052 if i == 0 else .0038, .0026, '#e8178a' if i == 0 else WHITE, n=13)
+    # loudspeakers, a little lower and further back
+    for k in (-1, 1):
+        S = MT(k*.0494,.0005,BH-.0010+.0490) @ MR(k*4,'Z'); T.slab(.0345, .0980, .0350, .0034, .0018, WOOD, S, 3, 2); T.slab(.0285, .0920, .0060, .0040, .0018, CLOTH, S @ MT(0,-.0172,0), 3, 1)
+        for zc, r in ((-.0190,.0112),(.0230,.0070)):
+            Q = S @ MT(0,-.0201,zc) @ MR(90,'X'); T.turn([(r+.0010,0),(r+.0006,.0009),(r-.0010,.0009),(r*.45,-.0001)], 18, '#565b66', Q); T.turn([(r*.48,-.0002),(r*.34,.0013),(0,.0018)], 10, '#8d939e', Q)
+        # behind each: two clamps for the cable
+        for x, c in ((-.0045,RED),(.0045,BLACK)): T.dome(-x, -.0300, -.0174, .0026, .0024, c, S @ MR(180,'Z'), 8)
+    # behind: a dark plate with ribs, a row of ports, and what is left of the cable
+    B = MT(0,y+d/2,0) @ MR(180,'Z'); T.slab(.0480, .0860, .0024, .004, .0008, '#3a3f49', B @ MT(0,-.0002,cz+.002), 3, 1)
+    for i in range(6): T.slab(.0360, .0028, .0024, .0010, 0, DARK, B @ MT(0,-.0014,cz+.0360-.0062*i), 1, 0)
+    for x, c in ((-.0140,RED),(-.0050,WHITE),(.0040,YELLOW)): T.turn([(.0036,0),(.0036,.0022),(.0022,.0022),(.0018,.0004),(0,.0004)], 12, c, B @ MT(x,-.0012,z0+.0385) @ MR(90,'X'))
+    T.slab(.0070, .0070, .0022, .0010, 0, BLACK, B @ MT(.0145,-.0014,z0+.0385), 1, 0)
+    T.slab(.0110, .0110, .0050, .0030, .0010, DARK, B @ MT(.0110,-.0022,z0+.0190), 3, 1)
+    T.limb([B @ V(p) for p in ((.0110,-.0040,z0+.0190),(.0110,-.0085,z0+.0175),(.0095,-.0110,z0+.0110),(.0050,-.0118,z0+.0070))], .0021, BLACK, 8, 15, ends=(0,2))
+    return T.finish('figurine_player', disc, part='disc', about=D+V((0,yd-F,0)), most=4000)
+
+result = {f.__name__: f() for f in (player,suitcase,bouncer,padlock,light) if f.__name__ in globals().get('ONLY', 'player suitcase bouncer padlock light').split()}
