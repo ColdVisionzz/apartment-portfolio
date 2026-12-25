@@ -196,7 +196,7 @@ test.describe('HUD on its own', () => {
     await page.evaluate(() => {
       const spot = (id: string): Hotspot => ({ id, name: id, meshes: [] })
       const glass = innerWidth < innerHeight ? [[8, 180], [404, 180], [400, 476], [12, 476]] : [[332, 98], [1108, 98], [1086, 660], [352, 660]]
-      const all: Record<string, string[]> = { door: ['cv', 'slot', 'handle'], 'door close': ['cv'], hub: ['pc', 'cereal', 'tv'], cereal: ['cereal'], window: [], pc: [], bookshelf: ['book_1'], figurines: ['figurine_1'], diplomas: ['frame_1', 'frame_2', 'frame_3'], 'diplomas close': [] }
+      const all: Record<string, string[]> = { door: ['cv', 'slot', 'handle'], 'door close': ['cv'], hub: ['pc', 'cereal', 'tv'], cereal: ['cereal'], window: [], pc: [], bookshelf: ['book_1'], figurines: ['figurine_player'], diplomas: ['frame_1', 'frame_2', 'frame_3'], 'diplomas close': [] }
       let spots: Hotspot[] = []
       const log: string[] = [], call = (name: string) => (...a: unknown[]) => { log.push([name, ...a].join(' ')) }
       const stage: Stage = {
@@ -381,10 +381,12 @@ test.describe('HUD on its own', () => {
 
     test('each figurine has its leaflet, with links that open beside the room', async ({ page }) => {
       await go(page, 'figurines')
-      for (const [i, p] of projects.entries()) {
-        const dialog = await read(page, `figurine_${i + 1}`)
+      for (const p of projects) {
+        const dialog = await read(page, `figurine_${p.toy}`)
         await expect(dialog.getByRole('heading')).toHaveText(p.name)
         for (const t of [p.about, p.worthKnowing && `Worth knowing: ${p.worthKnowing}`, `Built with: ${p.builtWith}.`, p.demo && `${p.demo.note}.`]) if (t) await expect(dialog).toContainText(t)
+        await expect(dialog.locator('.series')).toContainText('Samla alla fem')
+        expect(await dialog.locator('.series svg').evaluateAll(all => all.map(e => e.classList.contains('this')))).toEqual(projects.map(o => o === p)) // its own icon, and no other
         const links = await dialog.getByRole('link').evaluateAll(all => all.map(a => [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]))
         expect(links).toEqual([p.demo?.url, p.code.url].filter(Boolean).map(url => [url, '_blank', 'noopener']))
         await whole(dialog, 'h2,p,a')

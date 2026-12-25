@@ -15,7 +15,7 @@ const marks = (page: Page) => page.evaluate(() => ({
 const NOTHING = { lines: 0, lit: null, glow: [], word: '' }, EMPTY = { x: 640, y: 60 }
 
 test.describe('put back', () => {
-  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_2'], ['bookshelf', 'book_1']]) for (const way of ['Esc', 'the button', 'Esc after its text', 'the button after its text']) {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_player'], ['figurines', 'figurine_bouncer'], ['bookshelf', 'book_1']]) for (const way of ['Esc', 'the button', 'Esc after its text', 'the button after its text']) {
     if (id.startsWith('figurine') && way.includes('text')) continue // there it is always open
     test(`${id} with a mouse and ${way}: no line, and nothing lit that isn't under the mouse`, async ({ page }) => {
       await open(page, `/?still=1#${view}`)
@@ -45,7 +45,7 @@ test.describe('put back', () => {
     expect(await marks(page)).toEqual({ lines: 0, lit: 'cereal', glow: ['cereal'], word: label('cereal') })
   })
 
-  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_1']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
+  for (const [view, id] of [['cereal', 'cereal'], ['figurines', 'figurine_player']]) test(`${id} with Tab, Enter and Esc: back on it, with its line and its light, until the mouse moves`, async ({ page }) => {
     await open(page, `/?still=1#${view}`)
     await page.mouse.move(EMPTY.x, EMPTY.y)
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter')
@@ -84,7 +84,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
 
   test('it stands in the left half and its text is always there on the right, without Read or Close', async ({ page }) => {
     for (const [i, project] of projects.entries()) {
-      await open(page, `/?still=1&hold=figurine_${i + 1}&n=${i}#figurines`)
+      await open(page, `/?still=1&hold=figurine_${project.toy}&n=${i}#figurines`)
       await expect(leaflet(page).getByRole('heading')).toHaveText(project.name)
       await expect(leaflet(page)).toContainText(project.about)
       await expect(page.getByRole('button', { name: /^(Read|Close)$/ })).toHaveCount(0)
@@ -99,7 +99,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
   })
 
   test('at every angle and as near as it comes, it stays clear of the text and in the picture', async ({ page }) => {
-    for (const id of ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']) {
+    for (const id of projects.map(p => `figurine_${p.toy}`)) {
       await open(page, `/?still=1&hold=${id}&n=${id}#figurines`)
       const text = (await leaflet(page).boundingBox())!
       await page.mouse.move(width / 4, height / 2)
@@ -113,7 +113,7 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
   })
 
   test('it turns freely while the text is marked and followed, and a drag in the text never turns it', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_1#figurines')
+    await open(page, '/?still=1&hold=figurine_player#figurines')
     const angle = async () => (await state(page)).angle, x = width / 4, y = height / 2
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y, { steps: 4 }); await page.mouse.up()
     expect(await angle()).toBeGreaterThan(30)
@@ -122,15 +122,15 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
     await page.mouse.move(p.x + 24, p.y + p.height / 2); await page.mouse.down(); await page.mouse.move(p.x + 200, p.y + p.height / 2, { steps: 5 }); await page.mouse.up()
     expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(5)
     await page.mouse.wheel(0, 200)
-    expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_1')
+    expect(await angle()).toBe(was); expect((await state(page)).held).toBe('figurine_player')
     const [popup] = await Promise.all([page.waitForEvent('popup'), leaflet(page).getByRole('link', { name: 'Code' }).click()]); await popup.close()
-    expect((await state(page)).held).toBe('figurine_1')
+    expect((await state(page)).held).toBe('figurine_player')
   })
 
   for (const way of ['Esc', 'Put back', 'a press on the empty room']) test(`${way} puts it back, and the leaflet leaves with it`, async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_1#figurines')
+    await open(page, '/?still=1&hold=figurine_player#figurines')
     await page.mouse.click(width / 4, height / 2) // a click on the figurine itself does nothing
-    expect((await state(page)).held).toBe('figurine_1')
+    expect((await state(page)).held).toBe('figurine_player')
     if (way === 'Esc') await page.keyboard.press('Escape'); else if (way === 'Put back') await page.getByRole('button', { name: way }).click(); else await page.mouse.click(width * .47, 20)
     await expect.poll(async () => (await state(page)).held).toBeNull()
     await expect(leaflet(page)).toHaveCount(0)
@@ -147,11 +147,26 @@ for (const [width, height] of [[1440, 900], [915, 412]]) test.describe(`a figuri
   })
 })
 
+for (const calm of [false, true]) test(calm ? 'with reduced motion the disc in the CD player stands still' : 'the disc in the CD player turns slowly in the hand, and only there', async ({ page }) => {
+  if (calm) await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 800, height: 520 })
+  await open(page, '/#figurines'); await page.waitForFunction(() => !window.__STAGE!.state().moving)
+  const spun = async () => (await state(page)).spun
+  expect(await spun()).toBeNull()
+  await page.evaluate(() => window.__STAGE!.activate('figurine_player')); await expect.poll(spun).not.toBeNull()
+  await page.waitForTimeout(700)
+  const angle = (await state(page)).angle, one = (await spun())!, t = Date.now(); await page.waitForTimeout(1500); const two = (await spun())!, speed = (one - two) / (Date.now() - t) * 1000
+  if (calm) expect(two).toBe(one); else { expect(speed).toBeGreaterThan(5); expect(speed).toBeLessThan(45) } // 30 degrees a second, less where frames are slow
+  expect((await state(page)).angle, 'the figurine itself stands still').toBe(angle)
+  await page.evaluate(() => window.__STAGE!.putBack()); await expect.poll(async () => (await state(page)).held).toBeNull(); expect(await spun()).toBeNull()
+  await page.evaluate(() => window.__STAGE!.activate('figurine_bouncer')); await expect.poll(async () => (await state(page)).held).toBe('figurine_bouncer'); expect(await spun()).toBeNull()
+})
+
 test.describe('a figurine on a standing phone', () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true })
 
-  test('a drag turns it and never opens the text, a tap opens it, and it closes', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_2#figurines')
+  for (const project of [projects[0], projects[2]]) test(`${project.name}: a drag turns it and never opens the text, a tap opens it, and it closes`, async ({ page }) => {
+    await open(page, `/?still=1&hold=figurine_${project.toy}#figurines`)
     await expect(page.locator('.hud .word')).toHaveText(lines.turn)
     await expect(page.locator('.read')).toHaveCount(0)
     const read = (await page.getByRole('button', { name: 'Read' }).boundingBox())!; expect(read.width).toBeLessThanOrEqual(1) // for screen readers only
@@ -162,23 +177,23 @@ test.describe('a figurine on a standing phone', () => {
     await touch('touchStart', 206, 450); await page.waitForTimeout(600); await touch('touchEnd') // still, but not short
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.touchscreen.tap(206, 450)
-    const dialog = page.getByRole('dialog', { name: projects[1].name })
+    const dialog = page.getByRole('dialog', { name: project.name })
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: 'Close' }).click()
-    await expect(dialog).toHaveCount(0); expect((await state(page)).held).toBe('figurine_2')
+    await expect(dialog).toHaveCount(0); expect((await state(page)).held).toBe(`figurine_${project.toy}`)
     await page.getByRole('button', { name: 'Put back' }).click()
     await expect.poll(async () => (await state(page)).held).toBeNull()
     expect(await marks(page)).toMatchObject({ lines: 0, lit: null, glow: [] })
   })
 
   test('the line about tapping comes once on a device', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_1#figurines'); await expect(page.locator('.hud .word')).toHaveText(lines.turn)
+    await open(page, '/?still=1&hold=figurine_player#figurines'); await expect(page.locator('.hud .word')).toHaveText(lines.turn)
     await page.reload(); await page.waitForFunction(() => window.__READY === true)
-    expect((await state(page)).held).toBe('figurine_1'); await expect(page.locator('.hud .word')).toBeEmpty()
+    expect((await state(page)).held).toBe('figurine_player'); await expect(page.locator('.hud .word')).toBeEmpty()
   })
 
   test('turned on its side the open text becomes the leaflet beside it, and back', async ({ page }) => {
-    await open(page, '/?still=1&hold=figurine_1#figurines')
+    await open(page, '/?still=1&hold=figurine_player#figurines')
     await page.touchscreen.tap(206, 450); await expect(page.getByRole('dialog')).toBeVisible()
     await page.setViewportSize({ width: 915, height: 412 })
     await expect(page.getByRole('dialog')).toHaveCount(0); await expect(page.locator('aside.read')).toBeVisible()
@@ -187,7 +202,7 @@ test.describe('a figurine on a standing phone', () => {
 
   test('in the room, things fill at least 60% of the height at every resting place', async ({ page }) => {
     await open(page, '/?still=1#hub')
-    for (const [slide, all] of ([[0, ['prop:frames', 'prop:bookcase']], [1, ['curtains', 'prop:radiator']], [2, ['prop:calendar', 'prop:desk']], [3, ['prop:figurine_2', 'prop:tv_stand']]] as [number, string[]][])) {
+    for (const [slide, all] of ([[0, ['prop:frames', 'prop:bookcase']], [1, ['curtains', 'prop:radiator']], [2, ['prop:calendar', 'prop:desk']], [3, ['prop:figurine_bouncer', 'prop:tv_stand']]] as [number, string[]][])) {
       const part = await page.evaluate(([slide, all]) => {
         window.__STAGE!.look({ slide: slide as number })
         const b = (all as string[]).map(n => window.__STAGE!.outline(n)!)
@@ -239,7 +254,7 @@ for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`the C
 type Box = { x: number; y: number; width: number; height: number }
 /** How far apart two boxes' edges are at most, in px. */
 const apart = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.x + a.width - b.x - b.width), Math.abs(a.y + a.height - b.y - b.height))
-const HOLD: [view: string, ids: string[]][] = [['door', ['cv']], ['slot', ['cv']], ['cereal', ['cereal']], ['bookshelf', ['book_1', 'book_2', 'book_3', 'book_4']], ['figurines', ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']]]
+const HOLD: [view: string, ids: string[]][] = [['door', ['cv']], ['slot', ['cv']], ['cereal', ['cereal']], ['bookshelf', ['book_1', 'book_2', 'book_3', 'book_4']], ['figurines', projects.map(p => `figurine_${p.toy}`)]]
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) for (const [view, ids] of HOLD) test(`${ids[0].replace(/_1$/, 's')} from ${view} at ${width}x${height}: the first and last moment of the way to the hand is exactly where it stands`, async ({ page }) => {
   await page.setViewportSize({ width, height })
   await open(page, view === 'slot' ? '/?still=1' : `/?still=1#${view}`)

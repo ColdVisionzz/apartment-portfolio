@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { TOYS } from '../src/content/content'
 import type {} from '../src/engine/stage'
 
 // No physical object is ever sharp: everything in the flat and the stairwell is made of the same big pixels, also in the hand and close up.
 // Two things are finer, as Rustam decided: the picture on the computer's glass, and the CV in the hand, whose pixels are half as large.
 const SIZES = [[1440, 900, 1], [412, 915, 2], [915, 412, 2]] as const
 const VIEWS = ['door', 'noticeboard', 'hub', 'cereal', 'bookshelf', 'figurines', 'tv', 'diplomas', 'window', 'calendar', 'pc']
-const HELD: [view: string, ids: string[]][] = [['door', ['cv']], ['cereal', ['cereal']], ['bookshelf', [1, 2, 3, 4].map(n => `book_${n}`)], ['figurines', [1, 2, 3, 4].map(n => `figurine_${n}`)]]
+const HELD: [view: string, ids: string[]][] = [['door', ['cv']], ['cereal', ['cereal']], ['bookshelf', [1, 2, 3, 4].map(n => `book_${n}`)], ['figurines', TOYS.map(t => `figurine_${t}`)]]
 const open = async (page: Page, url: string) => { await page.goto(url); await page.waitForFunction(() => window.__READY === true && window.__STAGE!.state().home, undefined, { timeout: 60_000 }) }
 const go = async (page: Page, view: string) => { await page.evaluate(v => { location.hash = v }, view); await expect.poll(() => page.evaluate(() => { const s = window.__STAGE!.state(); return `${s.view} ${s.held} ${s.moving}` })).toBe(`${view} null false`) }
 /** How many screen pixels of the canvas differ from the corner of the big pixel they belong to, not counting the computer's glass when it is close, or the CV when it is in the hand. */

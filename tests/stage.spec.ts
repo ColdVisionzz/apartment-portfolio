@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { label, lines } from '../src/content/content'
+import { label, lines, TOYS } from '../src/content/content'
 import list from '../src/content/clips.json' with { type: 'json' }
 import { shuffled } from '../src/world/shuffle'
 import type {} from '../src/engine/stage'
@@ -517,8 +517,8 @@ test('diplomas: a step glides, also halfway through another', async ({ page }) =
 for (const [view, what] of [['bookshelf', 'book'], ['figurines', 'figurine']] as const) test(`every ${what} can be held, turned and put back`, async ({ page }) => {
   await open(page, `/?still=1#${view}`)
   const shot = () => page.evaluate(() => { window.__STAGE!.highlight(null); window.__STAGE!.look({ fresh: true }); return document.querySelector('canvas')!.toDataURL() }), before = await shot()
-  for (let i = 1; i <= 4; i++) {
-    const id = `${what}_${i}`, b = (await page.evaluate(id => window.__STAGE!.box(id), id))!
+  for (const id of what === 'book' ? [1, 2, 3, 4].map(i => `book_${i}`) : TOYS.map(t => `figurine_${t}`)) {
+    const b = (await page.evaluate(id => window.__STAGE!.box(id), id))!
     // The middle of a figurine's box may be a gap.
     for (const f of [.5, .7, .3, .85]) { await page.mouse.move(b.x + b.width / 2, b.y + b.height * f); if ((await state(page)).lit === id) break }
     expect((await state(page)).lit).toBe(id)
@@ -748,13 +748,13 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => window.__STAGE!.box('diplomas'))).not.toBeNull()
   })
 
-  for (const [view, first, last] of [['figurines', 'figurine_1', 'figurine_4'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
+  for (const [view, first, last] of [['figurines', 'figurine_player', 'figurine_light'], ['diplomas', 'frame_1', 'frame_9']]) test(`${view}: starts at the left, a drag slides to the right end and back, and opens nothing`, async ({ page }) => {
     await open(page, `/#${view}`)
     const touch = await finger(page), whole = (id: string) => page.evaluate(id => { const b = window.__STAGE!.box(id); return !!b && b.x >= 0 && b.x + b.width <= innerWidth }, id)
     const drag = async (from: number, to: number) => { await touch('touchStart', from, 700); for (let i = 1; i <= 8; i++) await touch('touchMove', from + (to - from) * i / 8, 700); await touch('touchEnd') }
     expect(await whole(first)).toBe(true); expect(await whole(last)).toBe(false)
     const start = (await camera(page)).pos, yaw = (await state(page)).yaw
-    await drag(380, 40); await drag(380, 40)
+    for (let i = 0; i < 3; i++) await drag(380, 40)
     await expect.poll(() => whole(last)).toBe(true)
     expect(await whole(first)).toBe(false); expect((await state(page)).yaw).toBeCloseTo(yaw, 1) // slides, and doesn't lean
     for (let i = 0; i < 3; i++) await drag(40, 380)
@@ -766,20 +766,20 @@ test.describe('phone', () => {
     /** Things in the picture, and those the edge cuts. A box is a little wider than what it holds. */
     const cut = (slide: number) => page.evaluate(slide => {
       window.__STAGE!.look({ slide })
-      const all = window.__STAGE!.hotspots().map(s => ({ id: s.id, b: window.__STAGE!.box(s.id) })).filter(({ id, b }) => b && /_\d$/.test(id) && b.x < innerWidth - 4 && b.x + b.width > 4)
+      const all = window.__STAGE!.hotspots().map(s => ({ id: s.id, b: window.__STAGE!.box(s.id) })).filter(({ id, b }) => b && /^(book|frame|figurine)_/.test(id) && b.x < innerWidth - 4 && b.x + b.width > 4)
       return { seen: all.map(a => a.id), cut: all.filter(({ b }) => b!.x < 0 || b!.x + b!.width > innerWidth).map(a => a.id) }
     }, slide)
     await open(page, '/?still=1#bookshelf')
     expect(await cut(0)).toEqual({ seen: ['book_4', 'book_3', 'book_2', 'book_1'], cut: [] })
     await page.evaluate(() => { location.hash = '#figurines' }); await settled(page, 'figurines')
-    expect(await cut(0)).toEqual({ seen: ['figurine_1', 'figurine_2', 'figurine_3'], cut: ['figurine_3'] }); expect(await cut(1)).toEqual({ seen: ['figurine_2', 'figurine_3', 'figurine_4'], cut: ['figurine_2'] })
+    expect(await cut(0)).toEqual({ seen: ['figurine_player', 'figurine_suitcase'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['figurine_suitcase', 'figurine_bouncer', 'figurine_padlock'], cut: ['figurine_padlock'] }); expect(await cut(2)).toEqual({ seen: ['figurine_bouncer', 'figurine_padlock', 'figurine_light'], cut: ['figurine_bouncer'] })
     const sliver = (id: string, slide: number) => page.evaluate(([id, slide]) => { window.__STAGE!.look({ slide: Number(slide) }); const b = window.__STAGE!.box(String(id))!; return Math.min(innerWidth, b.x + b.width) - Math.max(0, b.x) }, [id, slide])
-    for (const w of [await sliver('figurine_3', 0), await sliver('figurine_2', 1)]) { expect(w).toBeGreaterThan(15); expect(w).toBeLessThan(45) }
+    for (const w of [await sliver('figurine_padlock', 1), await sliver('figurine_bouncer', 2)]) { expect(w).toBeGreaterThan(15); expect(w).toBeLessThan(45) }
     await page.evaluate(() => { location.hash = '#diplomas' }); await settled(page, 'diplomas')
     expect(await cut(0)).toEqual({ seen: ['frame_1', 'frame_2', 'frame_4', 'frame_5'], cut: [] }); expect(await cut(1)).toEqual({ seen: ['frame_3', 'frame_6', 'frame_7', 'frame_8', 'frame_9'], cut: [] })
   })
 
-  for (const [view, last, slide] of [['figurines', 'figurine_4', 3], ['diplomas', 'frame_9', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
+  for (const [view, last, slide] of [['figurines', 'figurine_light', 3], ['diplomas', 'frame_9', 0]] as const) test(`${view}: focus brings a hidden one into the picture, and hub is where it was left`, async ({ page }) => {
     await open(page, '/?still=1#hub')
     await page.evaluate(slide => window.__STAGE!.look({ slide }), slide)
     const hub = await camera(page)
@@ -824,7 +824,7 @@ test.describe('phone', () => {
     await open(page, '/?still=1#tv')
     const box = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!, s = await box('Sound on')
     const apart = (a: { x: number; y: number; width: number; height: number }) => a.x >= s.x + s.width || s.x >= a.x + a.width || a.y >= s.y + s.height || s.y >= a.y + a.height
-    for (const i of [1, 2, 3, 4]) expect(apart((await page.evaluate(i => window.__STAGE!.outline(`prop:figurine_${i}`), i))!), `figurine_${i}`).toBe(true)
+    for (const i of TOYS) expect(apart((await page.evaluate(i => window.__STAGE!.outline(`prop:figurine_${i}`), i))!), `figurine_${i}`).toBe(true)
     expect(apart(await box('Back'))).toBe(true); expect(apart((await page.getByRole('link', { name: 'Plain version' }).boundingBox())!)).toBe(true)
   })
 
@@ -849,7 +849,7 @@ test('the job books stand in order of time from left to right, and the keyboard 
 /** The table in NOTES.md, round three. */
 const TABLE = { door: { handle: ['Door', '(Come In)'], cv: ['Paper', '(CV)'], slot: ['Letter Slot', '(Leave a Note)'], light: ['Light', '(On and Off)'] },
   hub: { bookshelf: ['Bookshelf', '(Experience)'], figurines: ['Figurines', '(Projects)'], tv: ['TV', '(Personal Art)'], pc: ['Computer', '(About Me, CV and Blog)'], cereal: ['Cereal Box', '(How I Work)'], diplomas: ['Diplomas', '(Skills and Education)'], window: ['Window', '(Stockholm Right Now)'], calendar: ['Calendar', '(GitHub Activity)'] }, calendar: { page: ['', ''] },
-  bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_2: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
+  bookshelf: { book_4: ['Ran Trans AB', '(2023 to 2026)'], book_1: ['Proposales', '(2026 to present)'] }, figurines: { figurine_player: ['Niche Music Streamer', '(Self-Hosted Music Player)'], figurine_suitcase: ['Inbox to Draft', '(Email to Proposal)'], figurine_bouncer: ['Gatekeep', '(Music Journal App)'] }, diplomas: { frame_1: ['Frontend', ''] } }
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`two-line names at ${width}x${height}: as in the table, the second smaller and softer, whole and clear of the buttons`, async ({ page }) => {
   await page.setViewportSize({ width, height })
   await open(page, '/?still=1')
@@ -883,7 +883,7 @@ test('a highlight pulls the whole object to its own colour, keeps its texture, a
   const same = await page.evaluate(() => { const c = () => document.querySelector('canvas')!.toDataURL(), before = c(); for (const id of ['book_1', 'book_4']) { window.__STAGE!.highlight(id); window.__STAGE!.look({}) } window.__STAGE!.highlight(null); window.__STAGE!.look({}); return c() === before })
   expect(same).toBe(true)
   const all = ['book_4', 'book_3', 'book_2', 'book_1'], colours = await page.evaluate(() => window.__STAGE!.colours())
-  for (const [view, ids] of [['bookshelf', all], ['figurines', ['figurine_1', 'figurine_2', 'figurine_3', 'figurine_4']], ['diplomas', ['frame_1', 'frame_2', 'frame_3']], ['hub', ['bookshelf', 'cereal', 'pc', 'tv', 'diplomas']]] as const) {
+  for (const [view, ids] of [['bookshelf', all], ['figurines', TOYS.map(t => `figurine_${t}`)], ['diplomas', ['frame_1', 'frame_2', 'frame_3']], ['hub', ['bookshelf', 'cereal', 'pc', 'tv', 'diplomas']]] as const) {
     await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view)
     const now = view === 'bookshelf' ? colours : await page.evaluate(() => window.__STAGE!.colours())
     const plain = Object.fromEntries(await Promise.all(ids.map(async id => [id, await colourOf(page, id)])))
@@ -899,13 +899,42 @@ test('a highlight pulls the whole object to its own colour, keeps its texture, a
   }
 })
 
+for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`walking in at ${width}x${height} never costs more than 60,000 triangles or 120 draw calls`, async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width, height })
+  await open(page, '/?still=1'); await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
+  const all = await page.evaluate(() => Array.from({ length: 21 }, (_, i) => { window.__STAGE!.look({ intro: i / 20 }); return { ...window.__STATS! } })), most = { triangles: Math.max(...all.map(s => s.triangles)), calls: Math.max(...all.map(s => s.calls)) }
+  console.log(`${width}x${height} walking in: ${most.triangles} triangles, ${most.calls} draw calls`)
+  expect(most.triangles).toBeLessThanOrEqual(60_000); expect(most.calls).toBeLessThanOrEqual(120)
+})
+
+test('a figurine takes its own shadow along, and no other', async ({ page }) => {
+  await open(page, '/?still=1#figurines')
+  const shadows = () => page.evaluate(() => window.__STAGE!.shaded())
+  const all = await shadows()
+  expect(Object.keys(all).sort()).toEqual(['shelf', ...TOYS.map(t => `figurine_${t}`)].sort()); expect(Object.values(all).every(Boolean)).toBe(true)
+  for (const id of TOYS.map(t => `figurine_${t}`)) {
+    await page.evaluate(id => window.__STAGE!.activate(id), id); expect(await shadows()).toEqual({ ...all, [id]: false })
+    await page.evaluate(() => window.__STAGE!.putBack()); await expect.poll(shadows).toEqual(all)
+  }
+})
+
+test('the shelf hangs clear of the corner, the desk, the calendar and the TV, and everything on it stands on the board', async ({ page }) => {
+  await open(page, '/?still=1#hub')
+  const box = (name: string) => page.evaluate(n => window.__STAGE!.space(n), name), shelf = await box('prop:shelf')
+  expect(shelf.min[2], 'from the corner').toBeGreaterThan(.3)
+  for (const other of ['prop:desk', 'prop:calendar', 'prop:pc', 'prop:tv']) { const o = await box(other); expect([0, 1, 2].some(i => o.max[i] < shelf.min[i] - .02 || o.min[i] > shelf.max[i] + .02), other).toBe(true) }
+  let last = shelf.min[2]
+  for (const t of TOYS) { const o = await box(`prop:figurine_${t}`); expect(o.min[2], `${t} is right of the one before, and on the board`).toBeGreaterThan(last); expect(o.max[2]).toBeLessThan(shelf.max[2]); expect(Math.abs(o.min[1] - shelf.max[1])).toBeLessThan(.004); last = o.max[2] }
+})
+
 for (const [width, height] of [[1440, 900], [412, 915], [915, 412]]) test(`with everything lit at ${width}x${height} no picture costs more than 60,000 triangles or 120 draw calls`, async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width, height })
   await open(page, '/?still=1'); await page.waitForFunction(() => window.__STAGE!.state().home, undefined, { timeout: 30_000 })
   for (const view of ['door', 'hub', 'cereal', 'pc', 'bookshelf', 'figurines', 'diplomas', 'tv', 'window']) {
     await page.evaluate(v => { location.hash = `#${v}` }, view); await page.waitForFunction(v => window.__READY && window.__STAGE!.state().view === v, view)
-    for (const slide of height > width && view === 'hub' ? [0, 1, 2] : [0]) {
+    for (const slide of height > width && view === 'hub' ? [0, 1, 2, 3] : height > width && view === 'figurines' ? [0, 1, 2] : [0]) {
       const cost = await page.evaluate(slide => { window.__STAGE!.look({ all: true, slide }); return window.__STATS! }, slide)
       console.log(`${width}x${height} ${view} ${slide}: ${cost.triangles} triangles, ${cost.calls} draw calls`)
       expect(cost.triangles).toBeLessThanOrEqual(60_000); expect(cost.calls).toBeLessThanOrEqual(120)
