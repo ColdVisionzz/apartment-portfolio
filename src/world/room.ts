@@ -137,7 +137,7 @@ export async function buildRoom(a: Assets, host: HTMLElement, opts: { calm: bool
     // On the board and, softer and a little lower, on the wall behind.
     const m = blob(.12 * wide, .12, s.shadow * .9), on = blob(.2 * wide, .21, 0); m.position.set(sh.x - .08, 1.4515, z); onWall(on, z + .012, 1.51)
     onShelf.push(o); dark.push([`figurine_${name}`, [m, on]])
-    feet.push([z - sh.z - middle, 0, name === 'player' ? .054 : .041])
+    feet.push([z - sh.z - middle, 0, name === 'player' ? .054 : name === 'door' ? .044 : .041])
   })
   const film = dust(to - from, .155, feet); film.position.set(sh.x - .08, 1.451, sh.z + middle); film.rotation.z = -Math.PI / 2; Object.assign(film.material, { polygonOffset: false }); scene.add(film)
   // Under the board and beside its brackets.

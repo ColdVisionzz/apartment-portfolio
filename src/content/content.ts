@@ -2,8 +2,8 @@
 
 import { jobs } from './jobs.ts'
 
-/** The figurines by name, left to right on the shelf. Everything that belongs to one of them, from its model to its colour, goes by `figurine_` and its name. */
-export const TOYS = ['player', 'suitcase', 'bouncer', 'padlock', 'light'] as const
+/** The figurines by name, left to right on the shelf: newest to oldest, always. Everything that belongs to one of them, from its model to its colour, goes by `figurine_` and its name. */
+export const TOYS = ['door', 'player', 'suitcase', 'bouncer', 'padlock', 'light'] as const
 export type Toy = typeof TOYS[number]
 
 export interface Project {
@@ -17,6 +17,8 @@ export interface Project {
   builtWith: string
   demo?: { url: string; note: string }
   code: { label: string; url: string }
+  /** Left out of the printed CV, which is one full page. */
+  notOnPaper?: true
 }
 export interface SkillGroup { name: string; items: string[] }
 
@@ -40,8 +42,15 @@ export const education = {
   ],
 }
 
-/** In the order of `TOYS`: on /cv and in every other CV, and along the shelf. */
+/** Newest to oldest, in the order of `TOYS`: on /cv, in every other CV and along the shelf. */
 export const projects: Project[] = [
+  {
+    toy: 'door', name: "Rustam's Apartment", what: 'This Website', notOnPaper: true,
+    about: 'The place you are standing in. A portfolio built as an apartment, modelled in Blender and drawn at low resolution in your browser. I directed it, and a team of AI agents did most of the building.',
+    worthKnowing: 'the window follows the real time and weather in Stockholm, the calendar counts my GitHub contributions, and a note through the letter slot really reaches me. The whole story is in the blog on the computer.',
+    builtWith: 'TypeScript, Three.js, Vite, Blender, Hono, Playwright',
+    code: { label: 'Code', url: 'https://github.com/ColdVisionzz/apartment-portfolio' },
+  },
   {
     toy: 'player', name: 'Niche Music Streamer', what: 'Self-Hosted Music Player',
     about: 'A music player for my own collection, running on my own server. I wanted to stream my music from anywhere and share it with a few friends, in an interface I actually enjoy using.',

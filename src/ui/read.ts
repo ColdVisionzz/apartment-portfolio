@@ -67,8 +67,9 @@ function book(n: number) {
     </div>`
 }
 
-// The five of the series, as the factory drew them. 40 x 52, one ink.
+// The series, as the factory drew them. 40 x 52, one ink.
 const TOYS: Record<Toy, string> = {
+  door: '<path d="M7 2h26v41H7z"/><path class="cut" d="M11 43V6h18v37M23 22h5M15 31h10"/><path d="M3 43h34v5H3z"/>',
   player: '<path d="M1 11h9v30H1zM30 11h9v30h-9zM11 6h18v35H11z"/><g class="hole"><circle cx="20" cy="17" r="7.4"/><circle cx="5.5" cy="31" r="2.8"/><circle cx="34.5" cy="31" r="2.8"/></g><circle cx="20" cy="17" r="2.2"/><path class="cut" d="M14 30h12M14.5 36h1M19.5 36h1M24.5 36h1"/><path d="M3 43h34v5H3z"/>',
   suitcase: '<path class="line wide" d="M14 12V6h12v6"/><path d="M5 12h30v29H5z"/><path class="cut" d="M12 27h15M22 22l5 5-5 5"/><path d="M3 43h34v5H3z"/>',
   bouncer: '<circle cx="20" cy="10" r="7"/><path d="M12 10a8 8 0 0 1 16 0" class="line"/><path d="M4 20h32l-3 24H7z"/><path class="cut" d="M8 29h24M10 33h20"/>',
@@ -88,6 +89,6 @@ function leaflet(toy: Toy, closes = true) {
       ${p.worthKnowing ? `<p class="fold"><b>Worth knowing:</b> ${esc(p.worthKnowing)}</p>` : ''}
       <p class="fold"><b>Built with:</b> ${esc(p.builtWith)}.</p>
       <p class="fold links">${p.demo ? link(p.demo.url, 'Demo') : ''}${link(p.code.url, p.code.label)}${p.demo ? `<small>${esc(p.demo.note)}.</small>` : ''}</p>
-      <div class="fold series" aria-hidden="true"><span>Samla alla fem</span>${projects.map(p => `<svg viewBox="0 0 40 50"${p.toy === toy ? ' class="this"' : ''}>${TOYS[p.toy]}</svg>`).join('')}</div>
+      <div class="fold series" aria-hidden="true"><span>Samla hela serien</span>${projects.map(p => `<svg viewBox="0 0 40 50"${p.toy === toy ? ' class="this"' : ''}>${TOYS[p.toy]}</svg>`).join('')}</div>
     </div>`
 }
