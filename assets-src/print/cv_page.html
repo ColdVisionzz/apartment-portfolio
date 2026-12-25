@@ -27,7 +27,7 @@ $('#page').innerHTML = `<h1>${esc(identity.name)}</h1><p class="sub">${esc(ident
   part('Summary', `<p>${esc(summary)}</p>`),
   part('Technical skills', skills.map(s => `<p><b>${esc(s.name)}:</b> ${esc(s.items.join(', '))}</p>`).join('')),
   part('Experience', jobs.map(j => head(j.role, j.company, span(j)) + list(j.points)).join('')),
-  part('Projects', projects.map(p => head(p.name, p.what) + list([p.about, `Built with ${p.builtWith}.`])).join('')),
+  part('Projects', projects.filter(p => !p.notOnPaper).map(p => head(p.name, p.what) + list([p.about, `Built with ${p.builtWith}.`])).join('')),
   part('Education', head(degree.name, degree.school, span(degree)) + list(other.filter(o => !o.name.startsWith('TryHackMe')).map(o => `${o.name}: ${o.text}`))),
   part('Certifications and achievements', list(other.filter(o => o.name.startsWith('TryHackMe')).map(o => `${o.name}: ${o.text}`))),
 ].join('')
