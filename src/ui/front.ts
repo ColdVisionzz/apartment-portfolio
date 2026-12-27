@@ -1,9 +1,9 @@
 // The front page without the room, and the sitemap. Used by vite.config.ts while building, never in the browser.
 import { identity, summary } from '../content/content.ts'
 import type { Post } from '../content/posts.ts'
-import { DOOR, esc, head, person, SITE } from './cv.ts'
+import { data, DOOR, esc, head, PERSON, SITE } from './cv.ts'
 
-const ABOUT = 'A portfolio in the shape of an apartment, where the objects are the work.'
+const ABOUT = "Rustam's Apartment is a portfolio in the shape of an apartment, where the objects are the work."
 
 // Everything is under #plain, so nothing here can touch the room.
 // While the browser gets the room ready the page is out of sight, so nobody with a working room sees it flash by. main.ts hides it for good,
@@ -20,17 +20,23 @@ const css = `
 #plain a:hover{text-decoration-thickness:2px}
 #plain a:focus-visible{outline:3px solid #174a7c;outline-offset:3px}`
 
+/** This page is the one about the person, and the site has a name of its own. */
+const site = () => data({ '@graph': [
+  { '@type': 'WebSite', '@id': `${SITE}/#website`, name: "Rustam's Apartment", alternateName: identity.short, url: `${SITE}/` },
+  { '@type': 'ProfilePage', '@id': `${SITE}/#page`, url: `${SITE}/`, isPartOf: { '@id': `${SITE}/#website` }, mainEntity: PERSON },
+] })
+
 export function renderFront(posts: Post[]) {
-  const { name, title, city, linkedin, github } = identity, item = (url: string, label: string) => `<li><a href="${esc(url)}">${esc(label)}</a></li>`
+  const { name, short, title, city, linkedin, github } = identity, item = (url: string, label: string) => `<li><a href="${esc(url)}">${esc(label)}</a></li>`
   return {
-    head: `${head('/', "Rustam's Apartment", `${name}, ${title} in ${city}. ${ABOUT}`)}
-${person()}
+    head: `${head('/', `${short} | Rustam's Apartment`, `${name}, ${title} in ${city}. ${ABOUT}`)}
+${site()}
 <style>${css}</style>
 <noscript><style>#plain{animation:none}</style></noscript>`,
     // Lazy, so Chromium never downloads it for whoever gets the room. Firefox does, once, 79 kB.
     body: `<main id="plain">
 <img src="${DOOR.src}" alt="${esc(DOOR.alt)}" width="${DOOR.width}" height="${DOOR.height}" loading="lazy">
-<h1>Rustam's Apartment</h1>
+<h1>${esc(short)}</h1>
 <p class="sub">${esc(name)}, ${esc(title)}</p>
 <p>${esc(ABOUT)} ${esc(summary.split(/(?<=\.) /).slice(0, 2).join(' '))}</p>
 <ul>

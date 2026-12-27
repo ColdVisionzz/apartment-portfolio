@@ -84,10 +84,11 @@ export const head = (path: string, title: string, description: string) => `<titl
 <meta name="twitter:card" content="summary_large_image">`
 export const DOOR = { src: '/door.jpg', width: 1200, height: 630, alt: "The door to Rustam's apartment, in a stairwell with a noticeboard beside it" }
 /** Who this is, as data for search engines. Never an email address or phone number. */
-export const person = () => `<script type="application/ld+json">${JSON.stringify({
-  '@context': 'https://schema.org', '@type': 'Person', name: identity.name, jobTitle: identity.title, url: `${SITE}/`,
+export const PERSON = {
+  '@type': 'Person', '@id': `${SITE}/#person`, name: identity.short, alternateName: identity.name, jobTitle: identity.title, url: `${SITE}/`,
   worksFor: { '@type': 'Organization', name: jobs[0].company }, sameAs: [identity.linkedin, identity.github],
-}).replaceAll('<', '\\u003c')}</script>`
+}
+export const data = (what: object) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...what }).replaceAll('<', '\\u003c')}</script>`
 
 /** The page round it: /cv and every blog post look the same. */
 export const page = (path: string, title: string, description: string, body: string, data = '') => `<!doctype html>
@@ -133,6 +134,7 @@ export function cvText(top = 1, pre = ''): { head: string; body: string } {
 }
 
 export function renderCv(): string {
-  const { name, title, city } = identity, { head, body } = cvText()
-  return page('/cv', `${name}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`, `${person()}\n`)
+  const { short, title, city } = identity, { head, body } = cvText()
+  // CV first: the front page is the one to find by name alone.
+  return page('/cv', `CV: ${short}, ${title}`, `${title} in ${city}. Experience, projects, skills and education.`, `${head}\n<main>\n${body}\n</main>`, `${data(PERSON)}\n`)
 }

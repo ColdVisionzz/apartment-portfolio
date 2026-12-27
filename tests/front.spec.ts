@@ -8,7 +8,7 @@ const SITE = 'https://boywhocriedniche.com', POST = '/blog/i-built-this-apartmen
 async function simple(page: Page) {
   await expect(page).toHaveURL(/:4174\/$/)
   const main = page.getByRole('main')
-  await expect(main.getByRole('heading', { level: 1, name: "Rustam's Apartment" })).toBeVisible()
+  await expect(main.getByRole('heading', { level: 1, name: 'Rustam Nurgushev' })).toBeVisible()
   await expect(main.getByText('Rustam Charles Nurgushev, Full-Stack Software Engineer')).toBeVisible()
   for (const [name, href] of [['CV', '/cv'], ['I built this apartment mostly while asleep', POST], ['LinkedIn', 'https://www.linkedin.com/in/rustam-nurgushev/'], ['GitHub', 'https://github.com/ColdVisionzz']]) {
     await expect(main.getByRole('link', { name, exact: true })).toBeVisible()
@@ -33,7 +33,7 @@ for (const [width, height] of [[1440, 900], [360, 740]]) test.describe(`${width}
     test('/ is the simple page', async ({ page }) => {
       await page.goto('/')
       await expect(page.getByRole('main')).toBeVisible({ timeout: 3000 })
-      await expect(page.getByRole('heading', { level: 1, name: "Rustam's Apartment" })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Rustam Nurgushev' })).toBeVisible()
       for (const name of ['CV', 'I built this apartment mostly while asleep', 'LinkedIn', 'GitHub']) await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
       await page.screenshot({ path: `test-results/front-no-js-${width}.png`, fullPage: true })
     })
@@ -76,10 +76,14 @@ test('every page has its address, its preview and the icon, and only / and /cv s
       expect(all(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`, 'g')), `${path} ${name}`).toEqual([value])
     expect(all(/<meta property="og:image:alt" content="([^"]+)">/g), path).toHaveLength(1)
     const data = all(/<script type="application\/ld\+json">(.*?)<\/script>/gs).map(s => JSON.parse(s))
-    expect(data, path).toEqual(path === POST ? [] : [{
-      '@context': 'https://schema.org', '@type': 'Person', name: 'Rustam Charles Nurgushev', jobTitle: 'Full-Stack Software Engineer', url: `${SITE}/`,
+    const person = {
+      '@type': 'Person', '@id': `${SITE}/#person`, name: 'Rustam Nurgushev', alternateName: 'Rustam Charles Nurgushev', jobTitle: 'Full-Stack Software Engineer', url: `${SITE}/`,
       worksFor: { '@type': 'Organization', name: 'Proposales' }, sameAs: ['https://www.linkedin.com/in/rustam-nurgushev/', 'https://github.com/ColdVisionzz'],
-    }])
+    }
+    expect(data, path).toEqual({ [POST]: [], '/cv': [{ '@context': 'https://schema.org', ...person }], '/': [{ '@context': 'https://schema.org', '@graph': [
+      { '@type': 'WebSite', '@id': `${SITE}/#website`, name: "Rustam's Apartment", alternateName: 'Rustam Nurgushev', url: `${SITE}/` },
+      { '@type': 'ProfilePage', '@id': `${SITE}/#page`, url: `${SITE}/`, isPartOf: { '@id': `${SITE}/#website` }, mainEntity: person },
+    ] }] }[path])
   }
   const picture = await request.get('/door.jpg'), { width, height } = await sharp(readFileSync('public/door.jpg')).metadata()
   expect(picture.headers()['content-type']).toBe('image/jpeg')
