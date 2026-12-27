@@ -24,6 +24,8 @@ export interface SkillGroup { name: string; items: string[] }
 
 export const identity = {
   name: 'Rustam Charles Nurgushev',
+  /** What people type into a search engine. */
+  short: 'Rustam Nurgushev',
   title: 'Full-Stack Software Engineer',
   city: 'Stockholm',
   linkedin: 'https://www.linkedin.com/in/rustam-nurgushev/',
